@@ -148,6 +148,21 @@ DESTRUCTIVE_ROUTE_OWNERSHIP_EXEMPTIONS: dict[str, OwnershipExemption] = {
 #   владельца вовсе.
 OWNERSHIP_EXEMPTIONS_DECLARED = 1
 
+# ⚠️ ТРЕТЬЯ ВСЕЛЕННАЯ ПОЛНОТЫ — ИЗМЕНЯЮЩИЕ ФОРМЫ (Фаза 21, план 21-02, D-06).
+# Реестр стоит ЗДЕСЬ, рядом с `ADMIN_MODULE` и изъятием по владению, а правила
+# над ним — в соседнем модуле `test_origin_guard_on_form_routes.py`: тот ввозит
+# этот файл, а объединение границы вселенных (`handlers_inside_both_gate_universes`
+# ниже) обязано видеть третью вселенную без цикла ввоза. Изъятие по владению при
+# этом НЕ расширяется: второе изъятие уронило бы распаковку `(ADMIN_MODULE,)`
+# и ввоз двух модулей. Вселенная расписаний — POST-маршруты БЕЗ пути на
+# `/delete`: удаление живёт во вселенной выше.
+FORM_UNIVERSE_ALL_POST = "все POST-маршруты модуля"
+FORM_UNIVERSE_POST_WITHOUT_DELETE = "POST-маршруты модуля без пути на /delete"
+
+FORM_ROUTE_UNIVERSES: dict[str, str] = {
+    "schedules.py": FORM_UNIVERSE_POST_WITHOUT_DELETE,
+}
+
 
 # =============================================================================
 # Разборщики
@@ -771,7 +786,15 @@ ORIGIN_GUARD_CALL_SITES_MEASURED = 18
 # является и в админский модуль не входит, поэтому ни в одну из двух вселенных
 # не попадает — она пополнила ровно тот разрыв, который этот абзац и делает
 # видимым.
-GATE_UNIVERSE_HANDLERS_MEASURED = 10
+#
+#   10 → 13, Фаза 21, план 21-02, задача 3. ИСТОЧНИК ДВИЖЕНИЯ: ТРЕТЬЯ ВСЕЛЕННАЯ
+#   полноты — изменяющие формы расписаний (`schedules_create`, `schedules_update`,
+#   `schedules_toggle`, реестр `FORM_ROUTE_UNIVERSES`) вошла в объединение. Разность
+#   «зовут гард, но вне вселенных» стала 18 − 13 = 5 (возврат из имперсонации,
+#   оплата тарифа, повтор отправки, загрузка вложения и ручная правка номера).
+#   ПОСТАВЛЕНО ПРОГОНОМ покрасневшего правила, дословно: `внутри вселенных обоих
+#   гейтов 13 (объявлено 10)`.
+GATE_UNIVERSE_HANDLERS_MEASURED = 13
 
 
 def _declares_a_route_with_method(decorator: ast.AST, methods: frozenset[str]) -> bool:
@@ -822,6 +845,28 @@ def _calls_the_origin_guard(handler: ast.AST) -> bool:
     )
 
 
+def form_route_handlers(
+    module_name: str,
+    source: str,
+    universes: dict[str, str] = FORM_ROUTE_UNIVERSES,
+) -> dict[str, ast.AST]:
+    """Изменяющие формы ВСЕЛЕННОЙ модуля — третий гейт полноты (Фаза 21).
+
+    Модуль вне реестра — пустой словарь. Вид вселенной неизвестен — `ValueError`:
+    реестр с опечаткой не должен молча выпадать из охвата.
+    """
+    kind = universes.get(module_name)
+    if kind is None:
+        return {}
+    posts = _handlers_with_method(source, frozenset({"post"}))
+    if kind == FORM_UNIVERSE_ALL_POST:
+        return posts
+    if kind == FORM_UNIVERSE_POST_WITHOUT_DELETE:
+        deletes = set(_delete_handlers(source))
+        return {name: node for name, node in posts.items() if name not in deletes}
+    raise ValueError(f"неизвестный вид вселенной форм у {module_name}: {kind!r}")
+
+
 def page_post_handlers(sources: dict[str, str]) -> set[str]:
     """Ключи «модуль::обработчик» ВСЕХ POST-маршрутов страничного слоя."""
     return {
@@ -850,6 +895,12 @@ def handlers_inside_both_gate_universes(sources: dict[str, str]) -> set[str]:
     Вселенная второго — POST-маршруты с путём на суффикс подтверждённого
     удаления, ВНЕ админки (изъятие по владению). Объединение и есть то, про что
     слово «полнота» вообще имеет право быть сказано.
+
+    ⚠️ ПОКОЛЕНИЕ АБЗАЦА (Фаза 21, план 21-02): ВСЕЛЕННЫХ ТЕПЕРЬ ТРИ. Прежняя
+    редакция «двух» была верна на прежнем дереве и снята третьим гейтом, а не
+    находкой в ней самой. Третья — изменяющие формы, перечисленные реестром
+    `FORM_ROUTE_UNIVERSES` (`form_route_handlers`); правила над ней живут в
+    `test_origin_guard_on_form_routes.py`.
     """
     covered: set[str] = set()
     for module, source in sources.items():
@@ -862,6 +913,9 @@ def handlers_inside_both_gate_universes(sources: dict[str, str]) -> set[str]:
         covered |= {
             f"{module}::{name}"
             for name in destructive_route_handlers(module, source)
+        }
+        covered |= {
+            f"{module}::{name}" for name in form_route_handlers(module, source)
         }
     return covered
 
