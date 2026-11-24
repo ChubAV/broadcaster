@@ -1,13 +1,15 @@
 ---
-status: awaiting_human_verify
+status: resolved
 trigger: "не удается подключить аккаунт max; контейнер после обновления падает с ModuleNotFoundError: No module named 'max_worker'"
 created: 2026-08-04
-updated: 2026-08-04T08:39:00Z
+updated: 2026-11-24T00:00:00Z
 audit_acknowledged:
   milestone: v2.0
   at: 2026-08-25
   status: awaiting_human_verify
 ---
+
+> **СТАТУС 2026-11-24: закрыто.** Ждали подтверждения на бою, что исправленный образ стартует. Исправление (`max_worker/Dockerfile`: `COPY . ./max_worker`, `CMD ["python", "-m", "max_worker.main"]`) на месте. На бою воркер с тех пор поднимается: обход фазы 19 2026-11-23 запускал `max-worker-86` на новом образе, импорт прошёл, и W-1/W-2 закрыты на PyMax 2.5.0 (`.planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-UAT.md` — complete, 5/5). `ModuleNotFoundError` больше не наблюдался.
 
 # Debug Session: MAX worker import after update
 

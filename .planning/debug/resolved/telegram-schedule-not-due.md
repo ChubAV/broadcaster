@@ -1,13 +1,15 @@
 ---
-status: awaiting_human_verify
+status: resolved
 trigger: "Расписание для Telegram не сработало в 17:30 по Москве (14:30 UTC); check_schedules выполняется, но возвращает due_count: 0."
 created: 2026-08-03
-updated: 2026-09-11T13:05:00Z
+updated: 2026-11-24T00:00:00Z
 audit_acknowledged:
   milestone: v2.1
   at: 2026-10-08
   status: awaiting_human_verify
 ---
+
+> **СТАТУС 2026-11-24: закрыто.** Исходный случай 2026-08-03 закрыт владельцем как неразрешимый (см. RE-SCOPED). Активный дефект `is_active = true` при `next_run_at IS NULL` закрыт коммитами `7833844`, `8b96136`, `d46780b`. Единственное оставшееся действие — выкат ревизии `0022` с кодом — выполнено: наблюдение 2026-11-20 в `STATE.md` (журнал `web-broadcaster`: `Running upgrade 0022 -> 0023`, `alembic_version = 0023`). ⚠️ Сверка записей о выкате очереди ревизий (D-26, R-08-06) в `PROJECT.md`/`STATE.md` этим закрытием не выполнена — она остаётся за владельцем.
 
 # Debug Session: Telegram schedule not due
 
