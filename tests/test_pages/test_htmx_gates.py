@@ -5594,6 +5594,70 @@ OWN_RESPONSE_EXITS: tuple[_OwnResponseExit, ...] = (
         lifting_condition=LIFTING_CONDITION_OWN_RESPONSE_F21,
         decision_state=DECISION_OWNER_D01_F21,
     ),
+    _OwnResponseExit(
+        entry="app/pages/auth.py::register_send_code",
+        kind="Response(status_code=403)",
+        reason=(
+            _OWN_RESPONSE_PRICE
+            + ". "
+            + _OWN_RESPONSE_ORIGIN_GUARD
+            + ". "
+            + _OWN_RESPONSE_F21_AUTH_SCREEN
+            + ". Отправка кода: чужая форма слала бы письмо с кодом (или "
+            "письмо о попытке регистрации) на адрес, выбранный нападающим, — "
+            "человек получил бы письмо, которого не просил"
+        ),
+        lifting_condition=LIFTING_CONDITION_OWN_RESPONSE_F21,
+        decision_state=DECISION_OWNER_D01_F21,
+    ),
+    _OwnResponseExit(
+        entry="app/pages/auth.py::register_verify",
+        kind="Response(status_code=403)",
+        reason=(
+            _OWN_RESPONSE_PRICE
+            + ". "
+            + _OWN_RESPONSE_ORIGIN_GUARD
+            + ". "
+            + _OWN_RESPONSE_F21_AUTH_SCREEN
+            + ". Подтверждение кода: чужая форма тратила бы попытки чужого "
+            "кода — пять попыток на запись, и настоящий владелец адреса упёрся бы "
+            "в «Код истёк или превышено число попыток»"
+        ),
+        lifting_condition=LIFTING_CONDITION_OWN_RESPONSE_F21,
+        decision_state=DECISION_OWNER_D01_F21,
+    ),
+    _OwnResponseExit(
+        entry="app/pages/auth.py::register_resend_code",
+        kind="Response(status_code=403)",
+        reason=(
+            _OWN_RESPONSE_PRICE
+            + ". "
+            + _OWN_RESPONSE_ORIGIN_GUARD
+            + ". "
+            + _OWN_RESPONSE_F21_AUTH_SCREEN
+            + ". Повтор кода: чужая форма множила бы письма на выбранный "
+            "нападающим адрес — по письму в минуту, пока сторонняя страница "
+            "открыта в браузере жертвы"
+        ),
+        lifting_condition=LIFTING_CONDITION_OWN_RESPONSE_F21,
+        decision_state=DECISION_OWNER_D01_F21,
+    ),
+    _OwnResponseExit(
+        entry="app/pages/auth.py::register_complete",
+        kind="Response(status_code=403)",
+        reason=(
+            _OWN_RESPONSE_PRICE
+            + ". "
+            + _OWN_RESPONSE_ORIGIN_GUARD
+            + ". "
+            + _OWN_RESPONSE_F21_AUTH_SCREEN
+            + ". Завершение: чужая форма заводила бы учётную запись и выдавала "
+            "бы cookie сессии в браузере жертвы под именем и паролем, выбранными "
+            "нападающим"
+        ),
+        lifting_condition=LIFTING_CONDITION_OWN_RESPONSE_F21,
+        decision_state=DECISION_OWNER_D01_F21,
+    ),
 )
 
 # ⚠️ ЧИСЛО ОБЪЯВЛЕНО, А НЕ ВЫВЕДЕНО ИЗ ДЛИНЫ ПЕРЕЧНЯ САМОГО ПО СЕБЕ. Молча
@@ -5761,7 +5825,18 @@ OWN_RESPONSE_EXITS: tuple[_OwnResponseExit, ...] = (
 #   записи, ДО числа, `test_the_number_of_own_response_exits_is_declared` сказал
 #   дословно: `собственных выходов переведённых обработчиков объявлено 19, а число
 #   говорит 18`.
-OWN_RESPONSE_EXITS_DECLARED = 19
+#
+#   19 → 23, Фаза 21, план 21-03, задача 2. ИСТОЧНИК ДВИЖЕНИЯ: ЧЕТЫРЕ ШАГА
+#   РЕГИСТРАЦИИ — отправка кода, подтверждение, повтор и завершение — получили
+#   сверку источника (ORIG-01, долг `CR-01` Фазы 14) и завели свои голые 403:
+#   со второго по пятый из ДЕВЯТИ выходов экранов авторизации и с пятого по
+#   восьмой из ДВЕНАДЦАТИ новых выходов фазы (четыре шага восстановления пароля
+#   дописывает план 21-04). Состояние решения то же — `DECISION_OWNER_D01_F21`.
+#   ⚠️ ЧИСЛО ПОСТАВЛЕНО ПРОГОНОМ ПОКРАСНЕВШЕГО ПРАВИЛА. После записей, ДО числа,
+#   `test_the_number_of_own_response_exits_is_declared` сказал дословно:
+#   `собственных выходов переведённых обработчиков объявлено 23, а число говорит
+#   19`.
+OWN_RESPONSE_EXITS_DECLARED = 23
 
 
 def _own_response_completeness_complaints(

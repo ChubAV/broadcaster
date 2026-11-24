@@ -434,7 +434,19 @@ async def register_send_code(
     страницу прямо в ответ на POST — токен в адрес не кладётся (D-08).
 
     Срок и источник кода прежние (D-15).
+
+    ⚠️ ЧУЖОЙ ИСТОЧНИК ПОЛУЧАЕТ ГОЛЫЙ 403 ДО ЛЮБОГО ОБРАЩЕНИЯ К БАЗЕ (Фаза 21,
+    D-01, D-03): чужая форма слала бы письмо на выбранный ею адрес.
     """
+    # Сверка источника — ПЕРВАЯ инструкция тела, выше `_address_has_account`
+    # (канон `ORIGIN_CHECK_BOUNDARY`, `app/pages/common.py`; решение владельца
+    # D-01 и D-03 Фазы 21, `21-CONTEXT.md`): вопрос об учётке стоит ниже, иначе
+    # отказ по источнику стал бы признаком её существования (quick 261124-ei9).
+    # Выход объявлен записью `OWN_RESPONSE_EXITS` (`tests/test_pages/test_htmx_gates.py`)
+    # в состоянии `DECISION_OWNER_D01_F21`.
+    if not is_same_origin(request):
+        return Response(status_code=403)
+
     has_account = await _address_has_account(db, email)
     now = datetime.now(timezone.utc)
 
@@ -516,7 +528,18 @@ async def register_verify(
 
     Запрос кода, счёт попыток и его запись ДО ответа, лимит пять, срок и тексты
     прежние (D-15).
+
+    ⚠️ ЧУЖОЙ ИСТОЧНИК ПОЛУЧАЕТ ГОЛЫЙ 403 ДО ЛЮБОГО ОБРАЩЕНИЯ К БАЗЕ (Фаза 21,
+    D-01, D-03): чужая форма тратила бы попытки чужого кода.
     """
+    # Сверка источника — ПЕРВАЯ инструкция тела, выше разбора токена (канон
+    # `ORIGIN_CHECK_BOUNDARY`, `app/pages/common.py`; решение владельца D-01 и
+    # D-03 Фазы 21, `21-CONTEXT.md`; различение учёток снято quick 261124-ei9 и
+    # отказом по источнику не возвращается). Выход объявлен записью
+    # `OWN_RESPONSE_EXITS` в состоянии `DECISION_OWNER_D01_F21`.
+    if not is_same_origin(request):
+        return Response(status_code=403)
+
     # Decode token to get email
     payload = decode_verification_token(token, settings.secret_key)
     if not payload:
@@ -607,7 +630,18 @@ async def register_resend_code(
     ⚠️ ПОВТОР ВЫДАЁТ НОВЫЙ ТОКЕН, ПОЭТОМУ ПОДМЕНЯЕТСЯ ВЕСЬ ЯКОРЬ (D-06,
     Landmine CONTEXT): подмена одной формы повтора оставила бы форму
     подтверждения со старым токеном.
+
+    ⚠️ ЧУЖОЙ ИСТОЧНИК ПОЛУЧАЕТ ГОЛЫЙ 403 ДО ЛЮБОГО ОБРАЩЕНИЯ К БАЗЕ (Фаза 21,
+    D-01, D-03): чужая форма множила бы письма.
     """
+    # Сверка источника — ПЕРВАЯ инструкция тела, выше разбора токена (канон
+    # `ORIGIN_CHECK_BOUNDARY`, `app/pages/common.py`; решение владельца D-01 и
+    # D-03 Фазы 21, `21-CONTEXT.md`; различение учёток снято quick 261124-ei9 и
+    # отказом по источнику не возвращается). Выход объявлен записью
+    # `OWN_RESPONSE_EXITS` в состоянии `DECISION_OWNER_D01_F21`.
+    if not is_same_origin(request):
+        return Response(status_code=403)
+
     payload = decode_verification_token(token, settings.secret_key)
     if not payload:
         page, fragment = _screen_builders(
@@ -699,7 +733,17 @@ async def register_complete(
 
     Решения обработчика прежние (D-15): порядок «пользователь → пробный срок →
     cookie» (D-B), тексты и набор атрибутов cookie не меняются.
+
+    ⚠️ ЧУЖОЙ ИСТОЧНИК ПОЛУЧАЕТ ГОЛЫЙ 403 ДО ЛЮБОГО ОБРАЩЕНИЯ К БАЗЕ (Фаза 21,
+    D-01, D-03): чужая форма заводила бы учётку и сессию в браузере жертвы.
     """
+    # Сверка источника — ПЕРВАЯ инструкция тела, выше разбора токена (канон
+    # `ORIGIN_CHECK_BOUNDARY`, `app/pages/common.py`; решение владельца D-01 и
+    # D-03 Фазы 21, `21-CONTEXT.md`). Выход объявлен записью `OWN_RESPONSE_EXITS`
+    # в состоянии `DECISION_OWNER_D01_F21`.
+    if not is_same_origin(request):
+        return Response(status_code=403)
+
     payload = decode_verification_token(token, settings.secret_key)
     if not payload or not payload.get("verified") or payload.get("purpose") != "email_verification":
         page, fragment = _screen_builders(

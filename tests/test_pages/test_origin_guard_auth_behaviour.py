@@ -285,11 +285,11 @@ async def test_a_cross_origin_registration_step_is_refused_and_changes_nothing(
     assert _no_session_cookie_at_all(response)
     _nothing_was_sent(mail)
 
+    db_session.expire_all()
     records = await _records(db_session, email, "registration")
     if step == "send-code":
         assert records == [], "чужой источник завёл запись кода"
     elif step == "verify":
-        db_session.expire_all()
         (record,) = records
         assert record.attempts == 0, "чужой источник потратил попытку кода"
         assert record.verified_at is None, "чужой источник погасил код"
