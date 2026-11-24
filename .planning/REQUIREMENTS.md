@@ -66,23 +66,23 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| CENS-01 | — | Pending |
-| CENS-02 | — | Pending |
-| CENS-03 | — | Pending |
-| CENS-04 | — | Pending |
-| ORIG-01 | — | Pending |
-| ORIG-02 | — | Pending |
-| RESET-01 | — | Pending |
-| RESET-02 | — | Pending |
-| PAY-03 | — | Pending |
-| PAY-04 | — | Pending |
-| OPS-01 | — | Pending |
+| CENS-01 | Phase 23 | Pending |
+| CENS-02 | Phase 23 | Pending |
+| CENS-03 | Phase 23 | Pending |
+| CENS-04 | Phase 23 | Pending |
+| ORIG-01 | Phase 21 | Pending |
+| ORIG-02 | Phase 21 | Pending |
+| RESET-01 | Phase 21 | Pending |
+| RESET-02 | Phase 21 | Pending |
+| PAY-03 | Phase 22 | Pending |
+| PAY-04 | Phase 22 | Pending |
+| OPS-01 | Phase 22 | Pending |
 
 **Coverage:**
 - v2.3 requirements: 11 total
-- Mapped to phases: 0
-- Unmapped: 11 ⚠️
+- Mapped to phases: 11 (Phase 21 — 4, Phase 22 — 3, Phase 23 — 4)
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-11-24*
-*Last updated: 2026-11-24 after requirements definition*
+*Last updated: 2026-11-24 after roadmap creation (фазы 21…23, 11/11 отображено)*

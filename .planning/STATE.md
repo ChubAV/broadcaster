@@ -2,11 +2,15 @@
 gsd_state_version: "1.0"
 milestone: v2.3
 milestone_name: Долги записей и безопасности
+current_phase: 21
+current_phase_name: Сверка источника и одноразовый токен восстановления
 status: planning
-last_updated: "2026-11-24T12:52:29.306Z"
+stopped_at: Роадмап вехи v2.3 создан (фазы 21…23), ждёт одобрения владельца
+last_updated: "2026-11-24T13:03:47.000Z"
 last_activity: 2026-11-24
+last_activity_desc: "Роадмап вехи v2.3 создан: 3 фазы (21…23), 11/11 требований отображено"
 progress:
-  total_phases: 0
+  total_phases: 3
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -20,7 +24,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-24)
 
 **Core value:** Надёжно выполнять периодические рекламные рассылки в группы нескольких мессенджеров по заданному пользователем расписанию.
-**Current focus:** Веха v2.3 «Долги записей и безопасности» — определение требований и роадмапа (`.planning/PROJECT.md` §Current Milestone).
+**Current focus:** Веха v2.3 «Долги записей и безопасности». Роадмап составлен 2026-11-24: 3 фазы, **нумерация 21…23** (продолжает v2.2, закончившуюся Фазой 20). Все 11 требований (CENS-01…04, ORIG-01…02, RESET-01…02, PAY-03, PAY-04, OPS-01) отображены в фазы, сирот и дублей нет.
 
 **Веха v2.2 «Номера аккаунтов» отгружена и заархивирована 2026-11-24:** 5 фаз (16…20), 96 планов, 232 задачи,
 21/21 требование; аудит `tech_debt` (0 блокеров, 16/16 стыков, 11/12 потоков), закрытие `verified_closeout` —
@@ -28,17 +32,27 @@ See: .planning/PROJECT.md (updated 2026-11-24)
 запись — `.planning/MILESTONES.md`. Летопись позиций внутри вехи — в истории git до коммита архивации
 и в `.planning/milestones/v2.2-phases/`.
 
-**Нумерация следующей вехи продолжается с Фазы 21** (v2.2 закончилась Фазой 20); бэклог 999.1/999.2 сохранён в ROADMAP.
+**Нумерация фаз вехи v2.3 — 21…23.** Веха v2.2 закончилась Фазой 20, и отсчёт продолжается, а не начинается заново; бэклог 999.1/999.2 сохранён в ROADMAP вне окна вехи.
+
+**Вход в веху:** `/gsd-discuss-phase 21`, затем `/gsd-plan-phase 21` — после одобрения роадмапа владельцем. Состав и обоснования — `.planning/ROADMAP.md`, требования — `.planning/REQUIREMENTS.md`, состав вехи и решения владельца — `.planning/PROJECT.md` §Current Milestone.
 
 **Веха v2.1 HTMX-first отгружена и заархивирована 2026-10-08:** 9 фаз (7…15), 175 планов, 41/41 требование;
 аудит `tech_debt`, закрытие `override_closeout`. Архив — `.planning/milestones/v2.1-*`.
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: 21 (Сверка источника и одноразовый токен восстановления) — READY TO PLAN
 Plan: —
-Status: Defining requirements
-Last activity: 2026-11-24 — Milestone v2.3 started
+Status: Ready to plan
+Last activity: 2026-11-24 — Роадмап вехи v2.3 создан: 3 фазы (21…23), 11/11 требований отображено
+
+Progress: [░░░░░░░░░░] 0%
+
+**Порядок исполнения:** 21 → 22 → 23, строго последовательно. Фазы 21 и 22 по коду независимы; Фаза 23 идёт последней по реестру — биекция переписи засевает строки запретов каждого нового плана, и разбор с закрытием гейта на всех фазах (CENS-04) делается один раз, после планов фаз 21–22.
+
+**Фазе 22 при планировании нужен `--research-phase`:** таймаут и вынос вызова SDK ЮKassa из цикла событий с судьбой платежа, созданного в окне таймаута (PAY-03); куда переезжает доступ к Docker из `web` так, чтобы подключение WA/MAX, «Воркеры» и `prod-backfill-phones` продолжали работать (OPS-01). **Форма проверки цены (PAY-04) — решение владельца на обсуждении Фазы 22.**
+
+**Выкат на бой — деплой-гейт владельца, а не фаза:** правка `docker-compose.prod.yml` (OPS-01) вступает в силу только перезапуском боевых контейнеров.
 
 
 ## Performance Metrics
@@ -837,8 +851,8 @@ GRP-04…GRP-06, то есть тройной повторный счёт одн
 
 ## Session Continuity
 
-Last session: 2026-11-24T09:30:00Z
-Stopped at: Milestone v2.2 complete and archived — ready for /gsd-new-milestone
+Last session: 2026-11-24T13:03:47.000Z
+Stopped at: Роадмап вехи v2.3 создан (фазы 21…23), ждёт одобрения владельца
 Resume file: None
 
 **Поправка к handoff, установленная проверкой на входе 2026-09-02:** субагент `a217c9b7b59eb5230` НЕ жив — он умер вместе с прошлой сессией. Его worktree цел: 2 коммита (`2f9875f` = RED_SHA, `c237d00` = сводка-останов) и НЕЗАКОММИЧЕННАЯ правка `modal.html` (+68) по ветви `destroy-guard`. `app/static/css/app.css` пункта 2 задачи 3 НЕ тронут. Устаревший `.planning/milestone.lock` (pid 941133 мёртв) снят.
@@ -848,4 +862,4 @@ Resume file: None
 ## Operator Next Steps
 
 
-- Start the next milestone with /gsd-new-milestone
+- Одобрить роадмап вехи v2.3 (`.planning/ROADMAP.md`, фазы 21…23), затем `/gsd-discuss-phase 21`
