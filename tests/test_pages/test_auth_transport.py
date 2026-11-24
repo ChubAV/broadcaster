@@ -418,9 +418,12 @@ def test_the_screen_builders_refuse_a_password_in_the_context():
 REGISTER_TITLE = "<title>Регистрация — Broadcaster</title>"
 REGISTER_VERIFY_TITLE = "<title>Подтверждение email — Broadcaster</title>"
 TAKEN_EMAIL_ERROR = "Этот email уже зарегистрирован"
-CODE_ALREADY_SENT = "Код уже отправлен. Подождите минуту перед повторной отправкой."
+NEUTRAL_ALREADY_SENT = (
+    "Если адрес подходит, письмо на него уже отправлено. "
+    "Подождите минуту перед повторной отправкой."
+)
 RESEND_TOO_EARLY = "Подождите минуту перед повторной отправкой."
-RESEND_DONE = "Новый код отправлен на вашу почту."
+NEUTRAL_RESEND_DONE = "Если адрес подходит, мы отправили на него новое письмо."
 STALE_LINK = "Ссылка устарела. Начните регистрацию заново."
 NAVIGATION_HEADERS = ("HX-Location", "HX-Redirect", "HX-Push-Url")
 TOKEN_FIELD = re.compile(r'name="token" value="([^"]*)"')
@@ -442,40 +445,47 @@ async def _seed_code(db_session: AsyncSession, email: str, *, age_seconds: int) 
 
 
 @pytest.mark.asyncio
-async def test_a_taken_email_keeps_the_address_and_answers_422_on_both_transports(
+async def test_a_taken_email_lands_on_the_code_screen_like_a_free_one_on_both_transports(
     client: AsyncClient,
 ):
-    """Занятый адрес — 422, прежний текст и адрес в поле на ОБОИХ транспортах.
+    """Занятый адрес — 200 и экран кода регистрации на ОБОИХ транспортах.
 
-    Человек остаётся на экране начала регистрации с тем, что ввёл (D-03, D-04);
-    текст отказа — прежний (D-15).
+    quick-задача 261124-ei9 сознательно отменяет 422 шага адреса регистрации
+    Фазы 14 (D-03): отказ, различающий адреса, был однобитовым оракулом
+    перечисления учётных записей. Человек с занятым адресом видит ТОТ ЖЕ экран
+    кода, что и человек со свободным; текста занятого адреса в ответе нет —
+    владелец узнаёт о попытке из письма.
     """
-    email = "taken-transport@test.com"
-    await _register(client, email)
-    client.cookies.clear()
-
+    # Каждая половина берёт СВОЙ занятый адрес: второй запрос на тот же адрес
+    # попал бы в минуту между кодами и утверждал бы другой исход.
     for headers in ({}, HTMX_HEADERS):
         transport = "htmx" if headers else "без htmx"
+        target = f"taken-transport-{'htmx' if headers else 'bare'}@test.com"
+        await _register(client, target)
+        client.cookies.clear()
         response = await client.post(
             "/register/send-code",
-            data={"email": email},
+            data={"email": target},
             headers=headers,
             follow_redirects=False,
         )
-        assert response.status_code == 422, (
-            f"занятый адрес ({transport}) ответил не 422: человек остаётся на том "
-            "же экране, и правило 422 блока конфигурации обязано перерисовать его"
+        assert response.status_code == 200, (
+            f"занятый адрес ({transport}) ответил {response.status_code} вместо 200: "
+            "статус не должен отличать занятый адрес от свободного"
         )
-        assert TAKEN_EMAIL_ERROR in response.text, (
-            f"занятый адрес ({transport}) не назван прежними словами"
+        assert TAKEN_EMAIL_ERROR not in response.text, (
+            f"занятый адрес ({transport}) назван прежними словами отказа"
         )
-        assert f'value="{email}"' in response.text, (
-            f"введённый адрес ({transport}) не вернулся в поле"
+        assert 'action="/register/verify"' in response.text, (
+            f"занятый адрес ({transport}) не приехал на экран кода"
+        )
+        assert f"<strong>{target}</strong>" in response.text, (
+            f"введённый адрес ({transport}) не вернулся на экране кода"
         )
         if headers:
             assert DOCUMENT_MARK not in response.text, "слою письма приехал целый документ"
-            assert response.text.lstrip().startswith(REGISTER_TITLE), (
-                "первый узел фрагмента — не `<title>` экрана регистрации"
+            assert response.text.lstrip().startswith(REGISTER_VERIFY_TITLE), (
+                "первый узел фрагмента — не `<title>` экрана кода регистрации"
             )
         else:
             assert DOCUMENT_MARK in response.text, (
@@ -531,7 +541,7 @@ async def test_the_registration_email_step_answers_the_code_screen_on_both_trans
 async def test_a_repeated_email_step_within_a_minute_lands_on_the_code_screen(
     client: AsyncClient,
 ):
-    """«Код уже отправлен» — 200 и экран кода с прежним текстом (D-03, D-15)."""
+    """«Письмо уже отправлено» — 200 и экран кода с нейтральным текстом (D-03, 261124-ei9)."""
     email = "repeat@test.com"
     first = await client.post("/register/send-code", data={"email": email})
     assert first.status_code == 200, f"первый шаг адреса ответил {first.status_code}"
@@ -547,8 +557,8 @@ async def test_a_repeated_email_step_within_a_minute_lands_on_the_code_screen(
         assert response.status_code == 200, (
             f"повтор шага адреса ({transport}) ответил {response.status_code} вместо 200"
         )
-        assert CODE_ALREADY_SENT in response.text, (
-            f"повтор шага адреса ({transport}) не назван прежними словами"
+        assert NEUTRAL_ALREADY_SENT in response.text, (
+            f"повтор шага адреса ({transport}) не назван нейтральными словами 261124-ei9"
         )
         if headers:
             assert response.text.lstrip().startswith(REGISTER_VERIFY_TITLE), (
@@ -582,8 +592,8 @@ async def test_resending_the_code_redraws_both_forms_with_one_token(
         assert response.status_code == 200, (
             f"повтор кода ({transport}) ответил {response.status_code} вместо 200"
         )
-        assert RESEND_DONE in response.text, (
-            f"повтор кода ({transport}) не назван прежними словами"
+        assert NEUTRAL_RESEND_DONE in response.text, (
+            f"повтор кода ({transport}) не назван нейтральными словами 261124-ei9"
         )
         tokens = TOKEN_FIELD.findall(response.text)
         assert len(tokens) == 2, (
@@ -1143,13 +1153,15 @@ def _reset_token(email: str, secret_key: str) -> str:
 
 
 @pytest.mark.asyncio
-async def test_an_unknown_email_keeps_the_address_and_answers_422_on_both_transports(
+async def test_an_unknown_email_lands_on_the_code_screen_like_a_known_one_on_both_transports(
     client: AsyncClient,
 ):
-    """Неизвестный адрес — 422, прежний текст и адрес в поле на ОБОИХ транспортах.
+    """Неизвестный адрес — 200 и экран кода восстановления на ОБОИХ транспортах.
 
-    Человек остаётся на экране начала восстановления с тем, что ввёл (D-03,
-    D-04); текст отказа — прежний (D-15).
+    quick-задача 261124-ei9 сознательно отменяет 422 шага адреса Фазы 14 (D-03):
+    отказ, различающий адреса, был однобитовым оракулом перечисления. Человек с
+    неизвестным адресом видит ТОТ ЖЕ экран кода, что и человек с известным;
+    прежнего текста отказа в ответе больше нет.
     """
     email = "nobody-recovery@test.com"
     for headers in ({}, HTMX_HEADERS):
@@ -1160,20 +1172,23 @@ async def test_an_unknown_email_keeps_the_address_and_answers_422_on_both_transp
             headers=headers,
             follow_redirects=False,
         )
-        assert response.status_code == 422, (
-            f"неизвестный адрес ({transport}) ответил не 422: человек остаётся на "
-            "том же экране, и правило 422 блока конфигурации обязано перерисовать его"
+        assert response.status_code == 200, (
+            f"неизвестный адрес ({transport}) ответил {response.status_code} вместо "
+            "200: статус не должен отличать неизвестный адрес от известного"
         )
-        assert UNKNOWN_EMAIL_ERROR in response.text, (
-            f"неизвестный адрес ({transport}) не назван прежними словами"
+        assert UNKNOWN_EMAIL_ERROR not in response.text, (
+            f"неизвестный адрес ({transport}) назван прежними словами отказа"
         )
-        assert f'value="{email}"' in response.text, (
-            f"введённый адрес ({transport}) не вернулся в поле"
+        assert 'action="/forgot-password/verify"' in response.text, (
+            f"неизвестный адрес ({transport}) не приехал на экран кода"
+        )
+        assert f"<strong>{email}</strong>" in response.text, (
+            f"введённый адрес ({transport}) не вернулся на экране кода"
         )
         if headers:
             assert DOCUMENT_MARK not in response.text, "слою письма приехал целый документ"
-            assert response.text.lstrip().startswith(FORGOT_TITLE), (
-                "первый узел фрагмента — не `<title>` экрана начала восстановления"
+            assert response.text.lstrip().startswith(FORGOT_VERIFY_TITLE), (
+                "первый узел фрагмента — не `<title>` экрана кода восстановления"
             )
         else:
             assert DOCUMENT_MARK in response.text, (
@@ -1241,7 +1256,7 @@ async def test_the_recovery_email_step_answers_the_code_screen_on_both_transport
 async def test_a_repeated_recovery_step_within_a_minute_lands_on_the_code_screen(
     client: AsyncClient,
 ):
-    """«Код уже отправлен» — 200 и экран кода с прежним текстом (D-03, D-15)."""
+    """«Письмо уже отправлено» — 200 и экран кода с нейтральным текстом (D-03, 261124-ei9)."""
     email = "recovery-repeat@test.com"
     await _register(client, email)
     client.cookies.clear()
@@ -1259,8 +1274,8 @@ async def test_a_repeated_recovery_step_within_a_minute_lands_on_the_code_screen
         assert response.status_code == 200, (
             f"повтор шага адреса ({transport}) ответил {response.status_code} вместо 200"
         )
-        assert CODE_ALREADY_SENT in response.text, (
-            f"повтор шага адреса ({transport}) не назван прежними словами"
+        assert NEUTRAL_ALREADY_SENT in response.text, (
+            f"повтор шага адреса ({transport}) не назван нейтральными словами 261124-ei9"
         )
         assert 'name="token"' in response.text, (
             f"экран кода ({transport}) пришёл без токена восстановления"
@@ -1296,8 +1311,8 @@ async def test_resending_the_recovery_code_redraws_both_forms_with_one_token(
             f"повтор кода восстановления ({transport}) ответил "
             f"{response.status_code} вместо 200"
         )
-        assert RESEND_DONE in response.text, (
-            f"повтор кода восстановления ({transport}) не назван прежними словами"
+        assert NEUTRAL_RESEND_DONE in response.text, (
+            f"повтор кода восстановления ({transport}) не назван нейтральными словами 261124-ei9"
         )
         tokens = TOKEN_FIELD.findall(response.text)
         assert len(tokens) == 2, (
@@ -1598,7 +1613,12 @@ async def test_a_right_recovery_code_opens_the_new_password_screen(
     client: AsyncClient, db_session: AsyncSession, test_settings
 ):
     """Верный код — 200 и экран нового пароля с подтверждённым токеном (D-03, D-06)."""
+    # Страж учётки (261124-ei9, QD-7): код принимается только для адреса с
+    # учётной записью — пользователи заводятся, а не только код.
     email = "reset-right-bare@test.com"
+    await _register(client, email)
+    await _register(client, "reset-right-htmx@test.com")
+    client.cookies.clear()
     await _seed_recovery_code(db_session, email)
     without = await client.post(
         "/forgot-password/verify",

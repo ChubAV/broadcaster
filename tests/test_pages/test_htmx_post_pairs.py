@@ -1208,6 +1208,18 @@ async def _arrange_register_send_code(client, db, settings, identity) -> _Arrang
     return _Arranged(url="/register/send-code", data={"email": _register_pair_email()})
 
 
+async def _arrange_register_send_code_taken(client, db, settings, identity) -> _Arranged:
+    """Шаг адреса регистрации для ЗАНЯТОГО адреса (quick 261124-ei9).
+
+    Свежий адрес на каждую половину и пользователь с хешем пароля: занятый адрес
+    обязан приехать на тот же экран кода, что и свободный.
+    """
+    email = _register_pair_email()
+    db.add(User(email=email, password_hash=hash_password("pair-taken-pass-1"), name="Занятый"))
+    await db.commit()
+    return _Arranged(url="/register/send-code", data={"email": email})
+
+
 async def _arrange_register_code_already_sent(client, db, settings, identity) -> _Arranged:
     email = _register_pair_email()
     await _seed_registration_code(db, email, age_seconds=5)
@@ -1254,6 +1266,17 @@ async def _arrange_forgot_send_code(client, db, settings, identity) -> _Arranged
     )
     await db.commit()
     return _Arranged(url="/forgot-password/send-code", data={"email": email})
+
+
+async def _arrange_forgot_send_code_unknown(client, db, settings, identity) -> _Arranged:
+    """Шаг адреса восстановления для НЕИЗВЕСТНОГО адреса (quick 261124-ei9).
+
+    Пользователя НЕ заводит: неизвестный адрес обязан приехать на тот же экран
+    кода, что и известный, — свежий адрес на каждую половину пары.
+    """
+    return _Arranged(
+        url="/forgot-password/send-code", data={"email": _forgot_pair_email()}
+    )
 
 
 async def _arrange_forgot_resend_code(client, db, settings, identity) -> _Arranged:
@@ -1322,9 +1345,19 @@ async def _arrange_forgot_verify_right_code(client, db, settings, identity) -> _
 
     Верный код помечается подтверждённым, и вторая половина на том же адресе
     не нашла бы живого кода — то есть утверждала бы исход «код истёк».
+
+    Пользователь заводится тоже: страж учётки (quick 261124-ei9, QD-7) не
+    принимает код для адреса без учётной записи — даже точный.
     """
     email = _forgot_pair_email()
     now = datetime.now(timezone.utc)
+    db.add(
+        User(
+            email=email,
+            password_hash=hash_password(PAIR_FORGOT_PASSWORD),
+            name="Пара восстановления",
+        )
+    )
     db.add(
         EmailVerificationCode(
             email=email,
@@ -2090,9 +2123,10 @@ POST_PAIR_CASES: tuple[_PairCase, ...] = (
     # Фаза 14, план 14-02. Шаг адреса регистрации и повтор кода: ПЕРВЫЕ случаи
     # ветки SCREEN. Экран сменился — 200 на обоих транспортах (D-03), адреса у
     # экрана нет, поэтому `landing` пуст: сличать заголовок перехода не с чем.
-    # ⚠️ ВЕТКА 422 (занятый адрес; повтор раньше минуты) В РЕЕСТР НЕ ВХОДИТ, И
-    # ЭТО ГРАНИЦА ОБХОДА, А НЕ ПРОПУСК: обе её стороны утверждены поимённо в
-    # `tests/test_pages/test_auth_transport.py`.
+    # ⚠️ ВЕТКА 422 (повтор раньше минуты) В РЕЕСТР НЕ ВХОДИТ, И ЭТО ГРАНИЦА
+    # ОБХОДА, А НЕ ПРОПУСК: обе её стороны утверждены поимённо в
+    # `tests/test_pages/test_auth_transport.py`. Занятый адрес 422 больше не даёт
+    # (quick 261124-ei9): он приходит экраном кода — это случай ниже.
     _PairCase(
         key=AUTH_REGISTER_SEND_CODE,
         name="шаг адреса регистрации — код отправлен",
@@ -2104,12 +2138,21 @@ POST_PAIR_CASES: tuple[_PairCase, ...] = (
     ),
     _PairCase(
         key=AUTH_REGISTER_SEND_CODE,
+        name="шаг адреса регистрации — адрес занят",
+        identity=ANONYMOUS,
+        arrange=_arrange_register_send_code_taken,
+        landing="",
+        transport=SCREEN,
+        fragment_mark='action="/register/verify"',
+    ),
+    _PairCase(
+        key=AUTH_REGISTER_SEND_CODE,
         name="шаг адреса регистрации — код уже отправлен",
         identity=ANONYMOUS,
         arrange=_arrange_register_code_already_sent,
         landing="",
         transport=SCREEN,
-        fragment_mark="Код уже отправлен",
+        fragment_mark="Если адрес подходит, письмо на него уже отправлено.",
     ),
     _PairCase(
         key=AUTH_REGISTER_RESEND_CODE,
@@ -2118,7 +2161,7 @@ POST_PAIR_CASES: tuple[_PairCase, ...] = (
         arrange=_arrange_register_resend_code,
         landing="",
         transport=SCREEN,
-        fragment_mark="Новый код отправлен",
+        fragment_mark="Если адрес подходит, мы отправили на него новое письмо.",
     ),
     _PairCase(
         key=AUTH_REGISTER_RESEND_CODE,
@@ -2185,9 +2228,10 @@ POST_PAIR_CASES: tuple[_PairCase, ...] = (
     # Фаза 14, план 14-04. Шаг адреса восстановления пароля и повтор кода
     # восстановления — ветка SCREEN: экран сменился, 200 на обоих транспортах
     # (D-03), адреса у экрана нет, `landing` пуст.
-    # ⚠️ ВЕТКА 422 (неизвестный адрес; повтор раньше минуты) В РЕЕСТР НЕ ВХОДИТ, И
-    # ЭТО ГРАНИЦА ОБХОДА, А НЕ ПРОПУСК: обе её стороны утверждены поимённо в
-    # `tests/test_pages/test_auth_transport.py`.
+    # ⚠️ ВЕТКА 422 (повтор раньше минуты) В РЕЕСТР НЕ ВХОДИТ, И ЭТО ГРАНИЦА
+    # ОБХОДА, А НЕ ПРОПУСК: обе её стороны утверждены поимённо в
+    # `tests/test_pages/test_auth_transport.py`. Неизвестный адрес 422 больше не
+    # даёт (quick 261124-ei9): он приходит экраном кода — это случай ниже.
     # ⚠️ ОТКАЗ ПОД ЧУЖОЙ ЛИЧНОСТЬЮ В РЕЕСТР ТОЖЕ НЕ ВХОДИТ: его половины (403 без
     # htmx; 204 и `HX-Location` на домашний экран с кодом отказа с ним)
     # утверждены правилом
@@ -2203,13 +2247,22 @@ POST_PAIR_CASES: tuple[_PairCase, ...] = (
         fragment_mark='action="/forgot-password/verify"',
     ),
     _PairCase(
+        key=AUTH_FORGOT_SEND_CODE,
+        name="шаг адреса восстановления — адрес неизвестен",
+        identity=ANONYMOUS,
+        arrange=_arrange_forgot_send_code_unknown,
+        landing="",
+        transport=SCREEN,
+        fragment_mark='action="/forgot-password/verify"',
+    ),
+    _PairCase(
         key=AUTH_FORGOT_RESEND_CODE,
         name="повтор кода восстановления — новый код",
         identity=ANONYMOUS,
         arrange=_arrange_forgot_resend_code,
         landing="",
         transport=SCREEN,
-        fragment_mark="Новый код отправлен",
+        fragment_mark="Если адрес подходит, мы отправили на него новое письмо.",
     ),
     _PairCase(
         key=AUTH_FORGOT_RESEND_CODE,
@@ -2473,7 +2526,20 @@ POST_PAIR_CASES: tuple[_PairCase, ...] = (
 #   поле без значения — в реестр пар НЕ ВХОДЯТ, и это граница обхода, а не пропуск:
 #   их утверждает `tests/test_pages/test_account_phone_form.py` поимённо.
 #   ПОСТАВЛЕНО ПРОГОНОМ: `случаев пар в реестре 79, объявлено 77`.
-POST_PAIR_CASES_DECLARED = 79
+#
+#   79 → 80, quick 261124-ei9: ОДИН случай шага адреса восстановления — «адрес
+#   неизвестен» (`SCREEN`, экран кода, 200 на обоих транспортах). Прежде такой
+#   адрес давал 422 и в реестр не входил; шаги отправки кода больше не различают
+#   адреса, и неизвестный приезжает тем же экраном кода, что и известный.
+#   Посев НЕ заводит пользователя и берёт СВОЙ адрес на каждую половину.
+#   ПОСТАВЛЕНО ПРОГОНОМ: `случаев пар в реестре 80, объявлено 79`.
+#
+#   80 → 81, quick 261124-ei9: ОДИН случай шага адреса регистрации — «адрес
+#   занят» (`SCREEN`, экран кода, 200 на обоих транспортах). Прежде такой адрес
+#   давал 422 и в реестр не входил; шаги отправки кода больше не различают
+#   адреса. Посев заводит пользователя на СВОЙ адрес каждой половины.
+#   ПОСТАВЛЕНО ПРОГОНОМ: `случаев пар в реестре 81, объявлено 80`.
+POST_PAIR_CASES_DECLARED = 81
 
 
 def _case_id(case: _PairCase) -> str:

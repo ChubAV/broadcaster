@@ -47,10 +47,10 @@ async def test_send_code_creates_verification_and_shows_verify(
 
 
 @pytest.mark.asyncio
-async def test_send_code_rejects_existing_email(
+async def test_send_code_for_an_existing_email_looks_like_a_free_one(
     client: AsyncClient, db_session: AsyncSession
 ):
-    """POST /register/send-code rejects already registered email."""
+    """POST /register/send-code for an existing email answers like a free one."""
     user = User(email="existing@test.com", password_hash="hash", name="Existing")
     db_session.add(user)
     await db_session.commit()
@@ -59,11 +59,26 @@ async def test_send_code_rejects_existing_email(
         "/register/send-code",
         data={"email": "existing@test.com"},
     )
-    # Фаза 14, план 14-02, D-03: занятый адрес оставляет человека на ТОМ ЖЕ
-    # экране — 422 на обоих транспортах (было 200). Проверка текста прежняя.
-    assert response.status_code == 422
+    # quick-задача 261124-ei9 сознательно отменяет 422 шага адреса регистрации
+    # Фазы 14 (D-03): занятый адрес приходит на тот же экран кода, что и
+    # свободный, — иначе статус отвечал бы анониму, есть ли учётная запись.
+    assert response.status_code == 200
     html = response.text
-    assert "уже зарегистрирован" in html
+    assert 'name="code"' in html
+    assert "уже зарегистрирован" not in html
+
+    # Запись кода заведена и для занятого адреса (холостая): на ней стоит
+    # одинаковая для обоих исходов минута между кодами.
+    result = await db_session.execute(
+        select(EmailVerificationCode).where(
+            EmailVerificationCode.email == "existing@test.com",
+            EmailVerificationCode.purpose == "registration",
+        )
+    )
+    assert len(result.scalars().all()) == 1
+    # Существующий пользователь не изменён.
+    await db_session.refresh(user)
+    assert user.password_hash == "hash" and user.name == "Existing"
 
 
 @pytest.mark.asyncio
