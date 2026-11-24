@@ -5,10 +5,11 @@ milestone_name: Долги записей и безопасности
 current_phase: 21
 current_phase_name: Сверка источника и одноразовый токен восстановления
 status: planning
-stopped_at: Роадмап вехи v2.3 создан (фазы 21…23), ждёт одобрения владельца
-last_updated: "2026-11-24T13:03:47.000Z"
+stopped_at: Phase 21 context gathered
+last_updated: "2026-11-24T14:17:08.534Z"
 last_activity: 2026-11-24
 last_activity_desc: "Роадмап вехи v2.3 создан: 3 фазы (21…23), 11/11 требований отображено"
+state_head: 27a4209c7b33b34b0c656d1a399aa9db61636197
 progress:
   total_phases: 3
   completed_phases: 0
@@ -851,9 +852,9 @@ GRP-04…GRP-06, то есть тройной повторный счёт одн
 
 ## Session Continuity
 
-Last session: 2026-11-24T13:03:47.000Z
-Stopped at: Роадмап вехи v2.3 создан (фазы 21…23), ждёт одобрения владельца
-Resume file: None
+Last session: 2026-11-24T14:17:08.419Z
+Stopped at: Phase 21 context gathered
+Resume file: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-CONTEXT.md
 
 **Поправка к handoff, установленная проверкой на входе 2026-09-02:** субагент `a217c9b7b59eb5230` НЕ жив — он умер вместе с прошлой сессией. Его worktree цел: 2 коммита (`2f9875f` = RED_SHA, `c237d00` = сводка-останов) и НЕЗАКОММИЧЕННАЯ правка `modal.html` (+68) по ветви `destroy-guard`. `app/static/css/app.css` пункта 2 задачи 3 НЕ тронут. Устаревший `.planning/milestone.lock` (pid 941133 мёртв) снят.
 
