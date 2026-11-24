@@ -24,6 +24,7 @@
 `test_htmx_post_pairs.py`), и лишнее сравнение двигает число чужого гейта.
 """
 
+from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -39,11 +40,17 @@ from app.services.auth_service import (
     decode_verification_token,
 )
 from tests.test_pages.test_auth_transport import (
+    NEW_PASSWORD,
     PASSWORD,
+    RESET_DONE_LANDING,
+    SEEDED_CODE,
     TOKEN_FIELD,
     _no_session_cookie_at_all,
+    _recovered_token,
     _register,
+    _reset_token,
     _seed_code,
+    _seed_recovery_code,
     _session_cookie_set,
 )
 from tests.test_pages.test_send_code_parity import _make_user, _records
@@ -478,3 +485,134 @@ async def test_a_cross_origin_recovery_send_code_answers_a_known_and_an_unknown_
         f"ответы для известного и неизвестного адреса различаются или не пусты: {answers}"
     )
     _nothing_was_sent(mail)
+
+
+RECOVERY_STEPS = ("verify", "resend-code", "reset")
+
+
+async def _seed_aged_recovery_code(
+    db_session: AsyncSession, email: str, *, age_seconds: int = 120
+) -> None:
+    """Живой код восстановления, выданный `age_seconds` секунд назад (старше минуты)."""
+    now = datetime.now(timezone.utc)
+    db_session.add(
+        EmailVerificationCode(
+            email=email,
+            code=SEEDED_CODE,
+            purpose="password_reset",
+            expires_at=now + timedelta(minutes=10),
+            created_at=now - timedelta(seconds=age_seconds),
+        )
+    )
+    await db_session.commit()
+
+
+async def _arrange_recovery_step(
+    step: str,
+    client: AsyncClient,
+    db_session: AsyncSession,
+    email: str,
+    secret_key: str,
+) -> dict:
+    """Посев шага восстановления: пользователь, запись кода, ПОЛНАЯ форма.
+
+    Токен `reset` — только настоящим подтверждением кода (`_recovered_token`):
+    кованый без отпечатка получил бы «Ссылка устарела» и сделал бы проверку
+    вакуумной (план 21-01).
+    """
+    await _make_user(db_session, email)
+    if step == "verify":
+        await _seed_recovery_code(db_session, email)
+        return {"token": _reset_token(email, secret_key), "code": SEEDED_CODE}
+    if step == "resend-code":
+        await _seed_aged_recovery_code(db_session, email)
+        return {"token": _reset_token(email, secret_key)}
+    return {
+        "token": await _recovered_token(client, db_session, email, secret_key),
+        "password": NEW_PASSWORD,
+    }
+
+
+async def _post_recovery_step(
+    client: AsyncClient, step: str, data: dict, headers: dict
+):
+    """Адреса записаны ЛИТЕРАЛАМИ (гейт `test_htmx_post_pairs.py`)."""
+    if step == "send-code":
+        return await client.post(
+            "/forgot-password/send-code",
+            data=data,
+            headers=headers,
+            follow_redirects=False,
+        )
+    if step == "verify":
+        return await client.post(
+            "/forgot-password/verify",
+            data=data,
+            headers=headers,
+            follow_redirects=False,
+        )
+    if step == "resend-code":
+        return await client.post(
+            "/forgot-password/resend-code",
+            data=data,
+            headers=headers,
+            follow_redirects=False,
+        )
+    return await client.post(
+        "/forgot-password/reset", data=data, headers=headers, follow_redirects=False
+    )
+
+
+async def _password_hash(db_session: AsyncSession, email: str) -> str:
+    db_session.expire_all()
+    return (
+        await db_session.execute(select(User.password_hash).where(User.email == email))
+    ).scalar_one()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("transport", TRANSPORTS)
+@pytest.mark.parametrize(
+    "foreign", CROSS_ORIGIN_HEADER_SETS, ids=("cross-site", "evil-origin")
+)
+@pytest.mark.parametrize("step", RECOVERY_STEPS)
+async def test_a_cross_origin_recovery_step_is_refused_and_changes_nothing(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    test_settings,
+    mail: dict,
+    step: str,
+    foreign: dict,
+    transport: dict,
+):
+    """Чужой источник: пустой 403 и ни одного побочного эффекта шага (D-07, T-21-16, T-21-17)."""
+    tag = f"{'cross' if 'Sec-Fetch-Site' in foreign else 'evil'}-{'htmx' if transport else 'plain'}"
+    email = f"rec-refused-{step}-{tag}@test.com"
+    data = await _arrange_recovery_step(
+        step, client, db_session, email, test_settings.secret_key
+    )
+    hash_before = await _password_hash(db_session, email)
+    mail["reset"].reset_mock()
+
+    response = await _post_recovery_step(client, step, data, {**foreign, **transport})
+
+    assert response.status_code == 403, (
+        f"межсайтовый шаг восстановления изменил состояние ({step}): "
+        f"код {response.status_code} вместо 403"
+    )
+    assert response.text == ""
+    assert not TOKEN_FIELD.search(response.text)
+    assert _no_session_cookie_at_all(response)
+    _nothing_was_sent(mail)
+
+    db_session.expire_all()
+    records = await _records(db_session, email, "password_reset")
+    if step == "verify":
+        (record,) = records
+        assert record.attempts == 0, "чужой источник потратил попытку кода"
+        assert record.verified_at is None, "чужой источник погасил код"
+    elif step == "resend-code":
+        assert len(records) == 1, "чужой источник завёл вторую запись кода"
+    assert await _password_hash(db_session, email) == hash_before, (
+        "чужой источник сменил пароль"
+    )
