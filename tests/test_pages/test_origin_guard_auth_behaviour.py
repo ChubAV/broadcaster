@@ -40,6 +40,7 @@ from app.services.auth_service import (
     decode_verification_token,
 )
 from tests.test_pages.test_auth_transport import (
+    IMPERSONATION_REFUSED_LOCATION,
     NEW_PASSWORD,
     PASSWORD,
     RESET_DONE_LANDING,
@@ -521,6 +522,8 @@ async def _arrange_recovery_step(
     вакуумной (план 21-01).
     """
     await _make_user(db_session, email)
+    if step == "send-code":
+        return {"email": email}
     if step == "verify":
         await _seed_recovery_code(db_session, email)
         return {"token": _reset_token(email, secret_key), "code": SEEDED_CODE}
@@ -616,3 +619,162 @@ async def test_a_cross_origin_recovery_step_is_refused_and_changes_nothing(
     assert await _password_hash(db_session, email) == hash_before, (
         "чужой источник сменил пароль"
     )
+
+
+@pytest.mark.asyncio
+async def test_a_cross_origin_refusal_does_not_spend_the_reset_token(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    test_settings,
+    mail: dict,
+):
+    """Отказ по источнику токен не тратит: тем же токеном пароль меняется со своего источника (D-02, T-21-16)."""
+    email = "rec-token-kept@test.com"
+    await _make_user(db_session, email)
+    token = await _recovered_token(client, db_session, email, test_settings.secret_key)
+    hash_before = await _password_hash(db_session, email)
+    data = {"token": token, "password": NEW_PASSWORD}
+
+    refused = await client.post(
+        "/forgot-password/reset",
+        data=data,
+        headers={"Sec-Fetch-Site": "cross-site"},
+        follow_redirects=False,
+    )
+    assert refused.status_code == 403
+    assert await _password_hash(db_session, email) == hash_before
+
+    own = await client.post(
+        "/forgot-password/reset",
+        data=data,
+        headers={"Sec-Fetch-Site": "same-origin"},
+        follow_redirects=False,
+    )
+    assert own.headers["location"] == RESET_DONE_LANDING, (
+        "отказ по источнику потратил токен: тот же токен со своего источника не прошёл"
+    )
+    assert await _password_hash(db_session, email) != hash_before
+
+    client.cookies.clear()
+    login = await client.post(
+        "/login",
+        data={"email": email, "password": NEW_PASSWORD},
+        follow_redirects=False,
+    )
+    assert _session_cookie_set(login), "новым паролем войти не удалось"
+
+
+def _recovery_own_page_cases():
+    """Шаг x (свой источник x транспорт и запрос без заголовков) = 4 x 5 = 20 случаев."""
+    cases = []
+    for step in ("send-code", *RECOVERY_STEPS):
+        for own, own_id in zip(OWN_ORIGIN_HEADER_SETS, ("same-origin", "own-origin")):
+            cases.append(pytest.param(step, own, {}, id=f"{step}-{own_id}-plain"))
+            cases.append(pytest.param(step, own, HTMX, id=f"{step}-{own_id}-htmx"))
+        cases.append(pytest.param(step, {}, {}, id=f"{step}-headerless"))
+    return cases
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("step, own, transport", _recovery_own_page_cases())
+async def test_the_own_page_and_a_headerless_client_still_pass_every_recovery_step(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    test_settings,
+    mail: dict,
+    step: str,
+    own: dict,
+    transport: dict,
+):
+    """Граница D-01 не сдвинута: свой источник и запрос без заголовков проходят шаг."""
+    tag = "".join(
+        [
+            "own" if "Origin" in own else "same" if own else "none",
+            "-htmx" if transport else "-plain",
+        ]
+    )
+    email = f"rec-passes-{step}-{tag}@test.com"
+    data = await _arrange_recovery_step(
+        step, client, db_session, email, test_settings.secret_key
+    )
+    hash_before = await _password_hash(db_session, email)
+    mail["reset"].reset_mock()
+
+    response = await _post_recovery_step(client, step, data, {**own, **transport})
+
+    assert response.status_code != 403, "свой источник отказан"
+    db_session.expire_all()
+    records = await _records(db_session, email, "password_reset")
+    if step == "send-code":
+        assert len(records) == 1, "код не заведён"
+        mail["reset"].assert_called_once()
+    elif step == "verify":
+        tokens = TOKEN_FIELD.findall(response.text)
+        assert len(tokens) == 1, f"на экране {len(tokens)} токенов вместо одного"
+        payload = decode_verification_token(tokens[0], test_settings.secret_key)
+        assert payload and payload["verified"], "токен экрана пароля не подтверждён"
+        (record,) = records
+        assert record.verified_at is not None, "код не погашен"
+    elif step == "resend-code":
+        assert len(records) == 2, "новая запись кода не заведена"
+        mail["reset"].assert_called_once()
+    else:
+        assert await _password_hash(db_session, email) != hash_before, (
+            "пароль не сменился"
+        )
+        if transport:
+            assert response.headers["hx-redirect"] == RESET_DONE_LANDING
+        else:
+            assert response.headers["location"] == RESET_DONE_LANDING
+
+
+@pytest.mark.asyncio
+async def test_under_another_identity_the_dependency_answers_before_the_origin_check(
+    admin_client: AsyncClient, db_session: AsyncSession, test_settings
+):
+    """Порядок «зависимость → сверка» (D-03): под чужой личностью отвечает зависимость.
+
+    Годная форма, чужой источник, чужая личность: без htmx отказ зависимости
+    несёт тело `detail` (пустой 403 сверки его не имеет), с htmx — 204 и переход
+    заголовком на домашний экран с кодом отказа (у сверки — пустой 403 без
+    заголовка). Пароль цели не меняется.
+    """
+    from tests.test_pages.test_impersonation import TARGET_EMAIL, _enter, _seed_target
+
+    target_id = await _seed_target(admin_client, db_session)
+    await _enter(admin_client, target_id)
+    hash_before = await _password_hash(db_session, TARGET_EMAIL)
+    data = {
+        "token": create_verification_token(
+            TARGET_EMAIL,
+            test_settings.secret_key,
+            verified=True,
+            purpose="password_reset",
+        ),
+        "password": NEW_PASSWORD,
+    }
+
+    bare = await admin_client.post(
+        "/forgot-password/reset",
+        data=data,
+        headers={"Sec-Fetch-Site": "cross-site"},
+        follow_redirects=False,
+    )
+    assert bare.status_code == 403
+    assert bare.text != "", (
+        "под чужой личностью ответила сверка источника (пустой 403), а не зависимость"
+    )
+
+    over_htmx = await admin_client.post(
+        "/forgot-password/reset",
+        data=data,
+        headers={"Sec-Fetch-Site": "cross-site", **HTMX},
+        follow_redirects=False,
+    )
+    assert over_htmx.status_code == 204, (
+        "под чужой личностью ответила сверка источника, а не зависимость: "
+        f"код {over_htmx.status_code} вместо 204"
+    )
+    assert over_htmx.headers.get("HX-Location") == IMPERSONATION_REFUSED_LOCATION
+    assert over_htmx.content == b""
+    assert await _password_hash(db_session, TARGET_EMAIL) == hash_before
