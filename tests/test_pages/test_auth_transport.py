@@ -447,40 +447,47 @@ async def _seed_code(db_session: AsyncSession, email: str, *, age_seconds: int) 
 
 
 @pytest.mark.asyncio
-async def test_a_taken_email_keeps_the_address_and_answers_422_on_both_transports(
+async def test_a_taken_email_lands_on_the_code_screen_like_a_free_one_on_both_transports(
     client: AsyncClient,
 ):
-    """Занятый адрес — 422, прежний текст и адрес в поле на ОБОИХ транспортах.
+    """Занятый адрес — 200 и экран кода регистрации на ОБОИХ транспортах.
 
-    Человек остаётся на экране начала регистрации с тем, что ввёл (D-03, D-04);
-    текст отказа — прежний (D-15).
+    quick-задача 261124-ei9 сознательно отменяет 422 шага адреса регистрации
+    Фазы 14 (D-03): отказ, различающий адреса, был однобитовым оракулом
+    перечисления учётных записей. Человек с занятым адресом видит ТОТ ЖЕ экран
+    кода, что и человек со свободным; текста занятого адреса в ответе нет —
+    владелец узнаёт о попытке из письма.
     """
-    email = "taken-transport@test.com"
-    await _register(client, email)
-    client.cookies.clear()
-
+    # Каждая половина берёт СВОЙ занятый адрес: второй запрос на тот же адрес
+    # попал бы в минуту между кодами и утверждал бы другой исход.
     for headers in ({}, HTMX_HEADERS):
         transport = "htmx" if headers else "без htmx"
+        target = f"taken-transport-{'htmx' if headers else 'bare'}@test.com"
+        await _register(client, target)
+        client.cookies.clear()
         response = await client.post(
             "/register/send-code",
-            data={"email": email},
+            data={"email": target},
             headers=headers,
             follow_redirects=False,
         )
-        assert response.status_code == 422, (
-            f"занятый адрес ({transport}) ответил не 422: человек остаётся на том "
-            "же экране, и правило 422 блока конфигурации обязано перерисовать его"
+        assert response.status_code == 200, (
+            f"занятый адрес ({transport}) ответил {response.status_code} вместо 200: "
+            "статус не должен отличать занятый адрес от свободного"
         )
-        assert TAKEN_EMAIL_ERROR in response.text, (
-            f"занятый адрес ({transport}) не назван прежними словами"
+        assert TAKEN_EMAIL_ERROR not in response.text, (
+            f"занятый адрес ({transport}) назван прежними словами отказа"
         )
-        assert f'value="{email}"' in response.text, (
-            f"введённый адрес ({transport}) не вернулся в поле"
+        assert 'action="/register/verify"' in response.text, (
+            f"занятый адрес ({transport}) не приехал на экран кода"
+        )
+        assert f"<strong>{target}</strong>" in response.text, (
+            f"введённый адрес ({transport}) не вернулся на экране кода"
         )
         if headers:
             assert DOCUMENT_MARK not in response.text, "слою письма приехал целый документ"
-            assert response.text.lstrip().startswith(REGISTER_TITLE), (
-                "первый узел фрагмента — не `<title>` экрана регистрации"
+            assert response.text.lstrip().startswith(REGISTER_VERIFY_TITLE), (
+                "первый узел фрагмента — не `<title>` экрана кода регистрации"
             )
         else:
             assert DOCUMENT_MARK in response.text, (

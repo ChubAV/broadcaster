@@ -133,8 +133,10 @@ async def mail(test_settings):
         "app.pages.auth.send_password_reset_email", new_callable=AsyncMock
     ) as reset, patch(
         "app.pages.auth.send_verification_email", new_callable=AsyncMock
-    ) as verification:
-        yield {"reset": reset, "verification": verification}
+    ) as verification, patch(
+        "app.pages.auth.send_registration_attempt_email", new_callable=AsyncMock
+    ) as attempt:
+        yield {"reset": reset, "verification": verification, "attempt": attempt}
 
 
 # --- Восстановление пароля ----------------------------------------------------
@@ -452,4 +454,241 @@ async def test_recovery_resend_cooldown_answers_alike(
 
     assert _normalized(answers[known].text, known) == _normalized(
         answers[unknown].text, unknown
+    ), "тела ответов минуты повтора различаются"
+
+
+# --- Регистрация ----------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_registration_email_step_answers_taken_and_free_addresses_alike(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Занятый и свободный адрес — 200, один экран кода, равные тела (QD-1, QD-2).
+
+    Фикстуру `mail` правило намеренно не берёт: оно проверяет ответ, а не письма.
+    """
+    for headers in TRANSPORTS:
+        transport = _transport(headers)
+        taken = f"par-reg-taken-{_suffix(headers)}@test.com"
+        free = f"par-reg-free-{_suffix(headers)}@test.com"
+        await _make_user(db_session, taken)
+
+        answers = []
+        for email in (taken, free):
+            response = await client.post(
+                "/register/send-code",
+                data={"email": email},
+                headers=headers,
+                follow_redirects=False,
+            )
+            assert response.status_code == 200, (
+                f"шаг адреса регистрации ({transport}, {email}) ответил "
+                f"{response.status_code} вместо 200 — статус различает адреса"
+            )
+            assert 'action="/register/verify"' in response.text, (
+                f"({transport}, {email}) ответ — не экран кода регистрации"
+            )
+            assert "подходит для регистрации, мы отправили на него 6-значный код" in response.text, (
+                f"({transport}, {email}) на экране нет нейтральной строки"
+            )
+            answers.append(response)
+
+        taken_answer, free_answer = answers
+        assert _normalized(taken_answer.text, taken) == _normalized(
+            free_answer.text, free
+        ), f"тела ответов ({transport}) различаются — экран выдаёт состояние адреса"
+        assert _hx_headers(taken_answer) == _hx_headers(free_answer), (
+            f"заголовки HX-* ({transport}) различаются"
+        )
+
+
+@pytest.mark.asyncio
+async def test_registration_cooldown_answers_taken_and_free_addresses_alike(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Минута между кодами — одинаково; запись кода одна и у занятого, и у свободного (QD-3)."""
+    for headers in TRANSPORTS:
+        transport = _transport(headers)
+        taken = f"par-reg-cool-taken-{_suffix(headers)}@test.com"
+        free = f"par-reg-cool-free-{_suffix(headers)}@test.com"
+        await _make_user(db_session, taken)
+
+        second = {}
+        for email in (taken, free):
+            first = await client.post(
+                "/register/send-code", data={"email": email}, headers=headers
+            )
+            assert first.status_code == 200, f"первый запрос ({email}) ответил {first.status_code}"
+            second[email] = await client.post(
+                "/register/send-code",
+                data={"email": email},
+                headers=headers,
+                follow_redirects=False,
+            )
+            assert second[email].status_code == 200, (
+                f"второй запрос в минуту ({transport}, {email}) ответил "
+                f"{second[email].status_code} вместо 200"
+            )
+            assert NEUTRAL_ALREADY_SENT in second[email].text, (
+                f"({transport}, {email}) нет нейтрального текста минуты"
+            )
+            assert len(await _records(db_session, email, "registration")) == 1, (
+                f"после двух запросов ({transport}, {email}) записей кода не одна — "
+                "минута считается по-разному"
+            )
+
+        assert _normalized(second[taken].text, taken) == _normalized(
+            second[free].text, free
+        ), f"тела ответов минуты ({transport}) различаются"
+
+
+@pytest.mark.asyncio
+async def test_registration_mail_matches_the_address_state(
+    client: AsyncClient, db_session: AsyncSession, mail
+):
+    """Занятому — письмо о попытке без кода; свободному — письмо с кодом записи (QD-5)."""
+    taken = "par-reg-mail-taken@test.com"
+    free = "par-reg-mail-free@test.com"
+    await _make_user(db_session, taken)
+
+    response = await client.post("/register/send-code", data={"email": taken})
+    assert response.status_code == 200
+    assert mail["attempt"].await_count == 1, "занятому адресу письмо о попытке не ушло"
+    sent = mail["attempt"].await_args.kwargs
+    assert sent["to_email"] == taken
+    assert "code" not in sent, "письмо о попытке получило код — регистрацию можно завершить"
+    assert mail["verification"].await_count == 0, "занятому адресу ушло письмо с кодом"
+
+    response = await client.post("/register/send-code", data={"email": free})
+    assert response.status_code == 200
+    assert mail["verification"].await_count == 1, "свободному адресу письмо с кодом не ушло"
+    sent = mail["verification"].await_args.kwargs
+    assert sent["to_email"] == free
+    record = (await _records(db_session, free, "registration"))[0]
+    assert sent["code"] == record.code, "в письме не тот код, что записан в БД"
+    assert mail["attempt"].await_count == 1, "свободному адресу ушло письмо о попытке"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("state", ["taken", "free"])
+async def test_registration_response_does_not_wait_for_the_mail(
+    db_session: AsyncSession, test_settings, mail, state
+):
+    """Последний кадр ответа приходит, пока отправитель письма заблокирован (QD-4)."""
+    email = f"par-reg-raw-{state}@test.com"
+    if state == "taken":
+        await _make_user(db_session, email)
+    sender = mail["attempt"] if state == "taken" else mail["verification"]
+    entered, release = asyncio.Event(), asyncio.Event()
+
+    async def blocked(**kwargs):
+        entered.set()
+        await release.wait()
+
+    sender.side_effect = blocked
+    await _assert_response_does_not_wait_for_the_mail(
+        test_settings, db_session, path="/register/send-code", email=email,
+        sender=sender, entered=entered, release=release,
+    )
+
+
+@pytest.mark.asyncio
+async def test_registration_verify_never_accepts_a_code_for_a_taken_address(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Точный код холостой записи занятого адреса не открывает регистрацию (QD-7)."""
+    taken = "par-reg-verify-taken@test.com"
+    free = "par-reg-verify-free@test.com"
+    owner = await _make_user(db_session, taken)
+    password_hash, name = owner.password_hash, owner.name
+    users_before = len((await db_session.execute(select(User))).scalars().all())
+
+    step = await client.post("/register/send-code", data={"email": taken})
+    assert step.status_code == 200
+    token = _first_token(step.text)
+    dummy = (await _records(db_session, taken, "registration"))[0]
+
+    response = await client.post(
+        "/register/verify", data={"token": token, "code": dummy.code}
+    )
+    assert response.status_code == 422, (
+        f"точный код холостой записи принят ({response.status_code}) — "
+        "регистрация на занятый адрес достижима"
+    )
+    assert WRONG_CODE_4_LEFT in response.text
+    assert 'action="/register/complete"' not in response.text
+    await db_session.refresh(dummy)
+    assert dummy.attempts == 1, "счёт попыток холостой записи не как у настоящей"
+    assert dummy.verified_at is None
+
+    await db_session.refresh(owner)
+    assert owner.password_hash == password_hash and owner.name == name, (
+        "учётная запись владельца адреса изменилась"
+    )
+    users_after = len((await db_session.execute(select(User))).scalars().all())
+    assert users_after == users_before, "появился новый пользователь"
+
+    step = await client.post("/register/send-code", data={"email": free})
+    real = (await _records(db_session, free, "registration"))[0]
+    wrong = "000000" if real.code != "000000" else "111111"
+    reference = await client.post(
+        "/register/verify", data={"token": _first_token(step.text), "code": wrong}
+    )
+    assert reference.status_code == 422
+    assert _normalized(response.text, taken) == _normalized(reference.text, free), (
+        "ответ подтверждения для занятого адреса отличается от ответа "
+        "свободного адреса с неверным кодом"
+    )
+
+
+@pytest.mark.asyncio
+async def test_registration_resend_answers_taken_and_free_addresses_alike(
+    client: AsyncClient, db_session: AsyncSession, test_settings, mail
+):
+    """Повтор: 200, нейтральный текст, равные тела; занятому — письмо о попытке (QD-3, QD-5)."""
+    taken = "par-reg-resend-taken@test.com"
+    free = "par-reg-resend-free@test.com"
+    await _make_user(db_session, taken)
+
+    answers = {}
+    for email in (taken, free):
+        await _seed_record(db_session, email, "registration", age_seconds=120)
+        token = create_verification_token(email, test_settings.secret_key)
+        answers[email] = await client.post("/register/resend-code", data={"token": token})
+        assert answers[email].status_code == 200, (
+            f"повтор ({email}) ответил {answers[email].status_code} вместо 200"
+        )
+        assert NEUTRAL_RESEND_DONE in answers[email].text, f"({email}) нет нейтрального текста"
+
+    assert _normalized(answers[taken].text, taken) == _normalized(
+        answers[free].text, free
+    ), "тела ответов повтора различаются"
+    assert mail["attempt"].await_count == 1
+    assert mail["attempt"].await_args.kwargs["to_email"] == taken
+    assert mail["verification"].await_count == 1
+    assert mail["verification"].await_args.kwargs["to_email"] == free
+
+
+@pytest.mark.asyncio
+async def test_registration_resend_cooldown_answers_alike(
+    client: AsyncClient, db_session: AsyncSession, test_settings
+):
+    """Повтор раньше минуты — 422 с одним текстом и равными телами (QD-3)."""
+    taken = "par-reg-early-taken@test.com"
+    free = "par-reg-early-free@test.com"
+    await _make_user(db_session, taken)
+
+    answers = {}
+    for email in (taken, free):
+        await _seed_record(db_session, email, "registration", age_seconds=5)
+        token = create_verification_token(email, test_settings.secret_key)
+        answers[email] = await client.post("/register/resend-code", data={"token": token})
+        assert answers[email].status_code == 422, (
+            f"повтор раньше минуты ({email}) ответил {answers[email].status_code}"
+        )
+        assert RESEND_TOO_EARLY in answers[email].text
+
+    assert _normalized(answers[taken].text, taken) == _normalized(
+        answers[free].text, free
     ), "тела ответов минуты повтора различаются"
