@@ -33,15 +33,17 @@ async def test_forgot_password_page(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_send_code_unknown_email(client: AsyncClient):
-    """POST /forgot-password/send-code with unknown email shows error."""
+    """POST /forgot-password/send-code with unknown email looks like a known one."""
     response = await client.post(
         "/forgot-password/send-code",
         data={"email": "unknown@test.com"},
     )
-    # Фаза 14, план 14-04, D-03: неизвестный адрес оставляет человека на ТОМ ЖЕ
-    # экране, поэтому ответ — 422 (было 200). Текст отказа прежний (D-15).
-    assert response.status_code == 422
-    assert "не найден" in response.text
+    # quick-задача 261124-ei9 сознательно отменяет 422 шага адреса Фазы 14 (D-03):
+    # неизвестный адрес приходит на тот же экран кода, что и известный, — иначе
+    # статус отвечал бы анониму, есть ли за адресом учётная запись.
+    assert response.status_code == 200
+    assert 'name="code"' in response.text
+    assert "не найден" not in response.text
 
 
 @pytest.mark.asyncio

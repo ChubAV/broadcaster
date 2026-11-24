@@ -1143,13 +1143,15 @@ def _reset_token(email: str, secret_key: str) -> str:
 
 
 @pytest.mark.asyncio
-async def test_an_unknown_email_keeps_the_address_and_answers_422_on_both_transports(
+async def test_an_unknown_email_lands_on_the_code_screen_like_a_known_one_on_both_transports(
     client: AsyncClient,
 ):
-    """Неизвестный адрес — 422, прежний текст и адрес в поле на ОБОИХ транспортах.
+    """Неизвестный адрес — 200 и экран кода восстановления на ОБОИХ транспортах.
 
-    Человек остаётся на экране начала восстановления с тем, что ввёл (D-03,
-    D-04); текст отказа — прежний (D-15).
+    quick-задача 261124-ei9 сознательно отменяет 422 шага адреса Фазы 14 (D-03):
+    отказ, различающий адреса, был однобитовым оракулом перечисления. Человек с
+    неизвестным адресом видит ТОТ ЖЕ экран кода, что и человек с известным;
+    прежнего текста отказа в ответе больше нет.
     """
     email = "nobody-recovery@test.com"
     for headers in ({}, HTMX_HEADERS):
@@ -1160,20 +1162,23 @@ async def test_an_unknown_email_keeps_the_address_and_answers_422_on_both_transp
             headers=headers,
             follow_redirects=False,
         )
-        assert response.status_code == 422, (
-            f"неизвестный адрес ({transport}) ответил не 422: человек остаётся на "
-            "том же экране, и правило 422 блока конфигурации обязано перерисовать его"
+        assert response.status_code == 200, (
+            f"неизвестный адрес ({transport}) ответил {response.status_code} вместо "
+            "200: статус не должен отличать неизвестный адрес от известного"
         )
-        assert UNKNOWN_EMAIL_ERROR in response.text, (
-            f"неизвестный адрес ({transport}) не назван прежними словами"
+        assert UNKNOWN_EMAIL_ERROR not in response.text, (
+            f"неизвестный адрес ({transport}) назван прежними словами отказа"
         )
-        assert f'value="{email}"' in response.text, (
-            f"введённый адрес ({transport}) не вернулся в поле"
+        assert 'action="/forgot-password/verify"' in response.text, (
+            f"неизвестный адрес ({transport}) не приехал на экран кода"
+        )
+        assert f"<strong>{email}</strong>" in response.text, (
+            f"введённый адрес ({transport}) не вернулся на экране кода"
         )
         if headers:
             assert DOCUMENT_MARK not in response.text, "слою письма приехал целый документ"
-            assert response.text.lstrip().startswith(FORGOT_TITLE), (
-                "первый узел фрагмента — не `<title>` экрана начала восстановления"
+            assert response.text.lstrip().startswith(FORGOT_VERIFY_TITLE), (
+                "первый узел фрагмента — не `<title>` экрана кода восстановления"
             )
         else:
             assert DOCUMENT_MARK in response.text, (
