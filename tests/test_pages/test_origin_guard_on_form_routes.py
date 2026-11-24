@@ -6,8 +6,9 @@
 формы — создание, правка и тумблер расписания (долг `WR-06` Фазы 10), экраны
 авторизации (долг `CR-01` Фазы 14) — не лежали во вселенной НИ ОДНОГО из них, и
 снятая со сверки строка не покраснила бы ничего, кроме общего числа мест вызова,
-без имени маршрута. Вселенную авторизации вносит план 21-04; здесь заведена
-вселенная расписаний.
+без имени маршрута. Вселенная расписаний заведена планом 21-02; вселенная
+авторизации — все десять POST `app/pages/auth.py`, включая возврат из имперсонации
+(`stop_impersonation`), — внесена планом 21-04 (CR-01 Фазы 14, критерий 2 роадмапа).
 
 ПОЧЕМУ ОТДЕЛЬНЫЙ МОДУЛЬ, А НЕ РАСШИРЕНИЕ СОСЕДНЕГО (разведка Фазы 21, Q2).
 (1) Вселенная соседнего гейта — «POST и путь на `/delete`», с числами в обе
@@ -48,6 +49,22 @@ FORM_ROUTE_HANDLERS: dict[str, frozenset[str]] = {
     "schedules.py": frozenset(
         {"schedules_create", "schedules_update", "schedules_toggle"}
     ),
+    # Все десять POST модуля авторизации (CR-01 Фазы 14, план 21-04), включая
+    # `stop_impersonation`: изъятий по имени нет (D-06).
+    "auth.py": frozenset(
+        {
+            "login_submit",
+            "register_send_code",
+            "register_verify",
+            "register_resend_code",
+            "register_complete",
+            "stop_impersonation",
+            "forgot_password_send_code",
+            "forgot_password_verify",
+            "forgot_password_resend_code",
+            "forgot_password_reset",
+        }
+    ),
 }
 
 # ЛЕТОПИСЬ ЧИСЛА ИЗМЕНЯЮЩИХ ФОРМ ВО ВСЕЛЕННОЙ ГЕЙТА:
@@ -55,16 +72,23 @@ FORM_ROUTE_HANDLERS: dict[str, frozenset[str]] = {
 #   тумблер (`/schedules/new`, `/schedules/{id}/edit`, `/schedules/{id}/toggle`).
 #   Молча выросшее число означает форму, о сверке которой никто не думал; молча
 #   похудевшее — гейт, тихо сузивший предмет.
-FORM_ROUTES_DECLARED = 3
+#   3 → 13, Фаза 21, план 21-04, задача 3: вошла вселенная авторизации — ВСЕ десять
+#   POST `app/pages/auth.py` (вход, четыре шага регистрации, возврат из
+#   имперсонации, четыре шага восстановления). ПОСТАВЛЕНО ПРОГОНОМ покрасневшего
+#   правила, дословно: `ЧИСЛО ИЗМЕНЯЮЩИХ ФОРМ РАЗОШЛОСЬ С ДЕРЕВОМ: найдено 13,
+#   объявлено 3` — вместе с `НАЙДЕНО, НО НЕ ОБЪЯВЛЕНО в auth.py` (десять имён) и
+#   `КЛЮЧИ ТРЁХ РЕЕСТРОВ РАЗОШЛИСЬ`, пока реестры имён и размещения не знали модуля.
+FORM_ROUTES_DECLARED = 13
 
 # Две формы размещения сверки, которые знает правило. Расписания — вторая (канон
 # `ORIGIN_CHECK_BOUNDARY`: после прав, до чтения целевой строки); авторизации —
-# первая (до любого обращения к базе; регистрирует план 21-04).
+# первая (до любого обращения к базе; зарегистрирована планом 21-04).
 PLACEMENT_FIRST_STATEMENT = "первая инструкция тела после докстринга"
 PLACEMENT_AFTER_THE_RIGHTS_CHECK = "инструкция сразу после блока if not user:"
 
 FORM_ROUTE_GUARD_PLACEMENT: dict[str, str] = {
     "schedules.py": PLACEMENT_AFTER_THE_RIGHTS_CHECK,
+    "auth.py": PLACEMENT_FIRST_STATEMENT,
 }
 
 # Блок гарда целиком — условие вместе с комментариями между ним и отказом. Вырезать
@@ -371,6 +395,54 @@ def test_control_stripping_the_guard_from_a_live_module_names_its_whole_universe
             f"ПРАВИЛО НЕ ЗАМЕТИЛО СНЯТУЮ СВЕРКУ в {module}: названо "
             f"{sorted(named)} из {sorted(FORM_ROUTE_HANDLERS[module])}"
         )
+
+
+_UNGUARDED_AUTH_HANDLER = '''
+
+
+@router.post("/login/second-factor")
+async def login_second_factor(request: Request):
+    return Response(status_code=204)
+'''
+
+
+def test_control_an_unguarded_handler_appended_to_the_live_auth_module_is_named():
+    """Критерий 2 роадмапа на БОЕВОМ исходнике: дописанный к `auth.py` POST без сверки краснеет.
+
+    Сильнее синтетики в вакууме: подмена — настоящий текст модуля плюс один
+    обработчик, не зовущий гард. Правило обязано назвать именно его, а число
+    вселенной и реестр имён — разойтись с деревом.
+    """
+    sources = _pages_sources()
+    live = sources["auth.py"]
+    appended = live + _UNGUARDED_AUTH_HANDLER
+
+    assert len(form_route_handlers("auth.py", live)) == 10, (
+        "боевой `auth.py` перестал давать десять POST — контроль подложил бы "
+        "обработчик в неизвестную вселенную"
+    )
+    found = form_route_handlers("auth.py", appended)
+    assert len(found) == 11 and "login_second_factor" in found, sorted(found)
+
+    assert form_routes_without_the_origin_guard("auth.py", appended) == {
+        "login_second_factor"
+    }
+    placement = guard_placement_complaints(
+        "auth.py", appended, PLACEMENT_FIRST_STATEMENT
+    )
+    assert len(placement) == 1 and "auth.py::login_second_factor" in placement[0], (
+        placement
+    )
+
+    complaints = form_route_universe_complaints({**sources, "auth.py": appended})
+    assert any(
+        "НАЙДЕНО, НО НЕ ОБЪЯВЛЕНО в auth.py" in c and "login_second_factor" in c
+        for c in complaints
+    ), complaints
+    assert any(
+        f"найдено {FORM_ROUTES_DECLARED + 1}, объявлено {FORM_ROUTES_DECLARED}" in c
+        for c in complaints
+    ), complaints
 
 
 _SYNTHETIC_PLACEMENT_FIRST = '''
