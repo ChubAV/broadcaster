@@ -435,3 +435,46 @@ async def test_tracer_a_cross_site_recovery_request_sends_nothing(
     db_session.expire_all()
     assert len(await _records(db_session, email, "password_reset")) == 1
     mail["reset"].assert_called_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("transport", TRANSPORTS)
+@pytest.mark.parametrize(
+    "foreign", CROSS_ORIGIN_HEADER_SETS, ids=("cross-site", "evil-origin")
+)
+async def test_a_cross_origin_recovery_send_code_answers_a_known_and_an_unknown_address_alike(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    mail: dict,
+    foreign: dict,
+    transport: dict,
+):
+    """Отказ по источнику не различает известный и неизвестный адрес (quick 261124-ei9, T-21-18).
+
+    Сверка стоит выше вопроса об учётке, поэтому оба ответа — один и тот же
+    пустой 403, записей кода нет ни для одного, и `send_password_reset_email`
+    не вызван (при непустом `smtp_host` фикстуры `mail`).
+    """
+    tag = f"{'cross' if 'Sec-Fetch-Site' in foreign else 'evil'}-{'htmx' if transport else 'plain'}"
+    known = f"rec-alike-known-{tag}@test.com"
+    unknown = f"rec-alike-unknown-{tag}@test.com"
+    await _make_user(db_session, known)
+
+    answers = []
+    for email in (known, unknown):
+        response = await client.post(
+            "/forgot-password/send-code",
+            data={"email": email},
+            headers={**foreign, **transport},
+            follow_redirects=False,
+        )
+        answers.append((response.status_code, response.text))
+        db_session.expire_all()
+        assert await _records(db_session, email, "password_reset") == [], (
+            "чужой источник завёл запись кода восстановления"
+        )
+
+    assert answers[0] == answers[1] == (403, ""), (
+        f"ответы для известного и неизвестного адреса различаются или не пусты: {answers}"
+    )
+    _nothing_was_sent(mail)
