@@ -1078,7 +1078,19 @@ async def forgot_password_verify(
     Отказ под чужой личностью — зависимости, она не тронута (D-13, D-22).
     Запрос кода, счёт попыток и его запись ДО ответа, лимит пять, срок и тексты
     прежние (D-15).
+
+    ⚠️ ЧУЖОЙ ИСТОЧНИК ПОЛУЧАЕТ ГОЛЫЙ 403 ДО ЛЮБОГО ОБРАЩЕНИЯ К БАЗЕ (Фаза 21,
+    D-01, D-03): чужая форма тратила бы попытки чужого кода — пять на запись.
     """
+    # Сверка источника — ПЕРВАЯ инструкция тела, выше разбора токена (канон
+    # `ORIGIN_CHECK_BOUNDARY`, `app/pages/common.py`; решение владельца D-01 и
+    # D-03 Фазы 21, `21-CONTEXT.md`). Выход объявлен записью `OWN_RESPONSE_EXITS`
+    # (`tests/test_pages/test_htmx_gates.py`) в состоянии `DECISION_OWNER_D01_F21`.
+    # Зависимость `forbid_when_impersonating` исполняется до тела: под чужой
+    # личностью отвечает она.
+    if not is_same_origin(request):
+        return Response(status_code=403)
+
     payload = decode_verification_token(token, settings.secret_key)
     if not payload or payload.get("purpose") != "password_reset":
         page, fragment = _screen_builders(
@@ -1176,7 +1188,19 @@ async def forgot_password_resend_code(
     подтверждения со старым токеном.
 
     Отказ под чужой личностью — зависимости, она не тронута (D-13, D-22).
+
+    ⚠️ ЧУЖОЙ ИСТОЧНИК ПОЛУЧАЕТ ГОЛЫЙ 403 ДО ЛЮБОГО ОБРАЩЕНИЯ К БАЗЕ (Фаза 21,
+    D-01, D-03): чужая форма множила бы письма на выбранный ею адрес.
     """
+    # Сверка источника — ПЕРВАЯ инструкция тела, выше разбора токена (канон
+    # `ORIGIN_CHECK_BOUNDARY`, `app/pages/common.py`; решение владельца D-01 и
+    # D-03 Фазы 21, `21-CONTEXT.md`). Выход объявлен записью `OWN_RESPONSE_EXITS`
+    # (`tests/test_pages/test_htmx_gates.py`) в состоянии `DECISION_OWNER_D01_F21`.
+    # Зависимость `forbid_when_impersonating` исполняется до тела: под чужой
+    # личностью отвечает она.
+    if not is_same_origin(request):
+        return Response(status_code=403)
+
     payload = decode_verification_token(token, settings.secret_key)
     if not payload or payload.get("purpose") != "password_reset":
         page, fragment = _screen_builders(
@@ -1271,7 +1295,21 @@ async def forgot_password_reset(
     отклоняется — окно ≤ 30 минут, принятая цена. Выборка пользователя берёт
     блокировку строки, чтобы два одновременных повтора не прошли оба на
     PostgreSQL; на SQLite блокировка не рисуется.
+
+    ⚠️ ЧУЖОЙ ИСТОЧНИК ПОЛУЧАЕТ ГОЛЫЙ 403 ДО ЛЮБОГО ОБРАЩЕНИЯ К БАЗЕ (Фаза 21,
+    D-01, D-03): чужая форма с утёкшим токеном меняла бы пароль. Сверка стоит
+    выше разбора токена и, значит, выше отпечатка плана 21-01; отказ по источнику
+    токен не тратит — тем же токеном человек меняет пароль со своего источника.
     """
+    # Сверка источника — ПЕРВАЯ инструкция тела, выше разбора токена (канон
+    # `ORIGIN_CHECK_BOUNDARY`, `app/pages/common.py`; решение владельца D-01 и
+    # D-03 Фазы 21, `21-CONTEXT.md`). Выход объявлен записью `OWN_RESPONSE_EXITS`
+    # (`tests/test_pages/test_htmx_gates.py`) в состоянии `DECISION_OWNER_D01_F21`.
+    # Зависимость `forbid_when_impersonating` исполняется до тела: под чужой
+    # личностью отвечает она.
+    if not is_same_origin(request):
+        return Response(status_code=403)
+
     payload = decode_verification_token(token, settings.secret_key)
     if not payload or not payload.get("verified") or payload.get("purpose") != "password_reset":
         page, fragment = _screen_builders(

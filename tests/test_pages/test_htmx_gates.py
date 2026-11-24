@@ -5676,6 +5676,56 @@ OWN_RESPONSE_EXITS: tuple[_OwnResponseExit, ...] = (
         lifting_condition=LIFTING_CONDITION_OWN_RESPONSE_F21,
         decision_state=DECISION_OWNER_D01_F21,
     ),
+    _OwnResponseExit(
+        entry="app/pages/auth.py::forgot_password_verify",
+        kind="Response(status_code=403)",
+        reason=(
+            _OWN_RESPONSE_PRICE
+            + ". "
+            + _OWN_RESPONSE_ORIGIN_GUARD
+            + ". "
+            + _OWN_RESPONSE_F21_AUTH_SCREEN
+            + ". Подтверждение кода восстановления: чужая форма тратила бы "
+            "попытки чужого кода — пять на запись, и настоящий владелец адреса "
+            "упёрся бы в «Код истёк или превышено число попыток»; токена на экране "
+            "после отказа нет"
+        ),
+        lifting_condition=LIFTING_CONDITION_OWN_RESPONSE_F21,
+        decision_state=DECISION_OWNER_D01_F21,
+    ),
+    _OwnResponseExit(
+        entry="app/pages/auth.py::forgot_password_resend_code",
+        kind="Response(status_code=403)",
+        reason=(
+            _OWN_RESPONSE_PRICE
+            + ". "
+            + _OWN_RESPONSE_ORIGIN_GUARD
+            + ". "
+            + _OWN_RESPONSE_F21_AUTH_SCREEN
+            + ". Повтор кода восстановления: чужая форма множила бы письма с "
+            "кодом на адрес человека — по письму в минуту, пока сторонняя "
+            "страница открыта в браузере жертвы"
+        ),
+        lifting_condition=LIFTING_CONDITION_OWN_RESPONSE_F21,
+        decision_state=DECISION_OWNER_D01_F21,
+    ),
+    _OwnResponseExit(
+        entry="app/pages/auth.py::forgot_password_reset",
+        kind="Response(status_code=403)",
+        reason=(
+            _OWN_RESPONSE_PRICE
+            + ". "
+            + _OWN_RESPONSE_ORIGIN_GUARD
+            + ". "
+            + _OWN_RESPONSE_F21_AUTH_SCREEN
+            + ". Смена пароля: чужая форма с утёкшим токеном меняла бы пароль; "
+            "сверка стоит раньше разбора токена и отпечатка пароля (Фаза 21, "
+            "D-02), отказ по источнику токен не тратит — тем же токеном человек "
+            "меняет пароль со своего источника"
+        ),
+        lifting_condition=LIFTING_CONDITION_OWN_RESPONSE_F21,
+        decision_state=DECISION_OWNER_D01_F21,
+    ),
 )
 
 # ⚠️ ЧИСЛО ОБЪЯВЛЕНО, А НЕ ВЫВЕДЕНО ИЗ ДЛИНЫ ПЕРЕЧНЯ САМОГО ПО СЕБЕ. Молча
@@ -5868,7 +5918,25 @@ OWN_RESPONSE_EXITS: tuple[_OwnResponseExit, ...] = (
 #   записи, ДО числа, `test_the_number_of_own_response_exits_is_declared` сказал
 #   дословно: `собственных выходов переведённых обработчиков объявлено 24, а число
 #   говорит 23`.
-OWN_RESPONSE_EXITS_DECLARED = 24
+#
+#   24 → 27, Фаза 21, план 21-04, задача 2. ИСТОЧНИК ДВИЖЕНИЯ: ТРИ ПОСЛЕДНИХ ШАГА
+#   ВОССТАНОВЛЕНИЯ ПАРОЛЯ — подтверждение кода, повтор кода и смена пароля —
+#   получили сверку источника (ORIG-01, долг `CR-01` Фазы 14) и завели свои голые
+#   403: со второго по четвёртый из ЧЕТЫРЁХ выходов шагов восстановления и с
+#   десятого по двенадцатый из ДВЕНАДЦАТИ новых выходов фазы — ВСЕ двенадцать
+#   теперь заведены. Состояние решения то же — `DECISION_OWNER_D01_F21`.
+#   ⚠️ ЧИСЛО ПОСТАВЛЕНО ПРОГОНОМ ПОКРАСНЕВШЕГО ПРАВИЛА. После строк сверки, ДО
+#   записей, `test_every_own_response_exit_of_a_converted_handler_is_declared`
+#   сказал дословно: `НАЙДЕН ЗАМЕРОМ, НО НЕ ОБЪЯВЛЕН:
+#   app/pages/auth.py::forgot_password_resend_code (вид Response(status_code=403))`,
+#   `НАЙДЕН ЗАМЕРОМ, НО НЕ ОБЪЯВЛЕН: app/pages/auth.py::forgot_password_reset (вид
+#   Response(status_code=403))` и `НАЙДЕН ЗАМЕРОМ, НО НЕ ОБЪЯВЛЕН:
+#   app/pages/auth.py::forgot_password_verify (вид Response(status_code=403))`; тем
+#   же прогоном покраснел и контроль укороченного перечня. После записей, ДО числа,
+#   `test_the_number_of_own_response_exits_is_declared` сказал дословно:
+#   `собственных выходов переведённых обработчиков объявлено 27, а число говорит
+#   24`.
+OWN_RESPONSE_EXITS_DECLARED = 27
 
 
 def _own_response_completeness_complaints(
