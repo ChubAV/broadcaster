@@ -1170,7 +1170,10 @@ async def forgot_password_reset(
 
     ⚠️ КОРОТКИЙ ПАРОЛЬ — 422 БЕЗ ПАРОЛЯ (D-03, D-04): человек остаётся на экране
     нового пароля, пароль в контекст экрана не передаётся вовсе (сборщики его и
-    не примут), токен — новый подтверждённый, как сегодня. Устаревшая ссылка и
+    не примут), токен — новый подтверждённый, как сегодня. Пометка поколения
+    (Фаза 21, D-04): токен ТОТ ЖЕ входящий, а окно восстановления считается от
+    подтверждения кода; прежняя редакция описывала CR-02 (самопродление окна).
+    Устаревшая ссылка и
     исчезнувший пользователь — 200: экран сменился на начало восстановления.
 
     ⚠️ УСПЕХ — ПОЛНАЯ ЗАГРУЗКА НА ВХОД (D-10): без признака htmx 302, с ним 204
@@ -1228,12 +1231,11 @@ async def forgot_password_reset(
         return await respond_screen(request, page=page, fragment=fragment)
 
     if len(password) < 6:
-        verified_token = create_verification_token(email, settings.secret_key, verified=True, purpose="password_reset")
         page, fragment = _screen_builders(
             request,
             "forgot_password_reset",
             email=email,
-            token=verified_token,
+            token=token,
             error="Пароль должен быть не менее 6 символов",
         )
         return await respond_field_error(request, page=page, fragment=fragment)

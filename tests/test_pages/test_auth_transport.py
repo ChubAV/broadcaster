@@ -1539,21 +1539,23 @@ async def _recovered_token(
 async def test_a_short_new_password_answers_422_without_echo_on_both_transports(
     client: AsyncClient, db_session: AsyncSession, test_settings
 ):
-    """Короткий новый пароль — 422, текст прежний, пароля в теле нет, новый токен (D-03, D-04)."""
+    """Короткий новый пароль — 422, текст прежний, пароля в теле нет, новый токен (D-03, D-04).
+
+    Пометка поколения (Фаза 21, D-04): токен на экране — ТОТ ЖЕ, что прислан;
+    прежняя редакция «новый токен» описывала CR-02 (самопродление окна).
+    """
     for headers in ({}, HTMX_HEADERS):
         transport = "htmx" if headers else "без htmx"
         email = f"reset-short-{'htmx' if headers else 'bare'}@test.com"
         await _register(client, email)
         client.cookies.clear()
 
+        sent = await _recovered_token(
+            client, db_session, email, test_settings.secret_key
+        )
         response = await client.post(
             "/forgot-password/reset",
-            data={
-                "token": await _recovered_token(
-                    client, db_session, email, test_settings.secret_key
-                ),
-                "password": SHORT_PASSWORD,
-            },
+            data={"token": sent, "password": SHORT_PASSWORD},
             headers=headers,
             follow_redirects=False,
         )
@@ -1572,6 +1574,9 @@ async def test_a_short_new_password_answers_422_without_echo_on_both_transports(
         assert len(tokens) == 1 and _is_verified_reset_token(
             tokens[0], test_settings.secret_key
         ), f"экран нового пароля ({transport}) несёт не один подтверждённый токен"
+        assert tokens == [sent], (
+            f"короткий пароль подменил токен восстановления ({transport})"
+        )
         if headers:
             assert DOCUMENT_MARK not in response.text, "слою письма приехал целый документ"
             assert response.text.lstrip().startswith(FORGOT_RESET_TITLE), (
