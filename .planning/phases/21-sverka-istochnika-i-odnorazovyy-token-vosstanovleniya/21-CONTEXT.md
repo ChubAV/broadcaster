@@ -213,6 +213,11 @@
 - **Выход по `GET /logout`.** Межсайтовая ссылка разлогинивает пользователя. Это изменение без
   сверки источника, но не POST, и в ORIG-01 не входит. Наблюдение для будущего разбора.
 
+- **Ещё 11 изменяющих POST страничного слоя без сверки источника.** Это наблюдение разведки
+  (`21-RESEARCH.md`, `/gsd-plan-phase 21`, 2026-11-24): `ads_create`, `ads_update`,
+  `profile_post`, `accounts_*`, `account_groups_toggle` и другие, итого 11 из 38. В ORIG-01/02 они
+  не входят, а включать ли их в работу, решает владелец будущей вехи.
+
 ### Reviewed Todos (not folded)
 - `plan-price-credibility-bound`: помечен `resolves_phase: 22` (PAY-04), к этой фазе не относится.
 - `classify-420-prohibitions-outside-phase-10`: помечен `resolves_phase: 23` (CENS-01…04), к этой

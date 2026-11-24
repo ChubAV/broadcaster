@@ -4,16 +4,16 @@ milestone: v2.3
 milestone_name: Долги записей и безопасности
 current_phase: 21
 current_phase_name: Сверка источника и одноразовый токен восстановления
-status: planning
-stopped_at: Phase 21 context gathered
-last_updated: "2026-11-24T14:17:08.534Z"
+status: executing
+stopped_at: Phase 21 planned
+last_updated: "2026-11-24T17:14:36.124Z"
 last_activity: 2026-11-24
-last_activity_desc: "Роадмап вехи v2.3 создан: 3 фазы (21…23), 11/11 требований отображено"
-state_head: 27a4209c7b33b34b0c656d1a399aa9db61636197
+last_activity_desc: "Фаза 21 спланирована: 4 плана в 3 волнах"
+state_head: 8a6bacc71e53198f9735c8794620cfd462c41e92
 progress:
   total_phases: 3
   completed_phases: 0
-  total_plans: 0
+  total_plans: 4
   completed_plans: 0
   percent: 0
 ---
@@ -42,10 +42,11 @@ See: .planning/PROJECT.md (updated 2026-11-24)
 
 ## Current Position
 
-Phase: 21 (Сверка источника и одноразовый токен восстановления) — READY TO PLAN
-Plan: —
-Status: Ready to plan
-Last activity: 2026-11-24 — Роадмап вехи v2.3 создан: 3 фазы (21…23), 11/11 требований отображено
+Phase: 21 (Сверка источника и одноразовый токен восстановления) — READY TO EXECUTE (до 2026-11-24, планирование: «21 (Сверка источника и одноразовый токен восстановления) — READY TO PLAN»)
+Plan: 0 of 4 — 4 плана (21-01…21-04) в 3 волнах (до 2026-11-24, планирование: «—»)
+Status: Ready to execute (до 2026-11-24, планирование: «Ready to plan»)
+Last activity: 2026-11-24 — Фаза 21 спланирована (`/gsd-plan-phase 21`): разведка `21-RESEARCH.md`, карта проверок `21-VALIDATION.md`, карта шаблонов `21-PATTERNS.md`; 4 плана, все `type: tdd`: волна 1 — 21-01 (RESET-01/02: отпечаток пароля в токене, тот же токен на коротком пароле, правило Фазы 14 на двух токенах) ‖ 21-02 (ORIG-02: три POST расписаний, состояние решения `DECISION_OWNER_D01_F21`, новый гейт `test_origin_guard_on_form_routes.py`); волна 2 — 21-03 (ORIG-01: вход и четыре шага регистрации); волна 3 — 21-04 (ORIG-01: четыре шага восстановления, вселенная гейта 10 POST `auth.py`); проверка планов пройдена после одной ревизии (0 блокеров, 0 предупреждений; ревизия сузила истину 6 плана 21-01 до проверяемой по дереву блокировки строки); решения владельца прогона — разведка перед планированием; реестр запретов пересеян
+(устарело, предмет — создание роадмапа v2.3) 2026-11-24 — Роадмап вехи v2.3 создан: 3 фазы (21…23), 11/11 требований отображено
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -853,8 +854,8 @@ GRP-04…GRP-06, то есть тройной повторный счёт одн
 ## Session Continuity
 
 Last session: 2026-11-24T14:17:08.419Z
-Stopped at: Phase 21 context gathered
-Resume file: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-CONTEXT.md
+Stopped at: Phase 21 planned
+Resume file: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-01-PLAN.md
 
 **Поправка к handoff, установленная проверкой на входе 2026-09-02:** субагент `a217c9b7b59eb5230` НЕ жив — он умер вместе с прошлой сессией. Его worktree цел: 2 коммита (`2f9875f` = RED_SHA, `c237d00` = сводка-останов) и НЕЗАКОММИЧЕННАЯ правка `modal.html` (+68) по ветви `destroy-guard`. `app/static/css/app.css` пункта 2 задачи 3 НЕ тронут. Устаревший `.planning/milestone.lock` (pid 941133 мёртв) снят.
 

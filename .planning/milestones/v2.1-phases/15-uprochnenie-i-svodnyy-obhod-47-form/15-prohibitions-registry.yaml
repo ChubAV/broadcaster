@@ -81,8 +81,8 @@
 # не меняется; вариант "живой реестр v2.2" владелец отверг. `rows_declared`: 741 (засев
 # 2026-09-25 по планам вехи v2.1) → 754 (засев 2026-10-08).
 
-measured: '2026-11-23'
-rows_declared: 1019
+measured: '2026-11-24'
+rows_declared: 1034
 class_decisions:
 - {decision_branch: require-enforcement, decided_by: chubav, decided_on: '2026-09-24', decision_basis: 'выбор варианта на чекпойнте плана 15-12 (задача 3), AskUserQuestion 2026-09-24T16:45Z; основания своими словами владелец не дал — слова выбранного варианта принадлежат оркестратору, а не владельцу, и записаны дословно в 15-12-SUMMARY.md', decision_scope: product-invariant, decision_covers_prohibitions: 70, work_addressee: 'планы 15-24…15-32 Фазы 15 — гэп-закрытие критерия 6 (б), решение владельца Г-1, 2026-09-25; прежде: «будущие фазы — так называет адресата план 15-12 (задача 3), номера фазы не называя; владелец фазы не назвал, и назначить её может только он» — верно на день ответа 2026-09-24'}
 - {permit_branch: permit-class, permitted_by: chubav, permitted_on: '2026-09-24', permit_basis: 'выбор варианта на чекпойнте плана 15-12 (задача 3), AskUserQuestion 2026-09-24T16:45Z; основания своими словами владелец не дал — слова выбранного варианта принадлежат оркестратору, а не владельцу, и записаны дословно в 15-12-SUMMARY.md', permit_scope: gate-integrity, permit_applies_to_phase: false, permit_applies_to_milestone: false, permit_covers_prohibitions: 61}
@@ -1118,3 +1118,18 @@ rows:
 - {plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-07-PLAN.md, index: 0, phase: '20', statement_digest: 9f2b16f9c916, class: unclassified, disposition: unresolved}
 - {plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-07-PLAN.md, index: 1, phase: '20', statement_digest: c4153544d540, class: unclassified, disposition: unresolved}
 - {plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-07-PLAN.md, index: 2, phase: '20', statement_digest: 217db90a4263, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-01-PLAN.md, index: 0, phase: '21', statement_digest: 5dec9b25e1d0, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-01-PLAN.md, index: 1, phase: '21', statement_digest: 707c119f0425, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-01-PLAN.md, index: 2, phase: '21', statement_digest: a8096342c03d, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-01-PLAN.md, index: 3, phase: '21', statement_digest: 22a900a5613b, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-01-PLAN.md, index: 4, phase: '21', statement_digest: c9075a011ec4, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-02-PLAN.md, index: 0, phase: '21', statement_digest: 6ce85975f6f6, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-02-PLAN.md, index: 1, phase: '21', statement_digest: c6a6baa5d696, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-02-PLAN.md, index: 2, phase: '21', statement_digest: eb4c42777f35, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-03-PLAN.md, index: 0, phase: '21', statement_digest: ee2016a80a06, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-03-PLAN.md, index: 1, phase: '21', statement_digest: d743242adffe, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-03-PLAN.md, index: 2, phase: '21', statement_digest: 0fb26e71a0d1, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-04-PLAN.md, index: 0, phase: '21', statement_digest: 13fce8d0edda, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-04-PLAN.md, index: 1, phase: '21', statement_digest: e523a93c5ef6, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-04-PLAN.md, index: 2, phase: '21', statement_digest: e9777174ab6d, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-04-PLAN.md, index: 3, phase: '21', statement_digest: f65ea068bfca, class: unclassified, disposition: unresolved}
