@@ -395,3 +395,43 @@ async def test_the_own_page_and_a_headerless_client_still_pass_every_registratio
     else:
         assert await _user_with(db_session, email) is not None, "учётка не создана"
         assert _session_cookie_set(response), "cookie сессии не выдана"
+
+
+# --- Восстановление пароля: четыре шага (план 21-04) ----------------------------
+
+
+@pytest.mark.asyncio
+async def test_tracer_a_cross_site_recovery_request_sends_nothing(
+    client: AsyncClient, db_session: AsyncSession, mail: dict
+):
+    """Сквозной срез ORIG-01: чужая форма не просит код восстановления на адрес человека."""
+    email = "tracer-recovery@test.com"
+    await _make_user(db_session, email)
+
+    refused = await client.post(
+        "/forgot-password/send-code",
+        data={"email": email},
+        headers={"Sec-Fetch-Site": "cross-site"},
+        follow_redirects=False,
+    )
+
+    assert refused.status_code == 403, (
+        "межсайтовый запрос кода восстановления отправил письмо: "
+        f"код {refused.status_code} вместо 403"
+    )
+    assert refused.text == ""
+    db_session.expire_all()
+    assert await _records(db_session, email, "password_reset") == []
+    mail["reset"].assert_not_called()
+
+    own = await client.post(
+        "/forgot-password/send-code",
+        data={"email": email},
+        headers={"Sec-Fetch-Site": "same-origin"},
+        follow_redirects=False,
+    )
+
+    assert own.status_code != 403, "свой источник отказан"
+    db_session.expire_all()
+    assert len(await _records(db_session, email, "password_reset")) == 1
+    mail["reset"].assert_called_once()
