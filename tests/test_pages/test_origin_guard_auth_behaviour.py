@@ -24,15 +24,29 @@
 `test_htmx_post_pairs.py`), и лишнее сравнение двигает число чужого гейта.
 """
 
-import pytest
-from httpx import AsyncClient
+from unittest.mock import AsyncMock, patch
 
+import pytest
+import pytest_asyncio
+from httpx import AsyncClient
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.email_verification import EmailVerificationCode
+from app.models.user import User
+from app.services.auth_service import (
+    create_verification_token,
+    decode_verification_token,
+)
 from tests.test_pages.test_auth_transport import (
     PASSWORD,
+    TOKEN_FIELD,
     _no_session_cookie_at_all,
     _register,
+    _seed_code,
     _session_cookie_set,
 )
+from tests.test_pages.test_send_code_parity import _records
 
 # Чужой источник — двумя независимыми признаками: сам браузер называет сайт
 # отправителя (`Sec-Fetch-Site`), либо старый браузер называет `Origin`.
@@ -161,3 +175,125 @@ async def test_the_own_page_and_a_headerless_client_still_log_in(
         "неверный пароль со своего источника перестал отвечать 422"
     )
     assert not _session_cookie_set(wrong)
+
+
+# --- Регистрация: четыре шага ---------------------------------------------------
+
+
+@pytest_asyncio.fixture
+async def mail(test_settings):
+    """SMTP «настроен», все отправители модуля подменены — настоящий не пойдёт.
+
+    Локальная копия фикстуры `test_send_code_parity.py` (фикстура локальна в
+    своём файле). Ставя `smtp_host`, правило ОБЯЗАНО подменить ВСЕ отправители
+    модуля `app.pages.auth`: иначе пойдёт настоящий SMTP, а без хоста «не
+    вызвано» верно на любом дереве.
+    """
+    test_settings.smtp_host = "smtp.test"
+    with patch(
+        "app.pages.auth.send_password_reset_email", new_callable=AsyncMock
+    ) as reset, patch(
+        "app.pages.auth.send_verification_email", new_callable=AsyncMock
+    ) as verification, patch(
+        "app.pages.auth.send_registration_attempt_email", new_callable=AsyncMock
+    ) as attempt:
+        yield {"reset": reset, "verification": verification, "attempt": attempt}
+
+
+def _nothing_was_sent(mail: dict) -> None:
+    for name, sender in mail.items():
+        assert not sender.called, f"отправитель `{name}` вызван чужим источником"
+
+
+REGISTRATION_STEPS = ("send-code", "verify", "resend-code", "complete")
+CODE = "123456"
+
+
+async def _arrange_step(
+    step: str, db_session: AsyncSession, email: str, secret_key: str
+) -> dict:
+    """Посев шага: токен и поля формы — ПОЛНЫЕ, иначе фреймворк ответит 422 раньше тела."""
+    if step == "send-code":
+        return {"email": email}
+    if step == "verify":
+        await _seed_code(db_session, email, age_seconds=0)
+        return {"token": create_verification_token(email, secret_key), "code": CODE}
+    if step == "resend-code":
+        await _seed_code(db_session, email, age_seconds=120)
+        return {"token": create_verification_token(email, secret_key)}
+    return {
+        "token": create_verification_token(email, secret_key, verified=True),
+        "name": "Чужая форма",
+        "password": PASSWORD,
+    }
+
+
+async def _post_step(client: AsyncClient, step: str, data: dict, headers: dict):
+    """Адреса записаны ЛИТЕРАЛАМИ (гейт `test_htmx_post_pairs.py`)."""
+    if step == "send-code":
+        return await client.post(
+            "/register/send-code", data=data, headers=headers, follow_redirects=False
+        )
+    if step == "verify":
+        return await client.post(
+            "/register/verify", data=data, headers=headers, follow_redirects=False
+        )
+    if step == "resend-code":
+        return await client.post(
+            "/register/resend-code", data=data, headers=headers, follow_redirects=False
+        )
+    return await client.post(
+        "/register/complete", data=data, headers=headers, follow_redirects=False
+    )
+
+
+async def _user_with(db_session: AsyncSession, email: str) -> User | None:
+    db_session.expire_all()
+    return (
+        await db_session.execute(select(User).where(User.email == email))
+    ).scalar_one_or_none()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("transport", TRANSPORTS)
+@pytest.mark.parametrize(
+    "foreign", CROSS_ORIGIN_HEADER_SETS, ids=("cross-site", "evil-origin")
+)
+@pytest.mark.parametrize("step", REGISTRATION_STEPS)
+async def test_a_cross_origin_registration_step_is_refused_and_changes_nothing(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    test_settings,
+    mail: dict,
+    step: str,
+    foreign: dict,
+    transport: dict,
+):
+    """Чужой источник: пустой 403 и ни одного побочного эффекта шага (D-07)."""
+    tag = f"{'cross' if 'Sec-Fetch-Site' in foreign else 'evil'}-{'htmx' if transport else 'plain'}"
+    email = f"refused-{step}-{tag}@test.com"
+    data = await _arrange_step(step, db_session, email, test_settings.secret_key)
+
+    response = await _post_step(client, step, data, {**foreign, **transport})
+
+    assert response.status_code == 403, (
+        f"межсайтовый шаг регистрации изменил состояние ({step}): "
+        f"код {response.status_code} вместо 403"
+    )
+    assert response.text == ""
+    assert not TOKEN_FIELD.search(response.text)
+    assert _no_session_cookie_at_all(response)
+    _nothing_was_sent(mail)
+
+    records = await _records(db_session, email, "registration")
+    if step == "send-code":
+        assert records == [], "чужой источник завёл запись кода"
+    elif step == "verify":
+        db_session.expire_all()
+        (record,) = records
+        assert record.attempts == 0, "чужой источник потратил попытку кода"
+        assert record.verified_at is None, "чужой источник погасил код"
+    elif step == "resend-code":
+        assert len(records) == 1, "чужой источник завёл вторую запись кода"
+    else:
+        assert await _user_with(db_session, email) is None, "чужой источник завёл учётку"
