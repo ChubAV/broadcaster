@@ -5527,6 +5527,38 @@ OWN_RESPONSE_EXITS: tuple[_OwnResponseExit, ...] = (
         lifting_condition=LIFTING_CONDITION_OWN_RESPONSE_F21,
         decision_state=DECISION_OWNER_D01_F21,
     ),
+    _OwnResponseExit(
+        entry="app/pages/schedules.py::schedules_create",
+        kind="Response(status_code=403)",
+        reason=(
+            _OWN_RESPONSE_PRICE
+            + ". "
+            + _OWN_RESPONSE_ORIGIN_GUARD
+            + ". "
+            + _OWN_RESPONSE_F21_SCHEDULE_FORM
+            + ". Создание: ответ без подмены не вставляет карточку в список "
+            "редактора — кнопка «+ РАСПИСАНИЕ» нажата впустую, новая карточка не "
+            "появляется"
+        ),
+        lifting_condition=LIFTING_CONDITION_OWN_RESPONSE_F21,
+        decision_state=DECISION_OWNER_D01_F21,
+    ),
+    _OwnResponseExit(
+        entry="app/pages/schedules.py::schedules_update",
+        kind="Response(status_code=403)",
+        reason=(
+            _OWN_RESPONSE_PRICE
+            + ". "
+            + _OWN_RESPONSE_ORIGIN_GUARD
+            + ". "
+            + _OWN_RESPONSE_F21_SCHEDULE_FORM
+            + ". Правка: раскрытая карточка остаётся на экране с набранным, "
+            "новое состояние не рисуется, и человек читает общую плашку вместо "
+            "причины"
+        ),
+        lifting_condition=LIFTING_CONDITION_OWN_RESPONSE_F21,
+        decision_state=DECISION_OWNER_D01_F21,
+    ),
 )
 
 # ⚠️ ЧИСЛО ОБЪЯВЛЕНО, А НЕ ВЫВЕДЕНО ИЗ ДЛИНЫ ПЕРЕЧНЯ САМОГО ПО СЕБЕ. Молча
@@ -5668,7 +5700,19 @@ OWN_RESPONSE_EXITS: tuple[_OwnResponseExit, ...] = (
 #   протёкшей за границу контроля. После записи, ДО числа,
 #   `test_the_number_of_own_response_exits_is_declared` сказал дословно:
 #   `собственных выходов переведённых обработчиков объявлено 16, а число говорит 15`.
-OWN_RESPONSE_EXITS_DECLARED = 16
+#
+#   16 → 18, Фаза 21, план 21-02, задача 2. ИСТОЧНИК ДВИЖЕНИЯ: СОЗДАНИЕ И ПРАВКА
+#   РАСПИСАНИЯ получили сверку источника (ORIG-02) и завели свои голые 403 —
+#   второй и третий из ДВЕНАДЦАТИ выходов фазы. Состояние решения то же, что у
+#   тумблера, — `DECISION_OWNER_D01_F21`. ⚠️ ЧИСЛО ПОСТАВЛЕНО ПРОГОНОМ
+#   ПОКРАСНЕВШЕГО ПРАВИЛА. После строк сверки, ДО записей,
+#   `test_every_own_response_exit_of_a_converted_handler_is_declared` сказал
+#   дословно: `НАЙДЕН ЗАМЕРОМ, НО НЕ ОБЪЯВЛЕН: app/pages/schedules.py::schedules_create
+#   (вид Response(status_code=403))` и `НАЙДЕН ЗАМЕРОМ, НО НЕ ОБЪЯВЛЕН:
+#   app/pages/schedules.py::schedules_update (вид Response(status_code=403))`; после
+#   записей, ДО числа, `test_the_number_of_own_response_exits_is_declared` —
+#   `собственных выходов переведённых обработчиков объявлено 18, а число говорит 16`.
+OWN_RESPONSE_EXITS_DECLARED = 18
 
 
 def _own_response_completeness_complaints(
