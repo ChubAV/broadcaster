@@ -1,21 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v2.2
-status: Awaiting next milestone
-stopped_at: Milestone v2.2 complete and archived — ready for /gsd-new-milestone
-last_updated: "2026-11-24T11:39:21.880Z"
+milestone: v2.3
+milestone_name: Долги записей и безопасности
+status: planning
+last_updated: "2026-11-24T12:52:29.306Z"
 last_activity: 2026-11-24
-last_activity_desc: Completed quick task 261124-ei9 (address enumeration on send-code steps)
-state_head: 9d69cd61be8e3081e06b51a27e03c3e5b86bcba7
 progress:
-  total_phases: 5
-  completed_phases: 5
-  total_plans: 96
-  completed_plans: 96
-  percent: 100
-milestone_name: Номера аккаунтов
-current_phase: 20
-current_phase_name: Дозаполнение номеров существующих аккаунтов
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -25,7 +20,7 @@ current_phase_name: Дозаполнение номеров существующ
 See: .planning/PROJECT.md (updated 2026-11-24)
 
 **Core value:** Надёжно выполнять периодические рекламные рассылки в группы нескольких мессенджеров по заданному пользователем расписанию.
-**Current focus:** Планирование следующей вехи — `/gsd-new-milestone`. Кандидаты — `.planning/PROJECT.md` §Next Milestone Goals.
+**Current focus:** Веха v2.3 «Долги записей и безопасности» — определение требований и роадмапа (`.planning/PROJECT.md` §Current Milestone).
 
 **Веха v2.2 «Номера аккаунтов» отгружена и заархивирована 2026-11-24:** 5 фаз (16…20), 96 планов, 232 задачи,
 21/21 требование; аудит `tech_debt` (0 блокеров, 16/16 стыков, 11/12 потоков), закрытие `verified_closeout` —
@@ -40,10 +35,11 @@ See: .planning/PROJECT.md (updated 2026-11-24)
 
 ## Current Position
 
-Phase: Milestone v2.2 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-11-24 - Completed quick task 261124-ei9: Закрыть перечисление адресов на шагах отправки кода
+Status: Defining requirements
+Last activity: 2026-11-24 — Milestone v2.3 started
+
 
 ## Performance Metrics
 
