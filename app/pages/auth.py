@@ -13,9 +13,12 @@ from app.dependencies import forbid_when_impersonating, get_db, get_settings
 from app.models.user import User
 from app.models.email_verification import EmailVerificationCode
 from app.services.auth_service import (
+    RESET_FINGERPRINT_CLAIM,
     actor_id,
     decode_access_token,
     hash_password,
+    password_fingerprint,
+    password_fingerprint_matches,
     verify_password,
     create_access_token,
     create_verification_token,
@@ -994,6 +997,10 @@ async def forgot_password_verify(
     ветке неверного кода: тот же текст с остатком, тот же счёт попыток, 422, —
     подтверждённый токен несуществующему пользователю не выдаётся никогда.
     Проверка в `forgot_password_reset` остаётся второй линией.
+    Фаза 21, D-02: учётка спрашивается чтением хеша пароля ТЕМ ЖЕ одним
+    запросом (`select(User.password_hash)` на месте прежнего вопроса) — хеш
+    нужен отпечатку подтверждённого токена, а число запросов у известного и
+    неизвестного адреса остаётся равным.
 
     Отказ под чужой личностью — зависимости, она не тронута (D-13, D-22).
     Запрос кода, счёт попыток и его запись ДО ответа, лимит пять, срок и тексты
@@ -1009,7 +1016,10 @@ async def forgot_password_verify(
         return await respond_screen(request, page=page, fragment=fragment)
     email = payload["email"]
 
-    has_account = await _address_has_account(db, email)
+    stored_hash = (
+        await db.execute(select(User.password_hash).where(User.email == email))
+    ).scalar_one_or_none()
+    has_account = stored_hash is not None
     now = datetime.now(timezone.utc)
     result = await db.execute(
         select(EmailVerificationCode)
@@ -1053,7 +1063,13 @@ async def forgot_password_verify(
     code_record.verified_at = now
     await db.commit()
 
-    verified_token = create_verification_token(email, settings.secret_key, verified=True, purpose="password_reset")
+    verified_token = create_verification_token(
+        email,
+        settings.secret_key,
+        verified=True,
+        purpose="password_reset",
+        fingerprint=password_fingerprint(stored_hash, settings.secret_key),
+    )
     page, fragment = _screen_builders(
         request, "forgot_password_reset", email=email, token=verified_token
     )
@@ -1163,7 +1179,22 @@ async def forgot_password_reset(
 
     Отказ под чужой личностью — зависимости, она не тронута (D-13, D-22).
     Решения обработчика прежние (D-15): проверки, их порядок, хеш и тексты не
-    меняются.
+    меняются. Фаза 21 ДОПОЛНИЛА эту фразу отпечатком пароля (абзац ниже); прочее
+    в ней осталось верным.
+
+    ⚠️ ОТПЕЧАТОК ПАРОЛЯ (Фаза 21, D-02 владельца 2026-11-24). Подтверждённый токен
+    несёт отпечаток хеша пароля, выданный подтверждением кода, и обработчик
+    сверяет его с хешем пользователя в постоянное время. Порядок проверок:
+    разбор токена → пользователь → отпечаток → длина пароля → смена. Отпечаток
+    стоит ПОСЛЕ чтения пользователя (хеш берётся у него, а токен без отпечатка на
+    адрес без пользователя по-прежнему отвечает «Пользователь не найден.») и ДО
+    проверки длины: иначе повтор старого токена с коротким паролем получил бы
+    422 вместо «Ссылка устарела». Смена пароля двигает хеш (новая соль bcrypt),
+    поэтому повтор того же токена и все параллельно выпущенные токены адреса
+    получают отказ; токен, выпущенный до выката, отпечатка не несёт и тоже
+    отклоняется — окно ≤ 30 минут, принятая цена. Выборка пользователя берёт
+    блокировку строки, чтобы два одновременных повтора не прошли оба на
+    PostgreSQL; на SQLite блокировка не рисуется.
     """
     payload = decode_verification_token(token, settings.secret_key)
     if not payload or not payload.get("verified") or payload.get("purpose") != "password_reset":
@@ -1176,11 +1207,23 @@ async def forgot_password_reset(
     email = payload["email"]
 
     # Find user
-    result = await db.execute(select(User).where(User.email == email))
+    result = await db.execute(
+        select(User).where(User.email == email).with_for_update()
+    )
     user = result.scalar_one_or_none()
     if not user:
         page, fragment = _screen_builders(
             request, "forgot_password", error="Пользователь не найден."
+        )
+        return await respond_screen(request, page=page, fragment=fragment)
+
+    if not password_fingerprint_matches(
+        payload.get(RESET_FINGERPRINT_CLAIM), user.password_hash, settings.secret_key
+    ):
+        page, fragment = _screen_builders(
+            request,
+            "forgot_password",
+            error="Ссылка устарела. Начните сброс пароля заново.",
         )
         return await respond_screen(request, page=page, fragment=fragment)
 

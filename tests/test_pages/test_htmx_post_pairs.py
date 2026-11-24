@@ -1376,8 +1376,13 @@ async def _arrange_forgot_verify_stale_link(client, db, settings, identity) -> _
 
 
 async def _arrange_forgot_reset_success(client, db, settings, identity) -> _Arranged:
-    """Успех нового пароля: пользователь и подтверждённый токен на СВОЙ адрес каждой половины."""
+    """Успех нового пароля: пользователь и подтверждённый токен на СВОЙ адрес каждой половины.
+
+    Токен выдаёт НАСТОЯЩЕЕ подтверждение кода, а не ковка (Фаза 21, D-02):
+    подтверждённый токен несёт отпечаток пароля, и кованый без него отклонён.
+    """
     email = _forgot_pair_email()
+    now = datetime.now(timezone.utc)
     db.add(
         User(
             email=email,
@@ -1385,10 +1390,26 @@ async def _arrange_forgot_reset_success(client, db, settings, identity) -> _Arra
             name="Пара восстановления",
         )
     )
-    await db.commit()
-    token = create_verification_token(
-        email, settings.secret_key, verified=True, purpose="password_reset"
+    db.add(
+        EmailVerificationCode(
+            email=email,
+            code="123456",
+            purpose="password_reset",
+            expires_at=now + timedelta(minutes=10),
+        )
     )
+    await db.commit()
+    response = await client.post(
+        "/forgot-password/verify",
+        data={
+            "token": create_verification_token(
+                email, settings.secret_key, purpose="password_reset"
+            ),
+            "code": "123456",
+        },
+        follow_redirects=False,
+    )
+    token = re.search(r'name="token" value="([^"]*)"', response.text).group(1)
     return _Arranged(
         url="/forgot-password/reset",
         data={"token": token, "password": PAIR_FORGOT_NEW_PASSWORD},

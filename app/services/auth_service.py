@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 from datetime import datetime, timezone, timedelta
 from jose import jwt, JWTError
 from passlib.context import CryptContext
@@ -19,6 +21,19 @@ def verify_password(plain: str, hashed: str) -> bool:
 # слово; разошедшийся литерал выглядел бы как «признака нет» — то есть как
 # штатное отсутствие имперсонации, а не как опечатка.
 ACTOR_CLAIM = "act"
+
+# ИМЯ ОТПЕЧАТКА ПАРОЛЯ В ТОКЕНЕ ВОССТАНОВЛЕНИЯ — КОНСТАНТОЙ, А НЕ ЛИТЕРАЛОМ В
+# ТРЁХ МЕСТАХ (Фаза 21, D-02). Выпуск (`create_verification_token`), сверка
+# (`forgot_password_reset`) и тесты обязаны набирать одно слово: разошедшийся
+# литерал выглядел бы как «отпечатка нет» — то есть как штатный токен до выката,
+# а не как опечатка.
+RESET_FINGERPRINT_CLAIM = "pwf"
+
+# Доменная метка отделяет отпечаток от любой другой подписи тем же ключом.
+_FINGERPRINT_LABEL = b"password-reset-fingerprint:v1\x00"
+# 32 hex-знака — 128 бит (RFC 2104 §5: усечение HMAC допустимо, не короче половины
+# длины выхода и не короче 80 бит).
+_FINGERPRINT_HEX_LENGTH = 32
 
 # СРОК ЖИЗНИ ОБЫЧНОГО ТОКЕНА — тот же, что был выписан умолчанием в сигнатуре.
 # Константа заведена ради сравнения со сроком имперсонации: пока обычный срок
@@ -140,13 +155,60 @@ def actor_id(payload: dict | None) -> int | None:
     return claim.get("sub")
 
 
+def password_fingerprint(password_hash: str, secret_key: str) -> str:
+    """Отпечаток текущего хеша пароля для подтверждённого токена восстановления.
+
+    ⚠️ HMAC НА КЛЮЧЕ, А НЕ ХЕШ И НЕ ЕГО СРЕЗ. Нагрузка JWT читается кем угодно
+    без ключа (base64url), и хеш пароля или его фрагмент в ней — утечка
+    материала для подбора. Отпечаток — производное от секрета: без
+    `secret_key` он ничего не говорит о хеше.
+
+    Смена пароля даёт новый хеш (новая соль bcrypt), значит и новый отпечаток —
+    так токен, выпущенный до смены, перестаёт совпадать.
+    """
+    digest = hmac.new(
+        secret_key.encode("utf-8"),
+        _FINGERPRINT_LABEL + password_hash.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    return digest[:_FINGERPRINT_HEX_LENGTH]
+
+
+def password_fingerprint_matches(
+    claim: object, password_hash: str, secret_key: str
+) -> bool:
+    """Совпадает ли отпечаток из токена с отпечатком текущего хеша.
+
+    ⚠️ СРАВНЕНИЕ ПО БАЙТАМ И В ПОСТОЯННОЕ ВРЕМЯ. Сравнение постоянного времени
+    над строкой с не-ASCII знаком бросило бы `TypeError`, а токен — внешний
+    ввод, так что сравниваются байты. Нестроковый, пустой или отсутствующий claim — просто
+    «не совпало», без исключения.
+    """
+    if not isinstance(claim, str):
+        return False
+    expected = password_fingerprint(password_hash, secret_key)
+    return hmac.compare_digest(claim.encode("utf-8"), expected.encode("utf-8"))
+
+
 def create_verification_token(
     email: str, secret_key: str, verified: bool = False,
-    expires_minutes: int = 30, purpose: str = "email_verification"
+    expires_minutes: int = 30, purpose: str = "email_verification",
+    *,
+    fingerprint: str | None = None,
 ) -> str:
-    """Create a JWT token for email verification or password reset flow."""
+    """Create a JWT token for email verification or password reset flow.
+
+    ⚠️ ПАРАМЕТР ОТПЕЧАТКА — ИМЕННОВАННЫЙ-ТОЛЬКО И ПО УМОЛЧАНИЮ `None` (Фаза 21,
+    D-02). Все прежние вызовы позиционные (регистрация, начало восстановления),
+    и позиционный параметр встал бы после срока и цели, молча принимая чужое
+    значение. Без отпечатка нагрузка байт-в-байт прежняя — ключи `email`,
+    `verified`, `exp`, `purpose`: лишнее поле у регистрационных токенов
+    менялось бы без причины.
+    """
     expire = datetime.now(timezone.utc) + timedelta(minutes=expires_minutes)
     payload = {"email": email, "verified": verified, "exp": expire, "purpose": purpose}
+    if fingerprint is not None:
+        payload[RESET_FINGERPRINT_CLAIM] = fingerprint
     return jwt.encode(payload, secret_key, algorithm=ALGORITHM)
 
 

@@ -1478,6 +1478,12 @@ async def _seed_recovery_code(
 
 
 def _verified_reset_token(email: str, secret_key: str) -> str:
+    """Кованый подтверждённый токен БЕЗ отпечатка пароля.
+
+    ⚠️ ПОСЛЕ ФАЗЫ 21 такой токен годен только там, где отказ наступает РАНЬШЕ
+    сверки отпечатка (исчезнувший пользователь, чужая личность): принимаемый
+    токен выдаёт `_recovered_token` — настоящее подтверждение кода.
+    """
     return create_verification_token(
         email, secret_key, verified=True, purpose="password_reset"
     )
@@ -1531,7 +1537,7 @@ async def _recovered_token(
 
 @pytest.mark.asyncio
 async def test_a_short_new_password_answers_422_without_echo_on_both_transports(
-    client: AsyncClient, test_settings
+    client: AsyncClient, db_session: AsyncSession, test_settings
 ):
     """Короткий новый пароль — 422, текст прежний, пароля в теле нет, новый токен (D-03, D-04)."""
     for headers in ({}, HTMX_HEADERS):
@@ -1543,7 +1549,9 @@ async def test_a_short_new_password_answers_422_without_echo_on_both_transports(
         response = await client.post(
             "/forgot-password/reset",
             data={
-                "token": _verified_reset_token(email, test_settings.secret_key),
+                "token": await _recovered_token(
+                    client, db_session, email, test_settings.secret_key
+                ),
                 "password": SHORT_PASSWORD,
             },
             headers=headers,
@@ -1754,7 +1762,7 @@ async def test_a_vanished_user_returns_to_the_start_of_recovery_with_200(
 
 @pytest.mark.asyncio
 async def test_a_new_password_leaves_for_the_login_by_a_full_load_with_the_notice(
-    client: AsyncClient, test_settings
+    client: AsyncClient, db_session: AsyncSession, test_settings
 ):
     """Новый пароль — 302 / 204 + `HX-Redirect` на `/login` с кодом исхода (D-10, FOUND-05).
 
@@ -1770,21 +1778,42 @@ async def test_a_new_password_leaves_for_the_login_by_a_full_load_with_the_notic
     ревизии кода Фазы 14 (CR-02, `14-REVIEW.md`), датирована ДО фазы
     (`git show fd69a26a` — те же четыре проверки), принята риском решением
     владельца 2026-09-23 (`14-SECURITY.md`, T-14-21, accept).
+    Пометка поколения (Фаза 21, план 21-01, D-05): свойство СНЯТО починкой —
+    токен несёт отпечаток пароля и срабатывает один раз, поэтому правило
+    разведено на два независимых восстановления, по токену на транспорт.
 
     ⚠️ КОГДА CR-02 БУДУТ ЧИНИТЬ, ЭТО ПРАВИЛО ОБЯЗАНО ПОКРАСНЕТЬ — на втором
     POST. Красное здесь означает, что погашение заработало, а НЕ что перевод
     на htmx сломался. Чинить надо ПРАВИЛО (развести два транспорта на два
     токена), а не возвращать переигрывание ради зелени. Эта летопись стоит
     здесь именно затем, чтобы починка встретила объяснённый отказ.
+
+    ⚠️ ПОЧИНКА СОСТОЯЛАСЬ — Фаза 21, план 21-01 (D-02 владельца 2026-11-24).
+    Дословный текст покраснения прежнего правила на продуктовом коде починки:
+    `AssertionError: новый пароль без htmx ответил 200 вместо прежнего 302`,
+    `assert 200 == 302`. Оно встало уже на ПЕРВОМ POST, а не на втором, как
+    предрекала летопись: прежний вход правила — кованый токен без отпечатка, а
+    принимаются только токены, выданные подтверждением кода; второй POST тем
+    же токеном краснел бы так же по самой сути починки. Чинено ПРАВИЛО: два
+    транспорта — два токена и два адреса, каждый токен выдан настоящим
+    подтверждением кода (`_recovered_token`). Переигрывание одного токена
+    ради зелени НЕ возвращено.
     """
-    email = "reset-done@test.com"
-    await _register(client, email)
+    bare_email = "reset-done-bare@test.com"
+    htmx_email = "reset-done-htmx@test.com"
+    await _register(client, bare_email)
+    await _register(client, htmx_email)
     client.cookies.clear()
-    token = _verified_reset_token(email, test_settings.secret_key)
+    bare_token = await _recovered_token(
+        client, db_session, bare_email, test_settings.secret_key
+    )
+    htmx_token = await _recovered_token(
+        client, db_session, htmx_email, test_settings.secret_key
+    )
 
     without = await client.post(
         "/forgot-password/reset",
-        data={"token": token, "password": NEW_PASSWORD},
+        data={"token": bare_token, "password": NEW_PASSWORD},
         follow_redirects=False,
     )
     assert without.status_code == 302, (
@@ -1799,7 +1828,7 @@ async def test_a_new_password_leaves_for_the_login_by_a_full_load_with_the_notic
 
     over_htmx = await client.post(
         "/forgot-password/reset",
-        data={"token": token, "password": NEW_PASSWORD},
+        data={"token": htmx_token, "password": NEW_PASSWORD},
         headers=HTMX_HEADERS,
         follow_redirects=False,
     )
@@ -1828,7 +1857,7 @@ async def test_a_new_password_leaves_for_the_login_by_a_full_load_with_the_notic
 
     login = await client.post(
         "/login",
-        data={"email": email, "password": NEW_PASSWORD},
+        data={"email": htmx_email, "password": NEW_PASSWORD},
         follow_redirects=False,
     )
     assert login.status_code == 302 and login.headers.get("location") == "/dashboard", (
