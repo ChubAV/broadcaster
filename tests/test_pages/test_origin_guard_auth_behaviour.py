@@ -80,3 +80,84 @@ async def test_tracer_a_cross_site_login_gets_a_bare_403_and_no_session(
 
     assert _session_cookie_set(own), "свой источник перестал входить"
     assert own.headers["location"] == "/dashboard"
+
+
+# --- Вход: чужой источник на обоих транспортах; свой и без заголовков проходят ---
+
+TRANSPORTS = (
+    pytest.param({}, id="plain"),
+    pytest.param(HTMX, id="htmx"),
+)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("transport", TRANSPORTS)
+@pytest.mark.parametrize(
+    "foreign", CROSS_ORIGIN_HEADER_SETS, ids=("cross-site", "evil-origin")
+)
+async def test_a_cross_origin_login_is_refused_on_both_transports(
+    client: AsyncClient, foreign: dict, transport: dict
+):
+    """Чужой источник: пустой 403 и ни одного заголовка `set-cookie` сессии."""
+    email = "foreign-login@test.com"
+    await _register(client, email)
+    client.cookies.clear()
+
+    response = await client.post(
+        "/login",
+        data={"email": email, "password": PASSWORD},
+        headers={**foreign, **transport},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 403, (
+        f"межсайтовый вход не отказан: код {response.status_code} вместо 403"
+    )
+    assert response.text == ""
+    assert _no_session_cookie_at_all(response)
+
+
+def _own_page_cases():
+    """Свой источник x транспорт и случай без заголовков источника."""
+    cases = []
+    for own, own_id in zip(OWN_ORIGIN_HEADER_SETS, ("same-origin", "own-origin")):
+        cases.append(pytest.param(own, {}, id=f"{own_id}-plain"))
+        cases.append(pytest.param(own, HTMX, id=f"{own_id}-htmx"))
+    cases.append(pytest.param({}, {}, id="headerless-plain"))
+    cases.append(pytest.param({}, HTMX, id="headerless-htmx"))
+    return cases
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("own, transport", _own_page_cases())
+async def test_the_own_page_and_a_headerless_client_still_log_in(
+    client: AsyncClient, own: dict, transport: dict
+):
+    """Граница D-01 не сдвинута: свой источник и запрос без заголовков входят как прежде."""
+    email = "own-login@test.com"
+    await _register(client, email)
+    client.cookies.clear()
+
+    response = await client.post(
+        "/login",
+        data={"email": email, "password": PASSWORD},
+        headers={**own, **transport},
+        follow_redirects=False,
+    )
+
+    assert _session_cookie_set(response), "вход не выдал cookie сессии"
+    if transport:
+        assert response.headers["hx-redirect"] == "/dashboard"
+    else:
+        assert response.headers["location"] == "/dashboard"
+
+    wrong = await client.post(
+        "/login",
+        data={"email": email, "password": "wrong-pass-987"},
+        headers={**own, **transport},
+        follow_redirects=False,
+    )
+    assert wrong.status_code == 422, (
+        "неверный пароль со своего источника перестал отвечать 422"
+    )
+    assert not _session_cookie_set(wrong)
