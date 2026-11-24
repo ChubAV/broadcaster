@@ -615,11 +615,12 @@ Decisions are logged in PROJECT.md Key Decisions table.
 
 ### Pending Todos
 
-Три открытых (`.planning/todos/pending/`, сверено 2026-11-24):
+Два открытых (`.planning/todos/pending/`, сверено 2026-11-24):
 
 - `plan-price-credibility-bound.md` — billing/денежный путь: правдоподобие цены в `PLAN_LIMITS` не проверяется нигде
-- `full-suite-ads-editor-order-pollution.md` — tests/порядок исполнения сюиты: `test_image_base_url_comes_from_app_settings` красный только в полном прогоне
 - `classify-420-prohibitions-outside-phase-10.md` — low, planning/реестр запретов: разобрать 420 запретов вне области решений Фазы 15
+
+✓ `full-suite-ads-editor-order-pollution` перенесён в `.planning/todos/completed/` 2026-11-24: причина — кешированный Jinja-модуль макроса замораживал глобал изображений, замкнутый по значению; починено quick-40-03 (`1c9c258f`), детерминированный свидетель `test_a_cached_macro_module_follows_a_later_app_binding` добавлен.
 
 ✓ `send-code-status-reveals-account` перенесён в `.planning/todos/completed/` 2026-11-24: отработан quick-задачей 261124-ei9 (оба шага отправки кода не различают адреса по статусу, тексту, минуте между кодами и времени ответа).
 

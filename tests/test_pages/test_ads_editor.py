@@ -469,6 +469,44 @@ def test_thumb_image_url_of_empty_value_is_empty():
     assert _thumb_image_url("", CDN_BASE) == ""
 
 
+def test_a_cached_macro_module_follows_a_later_app_binding():
+    """Кешированный модуль макроса видит базовый URL ПОСЛЕДНЕЙ привязки.
+
+    Детерминированный свидетель причины todo
+    `full-suite-ads-editor-order-pollution`: Jinja кеширует модуль шаблона при
+    первом импорте, и в этот снимок попадают ОБЪЕКТЫ глобалов. Пока глобалы
+    замыкали базовый URL по значению, первый же тест, отрисовавший список
+    объявлений, навсегда оставлял в снимке СВОЙ адрес, и
+    `test_image_base_url_comes_from_app_settings` краснел только в полном
+    прогоне — когда такой тест шёл раньше него. Починка — quick-40-03
+    (`1c9c258f`, `app/pages/common.py`): глобалы читают модульную переменную в
+    момент вызова. Это правило ловит возврат замыкания по значению без всякой
+    зависимости от порядка суиты: две привязки подряд в одном тесте.
+    """
+    from types import SimpleNamespace
+
+    from app.pages import common
+
+    before = common.templates.env.globals["s3_public_url"]()
+    page = common.templates.env.from_string(
+        '{% from "components/thumb.html" import thumb %}{{ thumb("u1/photo.jpg") }}'
+    )
+    try:
+        common.bind_image_url_globals(
+            SimpleNamespace(s3_public_url="https://first-app.test/bucket")
+        )
+        assert "https://first-app.test/bucket/thumbs/u1/photo.jpg" in page.render()
+
+        common.bind_image_url_globals(SimpleNamespace(s3_public_url=CDN_BASE))
+        html = page.render()
+
+        assert f"{CDN_BASE}/thumbs/u1/photo.jpg" in html
+        assert f"{CDN_BASE}/u1/photo.jpg" in html
+        assert "first-app.test" not in html
+    finally:
+        common.bind_image_url_globals(SimpleNamespace(s3_public_url=before))
+
+
 @pytest.mark.asyncio
 async def test_thumb_image_url_global_comes_from_app_settings(
     cdn_client: AsyncClient, db_session: AsyncSession
