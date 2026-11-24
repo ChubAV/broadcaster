@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
 milestone: v2.2
-milestone_name: Номера аккаунтов
 status: Awaiting next milestone
 stopped_at: Milestone v2.2 complete and archived — ready for /gsd-new-milestone
-last_updated: "2026-11-24T09:00:55.744Z"
+last_updated: "2026-11-24T11:39:21.880Z"
 last_activity: 2026-11-24
-last_activity_desc: Milestone v2.2 completed and archived
-state_head: 7de6498214ef868f38a51f0cbe856eecc6f4a11c
+last_activity_desc: Completed quick task 261124-ei9 (address enumeration on send-code steps)
+state_head: 9d69cd61be8e3081e06b51a27e03c3e5b86bcba7
 progress:
   total_phases: 5
   completed_phases: 5
   total_plans: 96
   completed_plans: 96
   percent: 100
+milestone_name: Номера аккаунтов
 current_phase: 20
 current_phase_name: Дозаполнение номеров существующих аккаунтов
 ---
@@ -43,7 +43,7 @@ See: .planning/PROJECT.md (updated 2026-11-24)
 Phase: Milestone v2.2 complete
 Plan: —
 Status: Awaiting next milestone
-Last activity: 2026-11-24 — Milestone v2.2 completed and archived
+Last activity: 2026-11-24 - Completed quick task 261124-ei9: Закрыть перечисление адресов на шагах отправки кода
 
 ## Performance Metrics
 
@@ -710,6 +710,7 @@ Decisions are logged in PROJECT.md Key Decisions table.
 
 | # | Description | Date | Commit | Status | Directory |
 |---|-------------|------|--------|--------|-----------|
+| 261124-ei9 | Закрыть перечисление адресов на шагах отправки кода (todo send-code-status-reveals-account) | 2026-11-24 | 9d69cd61 | — | [261124-ei9-zakryt-perechislenie-adresov-na-shagah-o](./quick/261124-ei9-zakryt-perechislenie-adresov-na-shagah-o/) |
 
 ## Deferred Items
 
