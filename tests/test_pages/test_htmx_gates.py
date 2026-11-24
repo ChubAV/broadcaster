@@ -5658,6 +5658,24 @@ OWN_RESPONSE_EXITS: tuple[_OwnResponseExit, ...] = (
         lifting_condition=LIFTING_CONDITION_OWN_RESPONSE_F21,
         decision_state=DECISION_OWNER_D01_F21,
     ),
+    _OwnResponseExit(
+        entry="app/pages/auth.py::forgot_password_send_code",
+        kind="Response(status_code=403)",
+        reason=(
+            _OWN_RESPONSE_PRICE
+            + ". "
+            + _OWN_RESPONSE_ORIGIN_GUARD
+            + ". "
+            + _OWN_RESPONSE_F21_AUTH_SCREEN
+            + ". Запрос кода восстановления: чужая форма слала бы письмо с "
+            "кодом на известный ей адрес человека, которого он не просил; отказ "
+            "одинаков для известного и неизвестного адреса, потому что сверка "
+            "стоит выше вопроса об учётке. Под чужой личностью раньше отвечает "
+            "зависимость `forbid_when_impersonating`: она исполняется до тела"
+        ),
+        lifting_condition=LIFTING_CONDITION_OWN_RESPONSE_F21,
+        decision_state=DECISION_OWNER_D01_F21,
+    ),
 )
 
 # ⚠️ ЧИСЛО ОБЪЯВЛЕНО, А НЕ ВЫВЕДЕНО ИЗ ДЛИНЫ ПЕРЕЧНЯ САМОГО ПО СЕБЕ. Молча
@@ -5836,7 +5854,21 @@ OWN_RESPONSE_EXITS: tuple[_OwnResponseExit, ...] = (
 #   `test_the_number_of_own_response_exits_is_declared` сказал дословно:
 #   `собственных выходов переведённых обработчиков объявлено 23, а число говорит
 #   19`.
-OWN_RESPONSE_EXITS_DECLARED = 23
+#
+#   23 → 24, Фаза 21, план 21-04, задача 1. ИСТОЧНИК ДВИЖЕНИЯ: ЗАПРОС КОДА
+#   ВОССТАНОВЛЕНИЯ ПАРОЛЯ получил сверку источника (ORIG-01, долг `CR-01` Фазы 14)
+#   и завёл свой голый 403 — первым из ЧЕТЫРЁХ выходов шагов восстановления и
+#   девятым из ДВЕНАДЦАТИ новых выходов фазы. Состояние решения то же —
+#   `DECISION_OWNER_D01_F21`. ⚠️ ЧИСЛО ПОСТАВЛЕНО ПРОГОНОМ ПОКРАСНЕВШЕГО ПРАВИЛА.
+#   После строки сверки, ДО записи,
+#   `test_every_own_response_exit_of_a_converted_handler_is_declared` сказал
+#   дословно: `НАЙДЕН ЗАМЕРОМ, НО НЕ ОБЪЯВЛЕН: app/pages/auth.py::forgot_password_send_code
+#   (вид Response(status_code=403))`; тем же прогоном покраснел и контроль
+#   укороченного перечня — той же жалобой, протёкшей за границу контроля. После
+#   записи, ДО числа, `test_the_number_of_own_response_exits_is_declared` сказал
+#   дословно: `собственных выходов переведённых обработчиков объявлено 24, а число
+#   говорит 23`.
+OWN_RESPONSE_EXITS_DECLARED = 24
 
 
 def _own_response_completeness_complaints(
