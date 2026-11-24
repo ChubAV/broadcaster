@@ -363,7 +363,21 @@ async def login_submit(
 
     Решения обработчика прежние (D-15): тексты, порядок «пароль → блокировка →
     cookie» и набор атрибутов cookie не меняются.
+
+    ⚠️ ЧУЖОЙ ИСТОЧНИК ПОЛУЧАЕТ ГОЛЫЙ 403 ДО ЛЮБОГО ОБРАЩЕНИЯ К БАЗЕ (Фаза 21,
+    D-01, D-03). Межсайтовая форма входа выдала бы cookie сессии в браузере
+    жертвы под учётной записью нападающего (CR-01 Фазы 14).
     """
+    # Сверка источника — ПЕРВАЯ инструкция тела, выше любого обращения к базе
+    # (канон `ORIGIN_CHECK_BOUNDARY`, `app/pages/common.py`; решение владельца
+    # D-01 и D-03 Фазы 21, `21-CONTEXT.md`). Экран авторизации — форма ДО входа,
+    # прав здесь не спрашивают, и отказ по источнику, поставленный ниже выборки
+    # пользователя, стал бы признаком существования учётки (quick 261124-ei9).
+    # Выход объявлен записью `OWN_RESPONSE_EXITS` (`tests/test_pages/test_htmx_gates.py`)
+    # в состоянии `DECISION_OWNER_D01_F21`.
+    if not is_same_origin(request):
+        return Response(status_code=403)
+
     result = await db.execute(select(User).where(User.email == email))
     user = result.scalar_one_or_none()
     error = None
