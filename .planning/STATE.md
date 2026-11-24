@@ -623,7 +623,7 @@ Decisions are logged in PROJECT.md Key Decisions table.
 
 ✓ `send-code-status-reveals-account` перенесён в `.planning/todos/completed/` 2026-11-24: отработан quick-задачей 261124-ei9 (оба шага отправки кода не различают адреса по статусу, тексту, минуте между кодами и времени ответа).
 
-✓ Три BLOCKER-долга ревизии 05.1 (`blocked-user-can-still-log-in`, `password-reset-codes-are-predictable`, `session-cookie-without-secure-flag`) перенесены в `.planning/todos/completed/` 2026-11-24: их отработала Фаза 6 (D-49; `06-VERIFICATION.md` — CR-01/02/03 SATISFIED), свидетели зелены при перепрогоне. Прежняя редакция этого раздела называла их открытыми, потому что файлы так и остались в `pending/`. ⚠️ Значение `COOKIE_SECURE` в боевом `.env` не сверено.
+✓ Три BLOCKER-долга ревизии 05.1 (`blocked-user-can-still-log-in`, `password-reset-codes-are-predictable`, `session-cookie-without-secure-flag`) перенесены в `.planning/todos/completed/` 2026-11-24: их отработала Фаза 6 (D-49; `06-VERIFICATION.md` — CR-01/02/03 SATISFIED), свидетели зелены при перепрогоне. Прежняя редакция этого раздела называла их открытыми, потому что файлы так и остались в `pending/`. ✓ `COOKIE_SECURE` на бою сверен 2026-11-24: в `.env` строки нет, в контейнере `web-broadcaster` — `true` (умолчание compose), nginx стартовал с сертификатом («SSL certificate found, starting with HTTPS»).
 
 ### Blockers/Concerns
 
