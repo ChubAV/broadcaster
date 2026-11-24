@@ -27,10 +27,18 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.user import User
+from app.services.auth_service import (
+    create_verification_token,
+    decode_verification_token,
+    password_fingerprint,
+)
 from tests.test_pages.test_auth_transport import (
     HTMX_HEADERS,
     NEW_PASSWORD,
     RESET_DONE_LANDING,
+    SHORT_PASSWORD,
+    SHORT_PASSWORD_ERROR,
+    TOKEN_FIELD,
     _recovered_token,
     _register,
     _session_cookie_set,
@@ -97,4 +105,66 @@ async def test_tracer_a_used_reset_token_is_refused_and_the_password_stays(
     )
     assert second.status_code == 422, (
         "вход вторым паролем, присланным в повторе, прошёл — повтор токена его принял"
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_short_password_returns_the_same_token_and_never_extends_the_window(
+    client: AsyncClient, db_session: AsyncSession, test_settings
+):
+    """RESET-02: короткий пароль возвращает ВХОДЯЩИЙ токен, `exp` не растёт.
+
+    Входящий токен выпущен на 5 минут: прежний код чеканил бы на отказе новый, на
+    30, и `exp` разошёлся бы на ~25 минут (повтор в ту же секунду побайтно
+    идентичен, поэтому короткий срок — единственный способ различить).
+    """
+    email = "short-window@test.com"
+    await _register(client, email)
+    client.cookies.clear()
+    stored = await _stored_hash(db_session, email)
+    incoming = create_verification_token(
+        email,
+        test_settings.secret_key,
+        verified=True,
+        purpose="password_reset",
+        expires_minutes=5,
+        fingerprint=password_fingerprint(stored, test_settings.secret_key),
+    )
+    incoming_exp = decode_verification_token(incoming, test_settings.secret_key)["exp"]
+
+    for headers in ({}, HTMX_HEADERS):
+        transport = "htmx" if headers else "без htmx"
+        response = await client.post(
+            "/forgot-password/reset",
+            data={"token": incoming, "password": SHORT_PASSWORD},
+            headers=headers,
+            follow_redirects=False,
+        )
+        assert response.status_code == 422, (
+            f"короткий пароль ({transport}) ответил {response.status_code} вместо 422"
+        )
+        assert SHORT_PASSWORD_ERROR in response.text, (
+            f"короткий пароль ({transport}) не назван прежними словами"
+        )
+        assert SHORT_PASSWORD not in response.text, (
+            f"присланный пароль ({transport}) вернулся в ответ"
+        )
+        assert TOKEN_FIELD.findall(response.text) == [incoming], (
+            f"короткий пароль выпустил новый токен ({transport}): скрытое поле "
+            "несёт не тот токен, что прислан"
+        )
+        shown = decode_verification_token(
+            TOKEN_FIELD.findall(response.text)[0], test_settings.secret_key
+        )
+        assert shown is not None and shown["exp"] == incoming_exp, (
+            f"короткий пароль ({transport}) продлил окно восстановления"
+        )
+
+    final = await client.post(
+        "/forgot-password/reset",
+        data={"token": incoming, "password": NEW_PASSWORD},
+        follow_redirects=False,
+    )
+    assert final.headers.get("location") == RESET_DONE_LANDING, (
+        "после двух отказов тот же токен не сменил пароль"
     )
