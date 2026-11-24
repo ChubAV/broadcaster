@@ -46,7 +46,7 @@ from tests.test_pages.test_auth_transport import (
     _seed_code,
     _session_cookie_set,
 )
-from tests.test_pages.test_send_code_parity import _records
+from tests.test_pages.test_send_code_parity import _make_user, _records
 
 # Чужой источник — двумя независимыми признаками: сам браузер называет сайт
 # отправителя (`Sec-Fetch-Site`), либо старый браузер называет `Origin`.
@@ -297,3 +297,101 @@ async def test_a_cross_origin_registration_step_is_refused_and_changes_nothing(
         assert len(records) == 1, "чужой источник завёл вторую запись кода"
     else:
         assert await _user_with(db_session, email) is None, "чужой источник завёл учётку"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "foreign", CROSS_ORIGIN_HEADER_SETS, ids=("cross-site", "evil-origin")
+)
+async def test_a_cross_origin_send_code_answers_a_known_and_a_new_address_alike(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    mail: dict,
+    foreign: dict,
+):
+    """Отказ по источнику не различает занятый и свободный адрес (quick 261124-ei9).
+
+    Сверка стоит выше вопроса об учётке, поэтому оба ответа — один и тот же
+    пустой 403, записей кода нет ни для одного, и ни один из трёх отправителей
+    не вызван.
+    """
+    tag = "cross" if "Sec-Fetch-Site" in foreign else "evil"
+    known = f"alike-known-{tag}@test.com"
+    fresh = f"alike-fresh-{tag}@test.com"
+    # Занятый адрес заводится ORM, а не прикладной регистрацией: при непустом
+    # `smtp_host` (его ставит фикстура `mail`) та требует подтверждения почты.
+    await _make_user(db_session, known)
+
+    answers = []
+    for email in (known, fresh):
+        response = await client.post(
+            "/register/send-code",
+            data={"email": email},
+            headers=foreign,
+            follow_redirects=False,
+        )
+        answers.append((response.status_code, response.text))
+        db_session.expire_all()
+        assert await _records(db_session, email, "registration") == [], (
+            "чужой источник завёл запись кода"
+        )
+
+    assert answers[0] == answers[1] == (403, ""), (
+        f"ответы для занятого и свободного адреса различаются или не пусты: {answers}"
+    )
+    _nothing_was_sent(mail)
+
+
+def _registration_own_page_cases():
+    """Шаг x (свой источник x транспорт и запрос без заголовков) = 20 случаев."""
+    cases = []
+    for step in REGISTRATION_STEPS:
+        for own, own_id in zip(OWN_ORIGIN_HEADER_SETS, ("same-origin", "own-origin")):
+            cases.append(pytest.param(step, own, {}, id=f"{step}-{own_id}-plain"))
+            cases.append(pytest.param(step, own, HTMX, id=f"{step}-{own_id}-htmx"))
+        cases.append(pytest.param(step, {}, {}, id=f"{step}-headerless"))
+    return cases
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("step, own, transport", _registration_own_page_cases())
+async def test_the_own_page_and_a_headerless_client_still_pass_every_registration_step(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    test_settings,
+    mail: dict,
+    step: str,
+    own: dict,
+    transport: dict,
+):
+    """Граница D-01 не сдвинута: свой источник и запрос без заголовков проходят шаг."""
+    tag = "".join(
+        [
+            "own" if "Origin" in own else "same" if own else "none",
+            "-htmx" if transport else "-plain",
+        ]
+    )
+    email = f"passes-{step}-{tag}@test.com"
+    data = await _arrange_step(step, db_session, email, test_settings.secret_key)
+
+    response = await _post_step(client, step, data, {**own, **transport})
+
+    assert response.status_code != 403, "свой источник отказан"
+    db_session.expire_all()
+    records = await _records(db_session, email, "registration")
+    if step == "send-code":
+        assert len(records) == 1, "код не заведён"
+        mail["verification"].assert_called_once()
+    elif step == "verify":
+        tokens = TOKEN_FIELD.findall(response.text)
+        assert len(tokens) == 1, f"на экране {len(tokens)} токенов вместо одного"
+        payload = decode_verification_token(tokens[0], test_settings.secret_key)
+        assert payload and payload["verified"], "токен экрана пароля не подтверждён"
+        (record,) = records
+        assert record.verified_at is not None, "код не погашен"
+    elif step == "resend-code":
+        assert len(records) == 2, "новая запись кода не заведена"
+        mail["verification"].assert_called_once()
+    else:
+        assert await _user_with(db_session, email) is not None, "учётка не создана"
+        assert _session_cookie_set(response), "cookie сессии не выдана"
