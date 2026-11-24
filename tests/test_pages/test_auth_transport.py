@@ -419,8 +419,13 @@ REGISTER_TITLE = "<title>Регистрация — Broadcaster</title>"
 REGISTER_VERIFY_TITLE = "<title>Подтверждение email — Broadcaster</title>"
 TAKEN_EMAIL_ERROR = "Этот email уже зарегистрирован"
 CODE_ALREADY_SENT = "Код уже отправлен. Подождите минуту перед повторной отправкой."
+NEUTRAL_ALREADY_SENT = (
+    "Если адрес подходит, письмо на него уже отправлено. "
+    "Подождите минуту перед повторной отправкой."
+)
 RESEND_TOO_EARLY = "Подождите минуту перед повторной отправкой."
 RESEND_DONE = "Новый код отправлен на вашу почту."
+NEUTRAL_RESEND_DONE = "Если адрес подходит, мы отправили на него новое письмо."
 STALE_LINK = "Ссылка устарела. Начните регистрацию заново."
 NAVIGATION_HEADERS = ("HX-Location", "HX-Redirect", "HX-Push-Url")
 TOKEN_FIELD = re.compile(r'name="token" value="([^"]*)"')
@@ -1246,7 +1251,7 @@ async def test_the_recovery_email_step_answers_the_code_screen_on_both_transport
 async def test_a_repeated_recovery_step_within_a_minute_lands_on_the_code_screen(
     client: AsyncClient,
 ):
-    """«Код уже отправлен» — 200 и экран кода с прежним текстом (D-03, D-15)."""
+    """«Письмо уже отправлено» — 200 и экран кода с нейтральным текстом (D-03, 261124-ei9)."""
     email = "recovery-repeat@test.com"
     await _register(client, email)
     client.cookies.clear()
@@ -1264,8 +1269,8 @@ async def test_a_repeated_recovery_step_within_a_minute_lands_on_the_code_screen
         assert response.status_code == 200, (
             f"повтор шага адреса ({transport}) ответил {response.status_code} вместо 200"
         )
-        assert CODE_ALREADY_SENT in response.text, (
-            f"повтор шага адреса ({transport}) не назван прежними словами"
+        assert NEUTRAL_ALREADY_SENT in response.text, (
+            f"повтор шага адреса ({transport}) не назван нейтральными словами 261124-ei9"
         )
         assert 'name="token"' in response.text, (
             f"экран кода ({transport}) пришёл без токена восстановления"
@@ -1301,8 +1306,8 @@ async def test_resending_the_recovery_code_redraws_both_forms_with_one_token(
             f"повтор кода восстановления ({transport}) ответил "
             f"{response.status_code} вместо 200"
         )
-        assert RESEND_DONE in response.text, (
-            f"повтор кода восстановления ({transport}) не назван прежними словами"
+        assert NEUTRAL_RESEND_DONE in response.text, (
+            f"повтор кода восстановления ({transport}) не назван нейтральными словами 261124-ei9"
         )
         tokens = TOKEN_FIELD.findall(response.text)
         assert len(tokens) == 2, (
@@ -1603,7 +1608,12 @@ async def test_a_right_recovery_code_opens_the_new_password_screen(
     client: AsyncClient, db_session: AsyncSession, test_settings
 ):
     """Верный код — 200 и экран нового пароля с подтверждённым токеном (D-03, D-06)."""
+    # Страж учётки (261124-ei9, QD-7): код принимается только для адреса с
+    # учётной записью — пользователи заводятся, а не только код.
     email = "reset-right-bare@test.com"
+    await _register(client, email)
+    await _register(client, "reset-right-htmx@test.com")
+    client.cookies.clear()
     await _seed_recovery_code(db_session, email)
     without = await client.post(
         "/forgot-password/verify",

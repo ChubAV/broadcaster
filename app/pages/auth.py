@@ -3,7 +3,7 @@ import structlog
 from dataclasses import dataclass
 from datetime import datetime, timezone, timedelta
 
-from fastapi import APIRouter, Depends, Form, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -55,6 +55,41 @@ CODE_LENGTH = 6
 CODE_TTL_MINUTES = 10
 CODE_MAX_ATTEMPTS = 5
 CODE_RESEND_COOLDOWN_SECONDS = 60
+
+# ⚠️ ШАГИ ОТПРАВКИ КОДА НЕ РАЗЛИЧАЮТ АДРЕСА (quick-задача 261124-ei9, todo
+# `send-code-status-reveals-account`). Шаги адреса, повтора и подтверждения
+# кода обоих путей — регистрации и восстановления — отвечают одинаково для
+# занятого и свободного (регистрация), известного и неизвестного
+# (восстановление) адреса. Иначе анонимный клиент перечисляет учётные записи
+# по ответу — а у такого оракула ТРИ признака, и уравнять один бессмысленно:
+#
+#   1. СТАТУС + ТЕКСТ + ЭКРАН — оба исхода 200 и один экран кода с общей
+#      нейтральной строкой (`CODE_ALREADY_SENT_TEXT`, `RESEND_DONE_TEXT`).
+#   2. МИНУТА МЕЖДУ КОДАМИ — на каждый не-минутный запрос заводится запись
+#      `EmailVerificationCode` у ОБОИХ исходов. Для занятого/неизвестного
+#      адреса она ХОЛОСТАЯ: код из того же криптографического источника, но
+#      никому не отправляется. Без неё у «настоящего» адреса вторая попытка
+#      упиралась бы в минуту, а у «ненастоящего» — нет.
+#   3. ВРЕМЯ ОТВЕТА — письмо уходит `BackgroundTasks` ПОСЛЕ ответа
+#      (`_deliver_email`); ждать SMTP в пути ответа значило бы выдавать
+#      временем то, что скрыто телом.
+#
+# ⚠️ СТРАЖ В ПОДТВЕРЖДЕНИИ — ВТОРАЯ ПОЛОВИНА ХОЛОСТОЙ ЗАПИСИ. Холостой код
+# существует в БД и в принципе угадываем; подтверждение принимает код только
+# при совпадении И правильном состоянии адреса (`_address_has_account`), иначе
+# идёт прежняя ветка неверного кода — тот же текст, тот же счёт попыток, 422.
+# Так точный код холостой записи не открывает ни регистрацию на занятый адрес,
+# ни сброс пароля несуществующему пользователю.
+#
+# ПИСЬМА ПО СОСТОЯНИЮ АДРЕСА: регистрация свободного адреса — письмо с кодом;
+# восстановление известного — письмо с кодом сброса; регистрация занятого —
+# письмо о попытке регистрации без кода; восстановление неизвестного — НИ
+# ОДНОГО письма (QD-6).
+CODE_ALREADY_SENT_TEXT = (
+    "Если адрес подходит, письмо на него уже отправлено. "
+    "Подождите минуту перед повторной отправкой."
+)
+RESEND_DONE_TEXT = "Если адрес подходит, мы отправили на него новое письмо."
 
 SESSION_COOKIE_NAME = "access_token"
 
@@ -112,6 +147,74 @@ def set_session_cookie(response: Response, token: str, settings: Settings) -> No
 def clear_session_cookie(response: Response, settings: Settings) -> None:
     """Снять cookie сессии ТЕМ ЖЕ набором атрибутов, каким она поставлена."""
     response.delete_cookie(key=SESSION_COOKIE_NAME, **_session_cookie_attrs(settings))
+
+
+async def _address_has_account(db: AsyncSession, email: str) -> bool:
+    """Есть ли учётная запись с этим адресом.
+
+    ⚠️ СПРАШИВАЕТСЯ НА КАЖДОМ ШАГЕ ОТПРАВКИ, ПОВТОРА И ПОДТВЕРЖДЕНИЯ ОБОИХ
+    ИСХОДОВ — до любой иной работы, одним и тем же запросом: число и порядок
+    обращений к БД у двух исходов равны, и разницу во времени взять неоткуда.
+    """
+    result = await db.execute(select(User.id).where(User.email == email))
+    return result.scalar_one_or_none() is not None
+
+
+async def _code_cooldown_active(
+    db: AsyncSession, email: str, purpose: str, now: datetime
+) -> bool:
+    """Выдавался ли код этому адресу менее `CODE_RESEND_COOLDOWN_SECONDS` назад.
+
+    Читает ПОСЛЕДНЮЮ запись цели `purpose` — настоящую или холостую, разницы
+    нет: на ней и стоит одинаковая для обоих исходов минута.
+    """
+    result = await db.execute(
+        select(EmailVerificationCode)
+        .where(
+            EmailVerificationCode.email == email,
+            EmailVerificationCode.purpose == purpose,
+        )
+        .order_by(EmailVerificationCode.created_at.desc())
+        .limit(1)
+    )
+    last_code = result.scalar_one_or_none()
+    return bool(
+        last_code
+        and (now - last_code.created_at.replace(tzinfo=timezone.utc)).total_seconds()
+        < CODE_RESEND_COOLDOWN_SECONDS
+    )
+
+
+async def _deliver_email(
+    send, *, to_email: str, settings: Settings, failure_event: str, **payload
+) -> None:
+    """Фоновая доставка письма — после того, как ответ ушёл клиенту.
+
+    ⚠️ ИСКЛЮЧЕНИЕ НЕ ПРОБРАСЫВАЕТСЯ НИКОГДА. Задача фона выполняется ПОСЛЕ
+    ответа: всплывшее исключение уже ничего не вернуло бы человеку, а только
+    засорило бы журнал сервера. Отказ записывается событием `failure_event` с
+    адресом и ошибкой. При пустом `smtp_host` — прежнее событие
+    `smtp_not_configured`.
+
+    Отправитель приходит ПЕРВЫМ ПАРАМЕТРОМ — именем модуля, взятым в момент
+    вызова обработчика: так его и подменяют тесты.
+    """
+    try:
+        if not settings.smtp_host:
+            logger.warning("smtp_not_configured", email=to_email)
+            return
+        await send(
+            to_email=to_email,
+            smtp_host=settings.smtp_host,
+            smtp_port=settings.smtp_port,
+            smtp_user=settings.smtp_user,
+            smtp_password=settings.smtp_password,
+            smtp_from=settings.smtp_from,
+            smtp_use_tls=settings.smtp_use_tls,
+            **payload,
+        )
+    except Exception as e:
+        logger.error(failure_event, email=to_email, error=str(e))
 
 
 # ⚠️ ОТВЕТ-ФРАГМЕНТ ЭКРАНА — ОДИН ШАБЛОН НА ВСЕ ЭКРАНЫ (Фаза 14, D-06, D-07).
@@ -784,6 +887,7 @@ async def forgot_password_page(request: Request):
 @router.post("/forgot-password/send-code", response_class=HTMLResponse)
 async def forgot_password_send_code(
     request: Request,
+    background_tasks: BackgroundTasks,
     email: str = Form(...),
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
@@ -791,9 +895,18 @@ async def forgot_password_send_code(
 ):
     """Шаг адреса восстановления — на выходах слоя ответа (Фаза 14, план 14-04).
 
-    ⚠️ КРИТЕРИЙ КОДА — ЭКРАН, А НЕ ТЕКСТ (D-03). 422 — человек остаётся на ТОМ
-    ЖЕ экране (адрес не найден: экран начала с адресом в поле); 200 — экран
-    сменился (код отправлен или «код уже отправлен»: экран кода).
+    ⚠️ ОБА ИСХОДА — 200 И ОДИН ЭКРАН КОДА (QD-1, QD-2). Известный и неизвестный
+    адрес получают один и тот же экран с общей нейтральной строкой; отказ,
+    различающий адреса, quick-задача 261124-ei9 сознательно отменяет вместе с
+    критерием «422 — тот же экран» Фазы 14 (D-03) для этого шага: он был
+    однобитовым оракулом перечисления учётных записей. Минута между кодами и
+    время ответа уравнены тем же правилом — см. блок у констант кода.
+
+    Порядок несущий: учётка спрашивается ВСЕГДА первой → минута (одинаковая
+    для обоих исходов) → код на прежнем месте → запись для ОБОИХ исходов (для
+    неизвестного — холостая, никому не отправляется) → письмо ТОЛЬКО известному
+    адресу, фоновой задачей после ответа. Неизвестному адресу не уходит ни
+    одного письма (QD-6).
 
     ⚠️ ЭКРАН КОДА ПРИЕЗЖАЕТ ЦЕЛИКОМ В ПОСТОЯННЫЙ ЯКОРЬ (D-06): обе его формы
     несут подписанный токен восстановления скрытым полем, и путь без
@@ -803,44 +916,23 @@ async def forgot_password_send_code(
     ⚠️ ОТКАЗ ПОД ЧУЖОЙ ЛИЧНОСТЬЮ — ЗАВИСИМОСТИ, И ОНА НЕ ТРОНУТА (D-13, D-22):
     до тела обработчика запрос под чужой личностью не доходит вовсе.
 
-    Решения обработчика прежние (D-15): запросы, минута между кодами, срок и
-    источник кода, отправка письма и тексты не меняются.
+    Срок и источник кода прежние (D-15).
     """
-    # Check if email exists
-    existing = await db.execute(select(User).where(User.email == email))
-    if not existing.scalar_one_or_none():
-        page, fragment = _screen_builders(
-            request,
-            "forgot_password",
-            error="Пользователь с таким email не найден",
-            email=email,
-        )
-        return await respond_field_error(request, page=page, fragment=fragment)
-
-    # Rate limit: check last code sent to this email for password_reset
-    result = await db.execute(
-        select(EmailVerificationCode)
-        .where(
-            EmailVerificationCode.email == email,
-            EmailVerificationCode.purpose == "password_reset",
-        )
-        .order_by(EmailVerificationCode.created_at.desc())
-        .limit(1)
-    )
-    last_code = result.scalar_one_or_none()
+    has_account = await _address_has_account(db, email)
     now = datetime.now(timezone.utc)
-    if last_code and (now - last_code.created_at.replace(tzinfo=timezone.utc)).total_seconds() < CODE_RESEND_COOLDOWN_SECONDS:
+
+    if await _code_cooldown_active(db, email, "password_reset", now):
         token = create_verification_token(email, settings.secret_key, purpose="password_reset")
         page, fragment = _screen_builders(
             request,
             "forgot_password_verify",
             email=email,
             token=token,
-            error="Код уже отправлен. Подождите минуту перед повторной отправкой.",
+            error=CODE_ALREADY_SENT_TEXT,
         )
         return await respond_screen(request, page=page, fragment=fragment)
 
-    # Generate and save code
+    # Generate and save code — для обоих исходов; у неизвестного адреса запись холостая
     code = "".join([str(secrets.randbelow(10)) for _ in range(CODE_LENGTH)])
     verification = EmailVerificationCode(
         email=email,
@@ -851,23 +943,15 @@ async def forgot_password_send_code(
     db.add(verification)
     await db.commit()
 
-    # Send email
-    try:
-        if settings.smtp_host:
-            await send_password_reset_email(
-                to_email=email,
-                code=code,
-                smtp_host=settings.smtp_host,
-                smtp_port=settings.smtp_port,
-                smtp_user=settings.smtp_user,
-                smtp_password=settings.smtp_password,
-                smtp_from=settings.smtp_from,
-                smtp_use_tls=settings.smtp_use_tls,
-            )
-        else:
-            logger.warning("smtp_not_configured", email=email)
-    except Exception as e:
-        logger.error("password_reset_email_send_failed", email=email, error=str(e))
+    if has_account:
+        background_tasks.add_task(
+            _deliver_email,
+            send_password_reset_email,
+            to_email=email,
+            settings=settings,
+            failure_event="password_reset_email_send_failed",
+            code=code,
+        )
 
     token = create_verification_token(email, settings.secret_key, purpose="password_reset")
     page, fragment = _screen_builders(
@@ -893,9 +977,16 @@ async def forgot_password_verify(
     ссылка — 200: экран сменился на начало восстановления. Успех — 200: экран
     нового пароля с подтверждённым токеном.
 
+    ⚠️ СТРАЖ УЧЁТКИ (QD-7, quick-задача 261124-ei9). Учётка спрашивается ВСЕГДА,
+    до поиска записи, и код принимается только при совпадении И существующей
+    учётке. Для неизвестного адреса даже ТОЧНЫЙ код холостой записи идёт по
+    ветке неверного кода: тот же текст с остатком, тот же счёт попыток, 422, —
+    подтверждённый токен несуществующему пользователю не выдаётся никогда.
+    Проверка в `forgot_password_reset` остаётся второй линией.
+
     Отказ под чужой личностью — зависимости, она не тронута (D-13, D-22).
-    Решения обработчика прежние (D-15): запрос кода, счёт попыток и его запись
-    ДО ответа, лимит пять, срок и тексты не меняются — эхо счёта не трогает.
+    Запрос кода, счёт попыток и его запись ДО ответа, лимит пять, срок и тексты
+    прежние (D-15).
     """
     payload = decode_verification_token(token, settings.secret_key)
     if not payload or payload.get("purpose") != "password_reset":
@@ -907,6 +998,7 @@ async def forgot_password_verify(
         return await respond_screen(request, page=page, fragment=fragment)
     email = payload["email"]
 
+    has_account = await _address_has_account(db, email)
     now = datetime.now(timezone.utc)
     result = await db.execute(
         select(EmailVerificationCode)
@@ -933,7 +1025,7 @@ async def forgot_password_verify(
         )
         return await respond_field_error(request, page=page, fragment=fragment)
 
-    if code_record.code != code.strip():
+    if code_record.code != code.strip() or not has_account:
         code_record.attempts += 1
         await db.commit()
         remaining = CODE_MAX_ATTEMPTS - code_record.attempts
@@ -960,6 +1052,7 @@ async def forgot_password_verify(
 @router.post("/forgot-password/resend-code", response_class=HTMLResponse)
 async def forgot_password_resend_code(
     request: Request,
+    background_tasks: BackgroundTasks,
     token: str = Form(...),
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
@@ -969,14 +1062,20 @@ async def forgot_password_resend_code(
 
     ⚠️ КРИТЕРИЙ КОДА — ЭКРАН (D-03). Раньше минуты — 422: человек остаётся на
     экране кода с присланным токеном. Устаревшая ссылка — 200: экран сменился
-    на начало восстановления. Успех — 200: экран кода с новым кодом.
+    на начало восстановления. Успех — 200: экран кода с нейтральным текстом
+    нового письма.
+
+    ⚠️ ТА ЖЕ ФОРМА, ЧТО У ШАГА АДРЕСА (QD-3, QD-6, quick-задача 261124-ei9):
+    учётка спрашивается всегда, минута одинакова для обоих исходов, запись
+    кода заводится для обоих (у неизвестного адреса холостая), письмо уходит
+    только известному — фоновой задачей. Прежний текст об отправке на «вашу
+    почту» отменён нейтральным: он утверждал отправку неизвестному адресу.
 
     ⚠️ ПОВТОР ВЫДАЁТ НОВЫЙ ТОКЕН, ПОЭТОМУ ПОДМЕНЯЕТСЯ ВЕСЬ ЯКОРЬ (D-06,
     Landmine CONTEXT): подмена одной формы повтора оставила бы форму
     подтверждения со старым токеном.
 
     Отказ под чужой личностью — зависимости, она не тронута (D-13, D-22).
-    Решения обработчика прежние (D-15).
     """
     payload = decode_verification_token(token, settings.secret_key)
     if not payload or payload.get("purpose") != "password_reset":
@@ -988,19 +1087,9 @@ async def forgot_password_resend_code(
         return await respond_screen(request, page=page, fragment=fragment)
     email = payload["email"]
 
-    # Rate limit check
-    result = await db.execute(
-        select(EmailVerificationCode)
-        .where(
-            EmailVerificationCode.email == email,
-            EmailVerificationCode.purpose == "password_reset",
-        )
-        .order_by(EmailVerificationCode.created_at.desc())
-        .limit(1)
-    )
-    last_code = result.scalar_one_or_none()
+    has_account = await _address_has_account(db, email)
     now = datetime.now(timezone.utc)
-    if last_code and (now - last_code.created_at.replace(tzinfo=timezone.utc)).total_seconds() < CODE_RESEND_COOLDOWN_SECONDS:
+    if await _code_cooldown_active(db, email, "password_reset", now):
         page, fragment = _screen_builders(
             request,
             "forgot_password_verify",
@@ -1020,22 +1109,15 @@ async def forgot_password_resend_code(
     db.add(verification)
     await db.commit()
 
-    try:
-        if settings.smtp_host:
-            await send_password_reset_email(
-                to_email=email,
-                code=code,
-                smtp_host=settings.smtp_host,
-                smtp_port=settings.smtp_port,
-                smtp_user=settings.smtp_user,
-                smtp_password=settings.smtp_password,
-                smtp_from=settings.smtp_from,
-                smtp_use_tls=settings.smtp_use_tls,
-            )
-        else:
-            logger.warning("smtp_not_configured", email=email)
-    except Exception as e:
-        logger.error("password_reset_email_send_failed", email=email, error=str(e))
+    if has_account:
+        background_tasks.add_task(
+            _deliver_email,
+            send_password_reset_email,
+            to_email=email,
+            settings=settings,
+            failure_event="password_reset_email_send_failed",
+            code=code,
+        )
 
     new_token = create_verification_token(email, settings.secret_key, purpose="password_reset")
     page, fragment = _screen_builders(
@@ -1043,7 +1125,7 @@ async def forgot_password_resend_code(
         "forgot_password_verify",
         email=email,
         token=new_token,
-        success="Новый код отправлен на вашу почту.",
+        success=RESEND_DONE_TEXT,
     )
     return await respond_screen(request, page=page, fragment=fragment)
 
