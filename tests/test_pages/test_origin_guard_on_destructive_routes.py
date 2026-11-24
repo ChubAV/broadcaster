@@ -161,6 +161,11 @@ FORM_UNIVERSE_POST_WITHOUT_DELETE = "POST-маршруты модуля без �
 
 FORM_ROUTE_UNIVERSES: dict[str, str] = {
     "schedules.py": FORM_UNIVERSE_POST_WITHOUT_DELETE,
+    # ВСЕ POST-маршруты модуля авторизации, включая `stop_impersonation` (возврат из
+    # имперсонации): изъятий по имени нет (Фаза 21, план 21-04, D-06, критерий 2
+    # роадмапа). Вселенная вошла, когда сверку понесли все десять: при частичной
+    # защите правило покраснело бы на ещё не защищённых шагах.
+    "auth.py": FORM_UNIVERSE_ALL_POST,
 }
 
 
@@ -829,7 +834,24 @@ ORIGIN_GUARD_CALL_SITES_MEASURED = 27
 #   оплата тарифа, повтор отправки, загрузка вложения и ручная правка номера).
 #   ПОСТАВЛЕНО ПРОГОНОМ покрасневшего правила, дословно: `внутри вселенных обоих
 #   гейтов 13 (объявлено 10)`.
-GATE_UNIVERSE_HANDLERS_MEASURED = 13
+#
+#   13 → 23, Фаза 21, план 21-04, задача 3. ИСТОЧНИК ДВИЖЕНИЯ: ЧЕТВЁРТАЯ ВЕРШИНА
+#   объединения — ВСЕЛЕННАЯ АВТОРИЗАЦИИ, все десять POST `app/pages/auth.py`
+#   (`FORM_ROUTE_UNIVERSES["auth.py"]`), включая `stop_impersonation`. ⚠️ ПОКОЛЕНИЕ
+#   АБЗАЦА «ДЕСЯТЬ И ЧЕТЫРНАДЦАТЬ» (датированная пометка, прежняя редакция не
+#   стёрта): среди ЧЕТЫРЁХ маршрутов, что несут гард, но не лежат ни в одной
+#   вселенной, `auth.py::stop_impersonation` ПЕРЕСТАЛ быть — он вошёл во вселенную
+#   авторизации, и снятый с него гард теперь краснит правило поимённо, а не только
+#   число. Разность «зовут гард, но вне вселенных» стала 27 − 23 = 4 и читается с
+#   дерева: `account_groups.py::account_phone_save`, `ads.py::ads_images_upload`,
+#   `billing.py::subscribe_to_plan`, `history.py::history_retry`. Без гарда
+#   остаются 11 POST из 38 (`account_groups_toggle`, `accounts_connect_max_start`,
+#   `accounts_connect_tg_user_qr_status`, `accounts_connect_tg_user_refresh_qr`,
+#   `accounts_connect_tg_user_start_qr`, `accounts_connect_tg_user_verify_2fa`,
+#   `accounts_retry_sync`, `accounts_sync_groups`, `ads_create`, `ads_update`,
+#   `profile_post`) — эти формы владелец Фазы 21 не называл. ПОСТАВЛЕНО ПРОГОНОМ
+#   покрасневшего правила, дословно: `внутри вселенных обоих гейтов 23 (объявлено 13)`.
+GATE_UNIVERSE_HANDLERS_MEASURED = 23
 
 
 def _declares_a_route_with_method(decorator: ast.AST, methods: frozenset[str]) -> bool:
@@ -1027,6 +1049,16 @@ def test_the_boundary_of_both_gate_universes_is_declared_by_number():
     выросшее число POST-обработчиков означает маршрут, о гарде на котором никто
     не думал; молча похудевшее число вселенных означает гейт, тихо сузивший
     предмет.
+
+    ⚠️ ПОКОЛЕНИЕ ДОКСТРИНГА (Фаза 21, 2026-11-24; прежняя редакция выше не
+    стёрта). Утверждения «не вешает гарда… фаза-владелец НЕ НАЗНАЧЕНА НАМЕРЕННО…
+    маршруты входа и регистрации, которые гарда нести не могут… решения, которого
+    никто не принимал» были верны на своё время. Решение владельца D-01 Фазы 21
+    приняло это для входа, регистрации, восстановления пароля и трёх форм
+    расписаний: сверку источника несут теперь 27 из 38 POST страничного слоя.
+    Правило по-прежнему ничего не вешает само, а третью вселенную — формы — стережёт
+    гейт `test_origin_guard_on_form_routes.py`. Для оставшихся одиннадцати
+    маршрутов абзац верен дословно.
     """
     complaints = universe_boundary_complaints(_pages_sources())
 
