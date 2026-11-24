@@ -1499,6 +1499,36 @@ def _no_session_cookie_at_all(response) -> bool:
     )
 
 
+async def _recovered_token(
+    client: AsyncClient, db_session: AsyncSession, email: str, secret_key: str
+) -> str:
+    """Подтверждённый токен восстановления, выданный НАСТОЯЩИМ подтверждением кода.
+
+    ⚠️ ФАЗА 21, D-02: подтверждённый токен несёт отпечаток текущего пароля, а
+    отпечаток знает только обработчик подтверждения — кованый
+    `_verified_reset_token` его не имеет, и `forgot_password_reset` такой токен
+    отклоняет. Поэтому правила, которым нужен ПРИНИМАЕМЫЙ токен, получают его
+    тем же путём, каким его получает человек: живой код → `/forgot-password/verify`.
+
+    Пользователь адреса обязан существовать (страж учётки QD-7).
+    """
+    await _seed_recovery_code(db_session, email)
+    response = await client.post(
+        "/forgot-password/verify",
+        data={"token": _reset_token(email, secret_key), "code": SEEDED_CODE},
+        follow_redirects=False,
+    )
+    assert response.status_code == 200, (
+        f"подтверждение кода ответило {response.status_code} вместо 200 — "
+        "пользователя адреса нет или код не принят"
+    )
+    tokens = TOKEN_FIELD.findall(response.text)
+    assert len(tokens) == 1 and _is_verified_reset_token(tokens[0], secret_key), (
+        "экран нового пароля несёт не один подтверждённый токен скрытым полем"
+    )
+    return tokens[0]
+
+
 @pytest.mark.asyncio
 async def test_a_short_new_password_answers_422_without_echo_on_both_transports(
     client: AsyncClient, test_settings
