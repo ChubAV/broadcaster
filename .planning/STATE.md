@@ -615,12 +615,13 @@ Decisions are logged in PROJECT.md Key Decisions table.
 
 ### Pending Todos
 
-Четыре открытых (`.planning/todos/pending/`, сверено 2026-11-24):
+Три открытых (`.planning/todos/pending/`, сверено 2026-11-24):
 
-- `send-code-status-reveals-account.md` — medium, auth/безопасность: код ответа шагов отправки кода раскрывает существование учётки
 - `plan-price-credibility-bound.md` — billing/денежный путь: правдоподобие цены в `PLAN_LIMITS` не проверяется нигде
 - `full-suite-ads-editor-order-pollution.md` — tests/порядок исполнения сюиты: `test_image_base_url_comes_from_app_settings` красный только в полном прогоне
 - `classify-420-prohibitions-outside-phase-10.md` — low, planning/реестр запретов: разобрать 420 запретов вне области решений Фазы 15
+
+✓ `send-code-status-reveals-account` перенесён в `.planning/todos/completed/` 2026-11-24: отработан quick-задачей 261124-ei9 (оба шага отправки кода не различают адреса по статусу, тексту, минуте между кодами и времени ответа).
 
 ✓ Три BLOCKER-долга ревизии 05.1 (`blocked-user-can-still-log-in`, `password-reset-codes-are-predictable`, `session-cookie-without-secure-flag`) перенесены в `.planning/todos/completed/` 2026-11-24: их отработала Фаза 6 (D-49; `06-VERIFICATION.md` — CR-01/02/03 SATISFIED), свидетели зелены при перепрогоне. Прежняя редакция этого раздела называла их открытыми, потому что файлы так и остались в `pending/`. ⚠️ Значение `COOKIE_SECURE` в боевом `.env` не сверено.
 
