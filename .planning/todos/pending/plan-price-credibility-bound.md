@@ -8,6 +8,7 @@ status: pending
 audit_acknowledged:
   milestone: v2.0
   at: 2026-08-25
+resolves_phase: 22
 ---
 
 # Правдоподобие цены в `PLAN_LIMITS` не проверяется нигде

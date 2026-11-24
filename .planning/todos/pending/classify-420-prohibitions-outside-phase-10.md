@@ -8,6 +8,7 @@ addressee: бэклог следующей вехи (после v2.1)
 audit_acknowledged:
   milestone: v2.1
   at: 2026-10-08
+resolves_phase: 23
 ---
 
 # Разобрать 420 запретов вне области решений Фазы 15
