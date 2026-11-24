@@ -418,13 +418,11 @@ def test_the_screen_builders_refuse_a_password_in_the_context():
 REGISTER_TITLE = "<title>Регистрация — Broadcaster</title>"
 REGISTER_VERIFY_TITLE = "<title>Подтверждение email — Broadcaster</title>"
 TAKEN_EMAIL_ERROR = "Этот email уже зарегистрирован"
-CODE_ALREADY_SENT = "Код уже отправлен. Подождите минуту перед повторной отправкой."
 NEUTRAL_ALREADY_SENT = (
     "Если адрес подходит, письмо на него уже отправлено. "
     "Подождите минуту перед повторной отправкой."
 )
 RESEND_TOO_EARLY = "Подождите минуту перед повторной отправкой."
-RESEND_DONE = "Новый код отправлен на вашу почту."
 NEUTRAL_RESEND_DONE = "Если адрес подходит, мы отправили на него новое письмо."
 STALE_LINK = "Ссылка устарела. Начните регистрацию заново."
 NAVIGATION_HEADERS = ("HX-Location", "HX-Redirect", "HX-Push-Url")
@@ -543,7 +541,7 @@ async def test_the_registration_email_step_answers_the_code_screen_on_both_trans
 async def test_a_repeated_email_step_within_a_minute_lands_on_the_code_screen(
     client: AsyncClient,
 ):
-    """«Код уже отправлен» — 200 и экран кода с прежним текстом (D-03, D-15)."""
+    """«Письмо уже отправлено» — 200 и экран кода с нейтральным текстом (D-03, 261124-ei9)."""
     email = "repeat@test.com"
     first = await client.post("/register/send-code", data={"email": email})
     assert first.status_code == 200, f"первый шаг адреса ответил {first.status_code}"
@@ -559,8 +557,8 @@ async def test_a_repeated_email_step_within_a_minute_lands_on_the_code_screen(
         assert response.status_code == 200, (
             f"повтор шага адреса ({transport}) ответил {response.status_code} вместо 200"
         )
-        assert CODE_ALREADY_SENT in response.text, (
-            f"повтор шага адреса ({transport}) не назван прежними словами"
+        assert NEUTRAL_ALREADY_SENT in response.text, (
+            f"повтор шага адреса ({transport}) не назван нейтральными словами 261124-ei9"
         )
         if headers:
             assert response.text.lstrip().startswith(REGISTER_VERIFY_TITLE), (
@@ -594,8 +592,8 @@ async def test_resending_the_code_redraws_both_forms_with_one_token(
         assert response.status_code == 200, (
             f"повтор кода ({transport}) ответил {response.status_code} вместо 200"
         )
-        assert RESEND_DONE in response.text, (
-            f"повтор кода ({transport}) не назван прежними словами"
+        assert NEUTRAL_RESEND_DONE in response.text, (
+            f"повтор кода ({transport}) не назван нейтральными словами 261124-ei9"
         )
         tokens = TOKEN_FIELD.findall(response.text)
         assert len(tokens) == 2, (

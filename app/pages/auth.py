@@ -21,7 +21,11 @@ from app.services.auth_service import (
     create_verification_token,
     decode_verification_token,
 )
-from app.services.email_service import send_verification_email, send_password_reset_email
+from app.services.email_service import (
+    send_password_reset_email,
+    send_registration_attempt_email,
+    send_verification_email,
+)
 from app.services.subscription_service import start_trial
 from app.pages import notices
 from app.pages.common import is_same_origin, templates
@@ -388,53 +392,47 @@ async def register_page(request: Request):
 @router.post("/register/send-code", response_class=HTMLResponse)
 async def register_send_code(
     request: Request,
+    background_tasks: BackgroundTasks,
     email: str = Form(...),
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ):
     """Шаг адреса регистрации — на выходах слоя ответа (Фаза 14, план 14-02).
 
-    ⚠️ КРИТЕРИЙ КОДА — ЭКРАН, А НЕ ТЕКСТ (D-03). 422 — человек остаётся на ТОМ
-    ЖЕ экране (адрес занят: экран начала с адресом в поле); 200 — экран
-    сменился (код отправлен или «код уже отправлен»: экран кода).
+    ⚠️ ОБА ИСХОДА — 200 И ОДИН ЭКРАН КОДА (QD-1, QD-2). Занятый и свободный
+    адрес получают один и тот же экран с общей нейтральной строкой; отказ,
+    различающий адреса, quick-задача 261124-ei9 сознательно отменяет вместе с
+    критерием «422 — тот же экран» Фазы 14 (D-03) для этого шага: он был
+    однобитовым оракулом перечисления учётных записей. Минута между кодами и
+    время ответа уравнены тем же правилом — см. блок у констант кода.
+
+    Порядок несущий: учётка спрашивается ВСЕГДА первой → минута (одинаковая
+    для обоих исходов) → код на прежнем месте → запись для ОБОИХ исходов (для
+    занятого — холостая, никому не отправляется) → письмо ПО СОСТОЯНИЮ адреса
+    фоновой задачей после ответа: занятому — письмо о попытке регистрации БЕЗ
+    кода (QD-5), свободному — письмо с кодом.
 
     ⚠️ ЭКРАН КОДА ПРИЕЗЖАЕТ ЦЕЛИКОМ В ПОСТОЯННЫЙ ЯКОРЬ (D-06): обе его формы
     несут подписанный токен скрытым полем, и путь без JavaScript получает
     страницу прямо в ответ на POST — токен в адрес не кладётся (D-08).
 
-    Решения обработчика прежние (D-15): запросы, минута между кодами, срок и
-    источник кода, отправка письма и тексты не меняются.
+    Срок и источник кода прежние (D-15).
     """
-    # Check if email already registered
-    existing = await db.execute(select(User).where(User.email == email))
-    if existing.scalar_one_or_none():
-        page, fragment = _screen_builders(
-            request, "register", error="Этот email уже зарегистрирован", email=email
-        )
-        return await respond_field_error(request, page=page, fragment=fragment)
-
-    # Rate limit: check last code sent to this email
-    result = await db.execute(
-        select(EmailVerificationCode)
-        .where(EmailVerificationCode.email == email)
-        .where(EmailVerificationCode.purpose == "registration")
-        .order_by(EmailVerificationCode.created_at.desc())
-        .limit(1)
-    )
-    last_code = result.scalar_one_or_none()
+    has_account = await _address_has_account(db, email)
     now = datetime.now(timezone.utc)
-    if last_code and (now - last_code.created_at.replace(tzinfo=timezone.utc)).total_seconds() < CODE_RESEND_COOLDOWN_SECONDS:
+
+    if await _code_cooldown_active(db, email, "registration", now):
         token = create_verification_token(email, settings.secret_key)
         page, fragment = _screen_builders(
             request,
             "register_verify",
             email=email,
             token=token,
-            error="Код уже отправлен. Подождите минуту перед повторной отправкой.",
+            error=CODE_ALREADY_SENT_TEXT,
         )
         return await respond_screen(request, page=page, fragment=fragment)
 
-    # Generate and save code
+    # Generate and save code — для обоих исходов; у занятого адреса запись холостая
     code = "".join([str(secrets.randbelow(10)) for _ in range(CODE_LENGTH)])
     verification = EmailVerificationCode(
         email=email,
@@ -445,23 +443,23 @@ async def register_send_code(
     db.add(verification)
     await db.commit()
 
-    # Send email directly (async)
-    try:
-        if settings.smtp_host:
-            await send_verification_email(
-                to_email=email,
-                code=code,
-                smtp_host=settings.smtp_host,
-                smtp_port=settings.smtp_port,
-                smtp_user=settings.smtp_user,
-                smtp_password=settings.smtp_password,
-                smtp_from=settings.smtp_from,
-                smtp_use_tls=settings.smtp_use_tls,
-            )
-        else:
-            logger.warning("smtp_not_configured", email=email)
-    except Exception as e:
-        logger.error("verification_email_send_failed", email=email, error=str(e))
+    if has_account:
+        background_tasks.add_task(
+            _deliver_email,
+            send_registration_attempt_email,
+            to_email=email,
+            settings=settings,
+            failure_event="registration_attempt_email_send_failed",
+        )
+    else:
+        background_tasks.add_task(
+            _deliver_email,
+            send_verification_email,
+            to_email=email,
+            settings=settings,
+            failure_event="verification_email_send_failed",
+            code=code,
+        )
 
     # Create token and show verify page
     token = create_verification_token(email, settings.secret_key)
@@ -489,8 +487,18 @@ async def register_verify(
     ссылка — 200: экран сменился на начало регистрации. Успех — 200: экран
     имени и пароля с подтверждённым токеном.
 
-    Решения обработчика прежние (D-15): запрос кода, счёт попыток и его запись
-    ДО ответа, лимит пять, срок и тексты не меняются — эхо счёта не трогает.
+    ⚠️ СТРАЖ УЧЁТКИ (QD-7, quick-задача 261124-ei9). Учётка спрашивается ВСЕГДА,
+    до поиска записи, и код принимается только при совпадении И отсутствии
+    учётки. Для занятого адреса даже ТОЧНЫЙ код холостой записи идёт по ветке
+    неверного кода: тот же текст с остатком, тот же счёт попыток, 422, —
+    подтверждённый токен занятому адресу не выдаётся никогда. Двойная проверка
+    в `register_complete` остаётся второй линией.
+
+    Цена принята: при гонке «адрес заняли между отправкой и подтверждением»
+    человек видит неверный код вместо прежнего экрана «адрес занят».
+
+    Запрос кода, счёт попыток и его запись ДО ответа, лимит пять, срок и тексты
+    прежние (D-15).
     """
     # Decode token to get email
     payload = decode_verification_token(token, settings.secret_key)
@@ -500,6 +508,8 @@ async def register_verify(
         )
         return await respond_screen(request, page=page, fragment=fragment)
     email = payload["email"]
+
+    has_account = await _address_has_account(db, email)
 
     # Find latest non-expired, non-verified code for this email
     now = datetime.now(timezone.utc)
@@ -528,7 +538,7 @@ async def register_verify(
         )
         return await respond_field_error(request, page=page, fragment=fragment)
 
-    if code_record.code != code.strip():
+    if code_record.code != code.strip() or has_account:
         code_record.attempts += 1
         await db.commit()
         remaining = CODE_MAX_ATTEMPTS - code_record.attempts
@@ -557,6 +567,7 @@ async def register_verify(
 @router.post("/register/resend-code", response_class=HTMLResponse)
 async def register_resend_code(
     request: Request,
+    background_tasks: BackgroundTasks,
     token: str = Form(...),
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
@@ -565,13 +576,20 @@ async def register_resend_code(
 
     ⚠️ КРИТЕРИЙ КОДА — ЭКРАН (D-03). Раньше минуты — 422: человек остаётся на
     экране кода с присланным токеном. Устаревшая ссылка — 200: экран сменился
-    на начало регистрации. Успех — 200: экран кода с новым кодом.
+    на начало регистрации. Успех — 200: экран кода с нейтральным текстом
+    нового письма.
+
+    ⚠️ ТА ЖЕ ФОРМА, ЧТО У ШАГА АДРЕСА (QD-3, QD-5, quick-задача 261124-ei9):
+    учётка спрашивается всегда, минута одинакова для обоих исходов, запись
+    кода заводится для обоих (у занятого адреса холостая), письмо уходит по
+    состоянию адреса — занятому письмо о попытке (это та же повторная попытка
+    регистрации, ограниченная той же минутой), свободному письмо с кодом.
+    Прежний текст об отправке на «вашу почту» отменён нейтральным: он
+    утверждал отправку кода занятому адресу.
 
     ⚠️ ПОВТОР ВЫДАЁТ НОВЫЙ ТОКЕН, ПОЭТОМУ ПОДМЕНЯЕТСЯ ВЕСЬ ЯКОРЬ (D-06,
     Landmine CONTEXT): подмена одной формы повтора оставила бы форму
     подтверждения со старым токеном.
-
-    Решения обработчика прежние (D-15).
     """
     payload = decode_verification_token(token, settings.secret_key)
     if not payload:
@@ -581,17 +599,9 @@ async def register_resend_code(
         return await respond_screen(request, page=page, fragment=fragment)
     email = payload["email"]
 
-    # Rate limit check
-    result = await db.execute(
-        select(EmailVerificationCode)
-        .where(EmailVerificationCode.email == email)
-        .where(EmailVerificationCode.purpose == "registration")
-        .order_by(EmailVerificationCode.created_at.desc())
-        .limit(1)
-    )
-    last_code = result.scalar_one_or_none()
+    has_account = await _address_has_account(db, email)
     now = datetime.now(timezone.utc)
-    if last_code and (now - last_code.created_at.replace(tzinfo=timezone.utc)).total_seconds() < CODE_RESEND_COOLDOWN_SECONDS:
+    if await _code_cooldown_active(db, email, "registration", now):
         page, fragment = _screen_builders(
             request,
             "register_verify",
@@ -612,22 +622,23 @@ async def register_resend_code(
     db.add(verification)
     await db.commit()
 
-    try:
-        if settings.smtp_host:
-            await send_verification_email(
-                to_email=email,
-                code=code,
-                smtp_host=settings.smtp_host,
-                smtp_port=settings.smtp_port,
-                smtp_user=settings.smtp_user,
-                smtp_password=settings.smtp_password,
-                smtp_from=settings.smtp_from,
-                smtp_use_tls=settings.smtp_use_tls,
-            )
-        else:
-            logger.warning("smtp_not_configured", email=email)
-    except Exception as e:
-        logger.error("verification_email_send_failed", email=email, error=str(e))
+    if has_account:
+        background_tasks.add_task(
+            _deliver_email,
+            send_registration_attempt_email,
+            to_email=email,
+            settings=settings,
+            failure_event="registration_attempt_email_send_failed",
+        )
+    else:
+        background_tasks.add_task(
+            _deliver_email,
+            send_verification_email,
+            to_email=email,
+            settings=settings,
+            failure_event="verification_email_send_failed",
+            code=code,
+        )
 
     new_token = create_verification_token(email, settings.secret_key)
     page, fragment = _screen_builders(
@@ -635,7 +646,7 @@ async def register_resend_code(
         "register_verify",
         email=email,
         token=new_token,
-        success="Новый код отправлен на вашу почту.",
+        success=RESEND_DONE_TEXT,
     )
     return await respond_screen(request, page=page, fragment=fragment)
 
@@ -662,8 +673,8 @@ async def register_complete(
     §Карта выходов, Open Question 3). Перечень 422 в D-03 называет «адрес уже
     зарегистрирован», но критерий самого D-03 — остаётся ли человек на ТОМ ЖЕ
     экране. Здесь экран меняется на начало регистрации, значит это смена
-    экрана. У шага адреса (`register_send_code`) тот же текст — 422: экран там
-    тот же.
+    экрана. Шаг адреса больше не различает адреса (261124-ei9): текст занятого
+    адреса остался только здесь и достижим лишь с подтверждённым токеном.
 
     ⚠️ УСПЕХ — ПОЛНАЯ ЗАГРУЗКА (D-10): без признака htmx 302, с ним 204 и
     заголовок полной перезагрузки. Cookie ставится на ТОТ ЖЕ объект, который
