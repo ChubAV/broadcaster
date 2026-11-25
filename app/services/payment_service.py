@@ -1,3 +1,4 @@
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
@@ -220,14 +221,27 @@ class ImplausiblePriceError(Exception):
 # ловится — это принято владельцем.
 MIN_PLAUSIBLE_PRICE = Decimal("100.00")
 
+# СТРОКА ЦЕНЫ УХОДИТ В `amount.value` ЮKASSA КАК ЕСТЬ, поэтому принимается только
+# та ASCII-запись, которую и пишет `app/config.py` (`"3000.00"`): цифры, затем
+# необязательная точка и одна-две цифры. `Decimal` один принял бы пробелы,
+# полноширинные и арабо-индийские цифры, экспоненту, подчёркивание и знак
+# (замер RESEARCH Q-G). Форматы ЮKassa помимо `"3000.00"` не сверялись
+# (RESEARCH A2), поэтому допущены и короткие `"100"` и `"100.5"`.
+_PRICE_FORMAT = re.compile(r"[0-9]+(\.[0-9]{1,2})?")
+
 
 def subscription_price_is_plausible(price: object) -> bool:
     """Правдоподобна ли цена подписки. Исключений не поднимает никогда.
 
-    Нестроковое значение — `False`; иначе строка разбирается `Decimal`
-    (нечитаемая — `False`), обязана быть конечной и не меньше порога.
+    Порядок: тип -> форма -> `Decimal` -> конечность -> порог. Нестроковое
+    значение и строка не ASCII-записи цены — `False` до разбора; затем `Decimal`
+    без `float` и округления, значение обязано быть конечным и НЕ НИЖЕ порога:
+    «строго ниже» (D-02) значит, что `"100.00"` проходит, а `"99.99"` — отказ.
+    Нечитаемую цену функция отвергает так же, а не падает (D-02).
     """
     if not isinstance(price, str):
+        return False
+    if _PRICE_FORMAT.fullmatch(price) is None:
         return False
     try:
         value = Decimal(price)
