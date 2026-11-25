@@ -1,7 +1,7 @@
 ---
 phase: 21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya
 verified: 2026-11-24T23:30:00Z
-status: human_needed
+status: passed
 score: 5/5 must-haves verified
 covered_files:
   - ".planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-01-PLAN.md"
