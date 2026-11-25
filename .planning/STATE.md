@@ -5,11 +5,11 @@ milestone_name: Долги записей и безопасности
 current_phase: 22
 current_phase_name: Надёжность оплаты и сервера
 status: planning
-stopped_at: Phase 21 complete, ready to plan Phase 22
-last_updated: "2026-11-25T06:07:27.901Z"
+stopped_at: Phase 22 context gathered
+last_updated: "2026-11-25T06:18:42.113Z"
 last_activity: 2026-11-25
 last_activity_desc: Phase 21 complete, transitioned to Phase 22
-state_head: 14ba7717efb36d2c510a85375e9ea4752e75990a
+state_head: ae21cb7cfabfe8a80d0e1ec5f7c8173a5af00134
 progress:
   total_phases: 3
   completed_phases: 1
@@ -860,9 +860,9 @@ GRP-04…GRP-06, то есть тройной повторный счёт одн
 
 ## Session Continuity
 
-Last session: 2026-11-25T06:10:00Z
-Stopped at: Phase 21 complete, ready to plan Phase 22
-Resume file: None
+Last session: 2026-11-25T06:18:41.928Z
+Stopped at: Phase 22 context gathered
+Resume file: .planning/phases/22-nadezhnost-oplaty-i-servera/22-CONTEXT.md
 
 **Поправка к handoff, установленная проверкой на входе 2026-09-02:** субагент `a217c9b7b59eb5230` НЕ жив — он умер вместе с прошлой сессией. Его worktree цел: 2 коммита (`2f9875f` = RED_SHA, `c237d00` = сводка-останов) и НЕЗАКОММИЧЕННАЯ правка `modal.html` (+68) по ветви `destroy-guard`. `app/static/css/app.css` пункта 2 задачи 3 НЕ тронут. Устаревший `.planning/milestone.lock` (pid 941133 мёртв) снят.
 
