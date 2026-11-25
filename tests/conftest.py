@@ -495,3 +495,93 @@ def pytest_configure(config):
         "утверждение о правильности, а красный при починке предмета означает "
         "«перепиши слепок», а не «откати починку»",
     )
+
+
+# ---------------------------------------------------------------------------
+# ЗАКРЫТАЯ ОЧЕРЕДЬ ВОРКЕРОВ В СУИТЕ (Фаза 22, план 22-03; T-22-18)
+#
+# ⚠️ ЗАМЕР ПЛАНИРОВЩИКА 2026-11-25: настоящее приложение Celery
+# (`app.worker.celery_app.celery`) в суите читает брокер из `.env`, а на машине
+# владельца это ВНЕШНИЙ Redis. Одна проверочная отправка ушла туда задачей
+# `app.worker.tasks.start_wa_worker` с `args=[1]`. После выката воркер поднял бы по
+# такой задаче контейнер, а `sync_*_groups` синхронизировал бы группы тестовых
+# номеров. Поэтому любая постановка из теста, не положившего СВОЮ подделку очереди,
+# обязана отказывать быстро и названно.
+#
+# Закрыты два шва постановки:
+# (1) `worker_control._task_queue` — шов, через который `web` ставит задачи
+#     `start_*_worker`: без подделки `app.worker.celery_app` в `sys.modules` он отдаёт
+#     закрытую очередь;
+# (2) `celery.app.base.Celery.send_task` НА КЛАССЕ — для любого брокера, кроме
+#     `memory://`. Одним замком закрыты прямые `celery.send_task` обработчиков
+#     (`app/pages/accounts.py`, `app/pages/history.py`), `scripts/backfill_account_phones.py`
+#     и `.delay` / `.apply_async` (в Celery 5.6 `Task.apply_async` зовёт
+#     `app.send_task`, кроме режима `task_always_eager`).
+#
+# Правила НЕ ослаблены: подделка теста (`patch.dict(sys.modules, {"app.worker.celery_app":
+# MagicMock()})` — идиома проекта) замок не задевает, у неё свой `send_task`; приложения
+# Celery с брокером `memory://` работают как прежде
+# (`tests/test_scripts/test_backfill_account_phones.py::_real_kombu_item`).
+#
+# ⚠️ ПОЧЕМУ ЗАМОК НА КЛАССЕ, А НЕ ПОДМЕНА МОДУЛЯ `app.worker.celery_app` В `sys.modules`:
+# правила `tests/test_services/test_ops_state.py` и
+# `tests/test_worker/test_celery_log_mask.py` ввозят НАСТОЯЩИЙ модуль ради его настроек
+# и сигналов — подмена модуля их сломала бы, замок класса — нет.
+# ---------------------------------------------------------------------------
+
+import sys  # noqa: E402
+import types  # noqa: E402
+
+# Ввоз библиотеки `celery`, а НЕ `app.worker.celery_app` (тот читает брокер из `.env`).
+from celery.app.base import Celery as _Celery  # noqa: E402
+
+_CLOSED_QUEUE_MESSAGE = (
+    "очередь воркеров в суите закрыта: положите подделку app.worker.celery_app в sys.modules"
+)
+# Журнал попыток постановки на закрытую дверь; очищается перед каждым тестом.
+_CLOSED_QUEUE_ATTEMPTS: list[str] = []
+_ORIGINAL_CELERY_SEND_TASK = _Celery.send_task
+
+
+class _ClosedWorkerQueue:
+    """Закрытая очередь: любая постановка отказывает `ConnectionError`."""
+
+    def send_task(self, name, *args, **kwargs):
+        _CLOSED_QUEUE_ATTEMPTS.append(name)
+        raise ConnectionError(_CLOSED_QUEUE_MESSAGE)
+
+
+_CLOSED_WORKER_QUEUE = _ClosedWorkerQueue()
+
+
+def _closed_celery_send_task(self, name, *args, **kwargs):
+    """Замок класса: брокер `memory://` — настоящий метод, любой другой — закрытая дверь."""
+    try:
+        broker = str(self.conf.broker_url or "")
+    except Exception:
+        broker = ""
+    if broker.startswith("memory://"):
+        return _ORIGINAL_CELERY_SEND_TASK(self, name, *args, **kwargs)
+    _CLOSED_QUEUE_ATTEMPTS.append(name)
+    raise ConnectionError(_CLOSED_QUEUE_MESSAGE)
+
+
+_closed_celery_send_task._closed_in_the_suite = True
+
+
+@pytest.fixture(autouse=True)
+def _worker_queue_is_closed_in_the_suite(monkeypatch):
+    """Закрыть настоящую очередь воркеров; отдать журнал попыток постановки."""
+    from app.services import worker_control
+
+    _CLOSED_QUEUE_ATTEMPTS.clear()
+
+    def _closed_task_queue():
+        fake = sys.modules.get("app.worker.celery_app")
+        if fake is not None and not isinstance(fake, types.ModuleType):
+            return fake.celery
+        return _CLOSED_WORKER_QUEUE
+
+    monkeypatch.setattr(worker_control, "_task_queue", _closed_task_queue)
+    monkeypatch.setattr(_Celery, "send_task", _closed_celery_send_task)
+    yield _CLOSED_QUEUE_ATTEMPTS

@@ -6,9 +6,11 @@ GET после `connected: true` и пишет номер в том же ком�
 `syncing`.
 
 АДАПТЕР НАСТОЯЩИЙ. Подменено только то, что стоит на границе процесса: адрес
-контейнера воркера (`app.messengers.whatsapp.ensure_wa_container`), HTTP-клиент
+воркера через шов `app.services.worker_control.ensure_worker`, HTTP-клиент
 (`app.messengers.whatsapp.get_http_client`, ответы `/status` и `/qr`) и модуль
 очереди (`app.worker.celery_app`, образец `tests/test_pages/test_history_retry.py`).
+(Фаза 22, D-07: прежде подменялся `ensure_wa_container` — путь Docker из `web`; страница
+больше им не пользуется, адрес даёт шов, и подмена переведена на него без правки утверждений.)
 Поэтому каждый тест проходит разбор тела, адаптер, обработчик, помощник захвата
 и единственного писателя без единой подмены собственного кода фазы.
 
@@ -32,6 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.messenger_account import MessengerAccount
 from app.models.user import User
 from tests.account_label_support import MANUAL_MARK, label_texts, seed_account
+from tests.test_pages.test_connect_workers_via_celery import worker_up
 
 WORKER = "http://wa-worker.test:3000"
 REPORTED = "79991234567"
@@ -54,7 +57,7 @@ def wa_worker_answers(*bodies: dict):
     client = MagicMock()
     client.get = AsyncMock(side_effect=[httpx.Response(200, json=body) for body in bodies])
     fake_queue = MagicMock()
-    with patch("app.messengers.whatsapp.ensure_wa_container", return_value=WORKER):
+    with worker_up(WORKER):
         with patch("app.messengers.whatsapp.get_http_client", return_value=client):
             with patch.dict(sys.modules, {"app.worker.celery_app": fake_queue}):
                 yield client.get, fake_queue.celery.send_task
@@ -271,7 +274,7 @@ def max_worker_answers(*bodies: dict):
     client = MagicMock()
     client.get = AsyncMock(side_effect=[httpx.Response(200, json=body) for body in bodies])
     fake_queue = MagicMock()
-    with patch("app.messengers.max.ensure_max_container", return_value=MAX_WORKER):
+    with worker_up(MAX_WORKER):
         with patch("app.messengers.max.get_http_client", return_value=client):
             with patch.dict(sys.modules, {"app.worker.celery_app": fake_queue}):
                 yield client.get, fake_queue.celery.send_task

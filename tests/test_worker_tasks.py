@@ -177,3 +177,70 @@ async def test_dispatch_mixed_types():
     assert all(c[1][0] == "wa:queue:5" for c in rpush_calls)
 
     mock_pipe.execute.assert_called_once()
+
+
+# ---------------------------------------------------------------------------
+# Тонкие задачи старта воркера (Фаза 22, план 22-03; OPS-01, D-07).
+#
+# Задачу ставит `web`, и скомпрометированный `web` не должен подсунуть менеджеру
+# контейнеров ничего, кроме номера аккаунта: json-сериализатор Celery пропустил бы
+# строку, поэтому тип проверяет сама задача.
+# ---------------------------------------------------------------------------
+
+_START_TASKS = {
+    "wa": ("start_wa_worker", "app.services.wa_container_manager", "app.services.max_container_manager"),
+    "max": ("start_max_worker", "app.services.max_container_manager", "app.services.wa_container_manager"),
+}
+
+
+def _start_task(channel: str):
+    import app.worker.tasks as tasks
+
+    return getattr(tasks, _START_TASKS[channel][0])
+
+
+def _assert_starts_only_its_own_container(channel: str) -> None:
+    """Задача канала зовёт ровно `start_container(7)` СВОЕГО менеджера и ничего больше."""
+    _, own, other = _START_TASKS[channel]
+    endpoint = f"http://{channel}-worker-7:3000"
+
+    with patch(f"{own}.start_container", return_value=endpoint) as start, patch(
+        f"{own}.stop_container"
+    ) as stop, patch(f"{own}.cleanup_exited_containers") as cleanup, patch(
+        f"{other}.start_container"
+    ) as foreign:
+        assert _start_task(channel)(7) == endpoint
+
+    start.assert_called_once_with(7)
+    assert not stop.called and not cleanup.called, "задача старта тронула остановку или уборку контейнеров"
+    assert not foreign.called, "задача канала подняла контейнер чужого канала"
+
+
+def test_start_wa_worker_starts_only_its_own_container():
+    """D-07: `start_wa_worker(7)` — ровно `start_container(7)` менеджера WhatsApp."""
+    _assert_starts_only_its_own_container("wa")
+
+
+def test_start_max_worker_starts_only_its_own_container():
+    """D-07: `start_max_worker(7)` — ровно `start_container(7)` менеджера MAX."""
+    _assert_starts_only_its_own_container("max")
+
+
+@pytest.mark.parametrize("channel", ["wa", "max"])
+@pytest.mark.parametrize(
+    "value",
+    ["7", 7.0, True, None, "1; docker run -v /:/host"],
+    ids=["string", "float", "bool", "none", "injection"],
+)
+def test_start_tasks_refuse_a_non_integer_account_id(channel, value):
+    """D-07, T-22-15: нецелый идентификатор — `TypeError` до обращения к менеджеру."""
+    _, own, _ = _START_TASKS[channel]
+    raised = False
+
+    with patch(f"{own}.start_container") as start:
+        try:
+            _start_task(channel)(value)
+        except TypeError:
+            raised = True
+
+    assert raised and not start.called, "задача приняла нецелый идентификатор аккаунта"

@@ -52,6 +52,7 @@ from app.pages.common import (
 # собирается как вызов.
 from app.pages.htmx import respond, respond_field_error
 from app.pages.identifiers import IdPath, PostIdPath, id_in_column
+from app.services import worker_control
 from app.services.account_label import AccountRow, build_labels, label_of
 from app.services.phone import PhoneError, normalize_manual
 
@@ -705,13 +706,17 @@ async def accounts_connect_wa_page(
     await db.refresh(account)
 
     session_id = str(account.id)
-    messenger = WhatsAppMessenger(session_id=session_id)
 
     qr_code = None
     connected = False
     error = None
 
     try:
+        # Адрес воркера — ПЕРВОЙ инструкцией внутри `try` (D-08): лежащий исполнитель
+        # очереди — названный отказ в `error`, а не 500. `bridge_url=` передан явно:
+        # свойство без адреса пошло бы в Docker из `web` (OPS-01, D-07).
+        endpoint = await worker_control.ensure_worker(worker_control.CHANNEL_WA, account.id)
+        messenger = WhatsAppMessenger(session_id=session_id, bridge_url=endpoint)
         await messenger.start_session()
         qr_data = await messenger.get_qr()
         qr_code = qr_data.get("qr")
@@ -759,9 +764,12 @@ async def accounts_connect_wa_status(
         return _connect_status("notice", "Нет активной сессии подключения")
 
     session_id = str(account.id)
-    messenger = WhatsAppMessenger(session_id=session_id)
 
     try:
+        # Адрес воркера через шов, не через Docker из `web` (OPS-01, D-07); внутри
+        # `try`, чтобы отказ шва лёг в прежнюю строку «Ошибка соединения» (D-08).
+        endpoint = await worker_control.ensure_worker(worker_control.CHANNEL_WA, account.id)
+        messenger = WhatsAppMessenger(session_id=session_id, bridge_url=endpoint)
         is_connected = await messenger.check_connection()
         if is_connected:
             # Номер и `syncing` уходят ОДНИМ коммитом (D-01). Захват — в собственной
@@ -978,12 +986,15 @@ async def accounts_connect_max_start(
         await db.refresh(account)
 
     session_id = str(account.id)
-    messenger = MaxMessenger(session_id=session_id)
 
     qr_code = None
     error = None
 
     try:
+        # Адрес воркера через шов, не через Docker из `web` (OPS-01, D-07); внутри
+        # `try`, чтобы отказ шва лёг в прежнюю строку ошибки подключения (D-08).
+        endpoint = await worker_control.ensure_worker(worker_control.CHANNEL_MAX, account.id)
+        messenger = MaxMessenger(session_id=session_id, bridge_url=endpoint)
         await messenger.start_session(phone=phone)
         import asyncio
         await asyncio.sleep(5)
@@ -1025,9 +1036,12 @@ async def accounts_connect_max_status(
         return _connect_status("notice", "Нет активной сессии подключения")
 
     session_id = str(account.id)
-    messenger = MaxMessenger(session_id=session_id)
 
     try:
+        # Адрес воркера через шов, не через Docker из `web` (OPS-01, D-07); внутри
+        # `try`, чтобы отказ шва лёг в прежнюю строку «Ошибка соединения» (D-08).
+        endpoint = await worker_control.ensure_worker(worker_control.CHANNEL_MAX, account.id)
+        messenger = MaxMessenger(session_id=session_id, bridge_url=endpoint)
         is_connected = await messenger.check_connection()
         if is_connected:
             # Сначала номер, который сообщил сам MAX; не сообщил (воркер старого
