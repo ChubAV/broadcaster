@@ -599,6 +599,48 @@ async def test_a_repeated_subscription_webhook_moves_the_expiry_once(db_session)
 
 
 @pytest.mark.asyncio
+async def test_a_webhook_for_an_implausible_amount_still_credits_the_month(db_session):
+    """Деньги, уже списанные ЮKassa, дают месяц ЗА ЛЮБУЮ сумму (D-29 Фазы 5, D-01 Фазы 22).
+
+    Правдоподобие цены судит СОЗДАНИЕ платежа (`create_payment`); вебхук цену не
+    судит. Подписочный платёж на «0.05» — следствие старой опечатки в настройке,
+    но ЮKassa его уже приняла, и отказ в зачислении значил бы «взяли деньги и не
+    дали ничего».
+    """
+    user = await _user(db_session)
+    payment = await _subscription_payment(
+        db_session,
+        user,
+        plan=None,
+        yookassa_payment_id="yoo_cheap",
+        amount_value="0.05",
+    )
+
+    before = datetime.now(timezone.utc)
+    processed = await handle_webhook(
+        db_session,
+        event=EVENT_SUCCEEDED,
+        payment_data={
+            "object": {"id": payment.yookassa_payment_id, "status": "succeeded"}
+        },
+    )
+
+    assert processed is True
+    rows = (
+        (
+            await db_session.execute(
+                select(Subscription).where(Subscription.user_id == user.id)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert len(rows) == 1, "зачисление не завело ровно одну подписку"
+    expected = add_one_month(before)
+    assert abs(_utc(rows[0].expires_at) - expected) <= timedelta(minutes=1)
+
+
+@pytest.mark.asyncio
 async def test_a_confirmed_subscription_payment_reopens_access_at_once(db_session):
     """Оплативший получает доступ НЕМЕДЛЕННО, а не через TTL кэша.
 
