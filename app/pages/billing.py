@@ -12,6 +12,7 @@ from app.services.billing_service import (
 )
 from app.services.payment_service import (
     KIND_SUBSCRIPTION,
+    ImplausiblePriceError,
     PaymentCreationError,
     PendingIntentCapError,
     create_payment,
@@ -295,6 +296,9 @@ async def subscribe_to_plan(
     пришёл, потом можно ли платить вообще. Сверка источника стоит ДО любого
     обращения к БД и до создания платежа.
 
+    ФАЗА 22, D-01: правдоподобие цены решает сервис (`create_payment`), а не
+    обработчик; обработчик лишь называет отказ кодом `PAYMENT_DISABLED`.
+
     ⚠️ ГАРДА СМЕНЫ ТАРИФА ЗДЕСЬ БОЛЬШЕ НЕТ, ПОТОМУ ЧТО НЕТ ПРЕДМЕТА: тарифов
     Free/Basic/Pro не существует (D-A, D-D, D-F), сравнивать нечего, и правила
     смены тарифа никто не спрашивал. Ветка `error=downgrade` снята вместе с
@@ -353,6 +357,12 @@ async def subscribe_to_plan(
             package_name=None,
             messages_count=None,
         )
+    except ImplausiblePriceError:
+        # ОТДЕЛЬНАЯ ВЕТКА, ПОТОМУ ЧТО СОВЕТ «ПОПРОБУЙТЕ ЕЩЁ РАЗ» ЗДЕСЬ НЕВЕРЕН:
+        # опечатку цены в настройке чинит администратор, а не повтор нажатия.
+        # Текст исключения СЮДА НЕ ПРИХОДИТ, а след уже лежит в журнале сервиса
+        # событием `subscription_price_implausible` (цена и порог — только там).
+        return await respond(request, redirect="/billing", notice=notices.PAYMENT_DISABLED)
     except PendingIntentCapError:
         # ОТДЕЛЬНАЯ ВЕТКА, А НЕ ОБЩАЯ С СОСЕДНЕЙ, И ЭТО НЕ ОФОРМЛЕНИЕ. Соседняя
         # говорит человеку «попробуйте ещё раз через минуту» — то есть ровно то

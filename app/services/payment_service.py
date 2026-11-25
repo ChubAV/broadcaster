@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation
 
 import structlog
 from sqlalchemy import func, select, update
@@ -186,6 +187,53 @@ class PendingIntentCapError(Exception):
     `test_a_second_subscription_intent_from_the_form_is_refused_with_words`: на
     экран уходят СВОИ слова кода причины.
     """
+
+
+class ImplausiblePriceError(Exception):
+    """Мы отказали в платеже по неправдоподобной цене подписки. НЕ ЮKassa.
+
+    ЗАЧЕМ СВОЙ ТИП, А НЕ `PaymentCreationError`. Тот говорит «ЮKassa не создала
+    платёж» — а здесь ЮKassa не спрашивали ВОВСЕ: отказ принят до единого
+    обращения наружу. Подкласс отказа SDK увёл бы человека к совету «попробуйте
+    ещё раз через минуту», то есть к действию, которое отказ и вызвало: опечатку
+    цены в настройке чинит администратор, а не повтор нажатия.
+
+    ТЕКСТ ЭТОГО ИСКЛЮЧЕНИЯ НА ЭКРАН НЕ УХОДИТ (T-05-47, T-22-04). Сообщение
+    ФИКСИРОВАНО: ни цены, ни порога в него не подставляется — эти величины
+    принадлежат журналу (`subscription_price_implausible`), а не человеку по ту
+    сторону формы. На экран уезжает код реестра `PAYMENT_DISABLED`.
+
+    ЭТО НЕ СТАРТОВАЯ ВАЛИДАЦИЯ. Фаза 5 (`05-28-PLAN.md`, `05-34-PLAN.md`) запретила
+    проверять цену при запуске: приложение стартует с любым значением, а отказ
+    выдаётся только в момент оплаты и видит ТЕКУЩЕЕ значение настройки.
+
+    ВЕБХУК ЭТУ ПРОВЕРКУ НЕ ДЕЛАЕТ (D-29 Фазы 5): деньги, уже списанные ЮKassa,
+    обязаны дать месяц, какой бы ни была сумма.
+    """
+
+
+# ПОРОГ НЕПРАВДОПОДОБНОЙ ЦЕНЫ — РЕШЕНИЕ ВЛАДЕЛЬЦА D-02 ОТ 2026-11-25. Это
+# константа КОДА, а не настройка: изменить её можно только правкой кода, не
+# настройкой. Вариант «порог отдельной настройкой» и вариант «в 10 раз ниже
+# последних оплат» ОТВЕРГНУТЫ ВЛАДЕЛЬЦЕМ. Сравнение СТРОГОЕ: цена ниже порога —
+# отказ, `"100.00"` проходит. Сдвиг запятой на один знак (`"300.00"`) не
+# ловится — это принято владельцем.
+MIN_PLAUSIBLE_PRICE = Decimal("100.00")
+
+
+def subscription_price_is_plausible(price: object) -> bool:
+    """Правдоподобна ли цена подписки. Исключений не поднимает никогда.
+
+    Нестроковое значение — `False`; иначе строка разбирается `Decimal`
+    (нечитаемая — `False`), обязана быть конечной и не меньше порога.
+    """
+    if not isinstance(price, str):
+        return False
+    try:
+        value = Decimal(price)
+    except InvalidOperation:
+        return False
+    return value.is_finite() and value >= MIN_PLAUSIBLE_PRICE
 
 
 def _configure_yookassa():
@@ -612,6 +660,11 @@ async def create_payment(
     чьи зубы доказаны подделкой с изменённым пробелом
     (`test_the_comparison_reddens_on_a_single_changed_space`).
 
+    ФАЗА 22, D-01: подписочный порядок получил первую ступень — проверку
+    правдоподобия цены (`subscription_price_is_plausible`). Неправдоподобная цена
+    поднимает `ImplausiblePriceError` ДО уборки, резерва и SDK; вебхук и старт
+    приложения её не проверяют. Пакетную ветку это не затрагивает.
+
     ПОРЯДОК ЗДЕСЬ ТЕПЕРЬ РАЗНЫЙ ДЛЯ ДВУХ ПРЕДМЕТОВ ПОКУПКИ, И ЭТО РЕШЕНИЕ:
     подписка идёт «уборка → резерв → сеть → дозапись» (D-05), пакет остаётся на
     «сеть → запись» (T-05-49). Довод см. у самого вызова SDK; закреплено
@@ -632,6 +685,20 @@ async def create_payment(
     # отказа СХЕМЫ, а не только прикладного.
     reserved: Payment | None = None
     if kind == KIND_SUBSCRIPTION:
+        # ПРАВДОПОДОБИЕ ЦЕНЫ — ПЕРВАЯ ИНСТРУКЦИЯ ВЕТКИ (Фаза 22, D-01, PAY-04).
+        # До уборки: `_expire_stale_intents` коммитит, а отказ не должен гасить
+        # чужих намерений. До резерва: отказ не занимает потолок
+        # `uq_payments_open_subscription_intent`. До SDK: у ЮKassa не должно
+        # остаться платежа без строки (довод блока ниже). Уровень `error` и свой
+        # ключ — расхождение не подменяется обычным откатом без следа (BILL-07).
+        if not subscription_price_is_plausible(price):
+            logger.error(
+                "subscription_price_implausible",
+                user_id=user_id,
+                price=price,
+                floor=str(MIN_PLAUSIBLE_PRICE),
+            )
+            raise ImplausiblePriceError("цена подписки неправдоподобна")
         await _expire_stale_intents(db, user_id, datetime.now(timezone.utc))
         reserved = await _reserve_subscription_intent(
             db,
