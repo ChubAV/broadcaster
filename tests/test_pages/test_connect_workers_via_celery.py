@@ -19,17 +19,21 @@
 `tests/account_label_support.py`.
 """
 
+import asyncio
 import contextlib
 import sys
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
 import pytest
+import pytest_asyncio
 from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.messenger_account import MessengerAccount
+from app.models.user import User
+from tests.account_label_support import seed_account
 
 # Модуль-владелец HTTP-клиента и пути Docker по каналам.
 _MESSENGER_MODULES = {"wa": "app.messengers.whatsapp", "max": "app.messengers.max"}
@@ -142,3 +146,86 @@ async def test_tracer_connecting_whatsapp_brings_the_worker_up_through_the_queue
     with patch("app.services.wa_container_manager.start_container", return_value=endpoint) as manager:
         assert start_wa_worker(account_id) == endpoint
     manager.assert_called_once_with(account_id)
+
+
+@pytest_asyncio.fixture
+async def owner(authed_client: AsyncClient, db_session: AsyncSession) -> User:
+    return (
+        await db_session.execute(select(User).where(User.email == "testuser@test.com"))
+    ).scalar_one()
+
+
+def _requested_urls(call_list) -> list[str]:
+    return [call.args[0] for call in call_list]
+
+
+@pytest.mark.asyncio
+async def test_the_whatsapp_status_poll_does_not_touch_docker(
+    authed_client: AsyncClient, db_session: AsyncSession, owner: User
+):
+    """D-07: опрос статуса подключения WhatsApp идёт по адресу воркера, а не через Docker из `web`."""
+    account_id = await seed_account(db_session, owner.id, "wa", status="connecting")
+
+    with docker_spy("wa") as docker, fake_queue() as send_task, worker_http("wa", health=[200]) as client:
+        await authed_client.get("/accounts/connect/wa/status")
+
+    assert not docker.called, "опрос статуса WhatsApp поднял воркер через Docker"
+    assert not send_task.called, "воркер уже отвечал, а задача старта всё равно поставлена"
+    assert (
+        f"http://wa-worker-{account_id}:3000/api/sessions/{account_id}/status"
+        in _requested_urls(client.get.call_args_list)
+    ), "запрос статуса ушёл не на адрес воркера аккаунта"
+
+
+@pytest.mark.asyncio
+async def test_starting_a_max_connection_brings_the_worker_up_through_the_queue(
+    authed_client: AsyncClient, db_session: AsyncSession
+):
+    """D-07: старт подключения MAX ставит задачу в очередь, а не лезет в Docker из `web`."""
+    from tests.test_pages.test_confirm_delete_transport import HTMX_HEADERS
+
+    real_sleep = asyncio.sleep
+
+    async def _skip_handshake(delay, *args, **kwargs):
+        # Пятисекундное ожидание рукопожатия не оплачивается; прочие сны — настоящие.
+        if delay == 5:
+            return None
+        return await real_sleep(delay, *args, **kwargs)
+
+    with docker_spy("max") as docker, fake_queue() as send_task, worker_http(
+        "max", health=[httpx.ConnectError("down"), 200]
+    ) as client, patch("asyncio.sleep", new=_skip_handshake):
+        await authed_client.post(
+            "/accounts/connect/max/start",
+            data={"phone": "+79990001122"},
+            headers=HTMX_HEADERS,
+            follow_redirects=True,
+        )
+
+    assert not docker.called, "старт MAX поднял воркер через Docker"
+
+    rows = await _accounts_of_type(db_session, "max")
+    assert len(rows) == 1
+    account_id = rows[0].id
+    send_task.assert_called_once_with("app.worker.tasks.start_max_worker", args=[account_id])
+    assert client.post.call_args_list[0].args[0] == (
+        f"http://max-worker-{account_id}:3000/api/sessions/{account_id}/start"
+    ), "запрос старта сессии MAX ушёл не на адрес воркера аккаунта"
+
+
+@pytest.mark.asyncio
+async def test_the_max_status_poll_does_not_touch_docker(
+    authed_client: AsyncClient, db_session: AsyncSession, owner: User
+):
+    """D-07: опрос статуса подключения MAX идёт по адресу воркера, а не через Docker из `web`."""
+    account_id = await seed_account(db_session, owner.id, "max", status="connecting")
+
+    with docker_spy("max") as docker, fake_queue() as send_task, worker_http("max", health=[200]) as client:
+        await authed_client.get("/accounts/connect/max/status")
+
+    assert not docker.called, "опрос статуса MAX поднял воркер через Docker"
+    assert not send_task.called, "воркер уже отвечал, а задача старта всё равно поставлена"
+    assert (
+        f"http://max-worker-{account_id}:3000/api/sessions/{account_id}/status"
+        in _requested_urls(client.get.call_args_list)
+    ), "запрос статуса ушёл не на адрес воркера аккаунта"
