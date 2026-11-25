@@ -1,0 +1,121 @@
+"""Гейт процесса `web`: библиотека Docker в нём не загружена (Фаза 22, OPS-01; D-07).
+
+ЭТОТ ФАЙЛ ЗАЩИЩАЕТ НЕ КОД, А ГРАНИЦУ ДОВЕРИЯ, поэтому рассуждение выписано целиком.
+
+1. `web` ПРИНИМАЕТ ВНЕШНИЙ ТРАФИК (`POST /api/billing/webhook`, формы, API). Сокет
+   Docker в таком процессе — root-эквивалентный доступ к хосту при любой его
+   компрометации. Фаза 22 выносит все пути к демону за очередь Celery: `web` ставит
+   тонкую задачу, исполняет её `celery-worker-default` (шов
+   `app/services/worker_control.py`).
+
+2. ПРИЗНАК «ПУТИ К ДЕМОНУ В ПРОЦЕССЕ» — ЗАГРУЖЕННАЯ БИБЛИОТЕКА. Пока любой модуль
+   страничного слоя ввозит модули менеджеров контейнеров (они ввозят `docker`), в
+   процессе `web` лежит клиент демона, а правка одной строки возвращает путь к
+   сокету незаметно для всех остальных тестов. Гейт превращает условие в
+   утверждение: свежий интерпретатор ввозит приложение `web` так, как его ввозит
+   боевой процесс, и печатает, какие модули Docker в нём оказались.
+
+3. ИЗМЕРЕНИЕ ИДЁТ ПОДПРОЦЕССОМ, А НЕ ПРОВЕРКОЙ `sys.modules` ВНУТРИ СУИТЫ. Суита уже
+   ввезла полдюжины модулей, и в её `sys.modules` `docker` лежит от соседних
+   тестов; чистая проба видит только то, что тянет само приложение. Подпроцесс
+   запускается БЕЗ ключа `-I`: изолированный режим убирает каталог запуска из
+   `sys.path`, и `import app` не нашёл бы приложение. Корень репозитория — `cwd`.
+
+4. ПАДЕНИЕ ВВОЗА — ОТДЕЛЬНОЕ УТВЕРЖДЕНИЕ. Ненулевой код выхода пробы не должен
+   читаться как «Docker не загружен»: пустой список от упавшего процесса защищал бы
+   ровно ничего. Поэтому код выхода проверяется первым, с `stderr` в сообщении.
+
+⚠️ ЧЕГО ГЕЙТ НЕ ВИДИТ — ВЫПИСАНО, А НЕ ОСТАВЛЕНО НА ДОГАДКУ. Он утверждает о ВВОЗЕ
+четырёх модулей (`app.main`, `app.pages.admin`, `app.pages.accounts`,
+`app.services.worker_control`), а не о каждом ленивом ввозе внутри функции, который
+сработает позже, и не о том, что вне образа `web` (развёртывание, подключённые тома
+и сокет — это правило по файлам композиции плана 22-05). Ленивый ввоз внутри
+обработчика этот гейт пропустит, пока обработчик не исполнен; его ловит разбор дерева
+`test_the_container_api_lives_only_in_the_restart_handler`. Зелёный цвет здесь
+значит «приложение не тащит Docker при запуске», и только.
+
+ЗУБЫ ГЕЙТА ДОКАЗАНЫ, А НЕ ЗАЯВЛЕНЫ. Контроль
+`test_control_the_probe_sees_the_docker_sdk_when_a_manager_is_imported` подаёт той же
+пробе заведомый ввоз менеджера контейнеров и требует увидеть `docker`: проба, не
+видящая SDK, дала бы зелёный гейт на любом дереве. Окружение пробы не достаёт до
+живых служб (`REDIS_URL` указывает на закрытый порт, секреты — заглушки): ввоз
+приложения не открывает соединений, а брокер владельца из `.env` в пробу не попадает.
+"""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+# Модули, которые ввозит боевой процесс `web` (страничный слой и шов воркеров).
+_WEB_IMPORTS = (
+    "app.main",
+    "app.pages.admin",
+    "app.pages.accounts",
+    "app.services.worker_control",
+)
+
+# Проба печатает отсортированный JSON-список загруженных модулей, имя которых — `docker`,
+# начинается с `docker.` либо оканчивается на `container_manager`.
+_DOCKER_PROBE = """
+import importlib, json, sys
+
+for name in sys.argv[1:]:
+    importlib.import_module(name)
+
+hits = sorted(
+    name
+    for name in sys.modules
+    if name == "docker"
+    or name.startswith("docker.")
+    or name.endswith("container_manager")
+)
+print(json.dumps(hits))
+"""
+
+
+def _probe_environment() -> dict[str, str]:
+    """Окружение пробы: ни одна живая служба недостижима, секреты — заглушки."""
+    env = dict(os.environ)
+    env.update(
+        {
+            "REDIS_URL": "redis://127.0.0.1:1/0",
+            "DATABASE_URL": "sqlite+aiosqlite:///:memory:",
+            "SECRET_KEY": "probe-secret-key-not-used",
+        }
+    )
+    return env
+
+
+def _loaded_docker_modules(extra_imports: tuple[str, ...] = ()) -> list[str]:
+    """Какие модули Docker загружает ввоз приложения `web` (+ `extra_imports`) в свежем процессе."""
+    completed = subprocess.run(
+        [sys.executable, "-c", _DOCKER_PROBE, *_WEB_IMPORTS, *extra_imports],
+        cwd=REPO_ROOT,
+        env=_probe_environment(),
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert completed.returncode == 0, (
+        "проба ввоза упала — «Docker не загружен» из пустого списка здесь не следует: "
+        f"код {completed.returncode}, stderr: {completed.stderr[-2000:]}"
+    )
+    return json.loads(completed.stdout.strip().splitlines()[-1])
+
+
+def test_the_web_app_does_not_import_the_docker_sdk():
+    """Ввоз приложения `web` не загружает ни `docker`, ни менеджеры контейнеров (OPS-01, D-07)."""
+    loaded = _loaded_docker_modules()
+    assert loaded == [], f"процесс web ввозит SDK Docker: {loaded}"
+
+
+def test_control_the_probe_sees_the_docker_sdk_when_a_manager_is_imported():
+    """Контроль зубов: проба видит `docker`, когда ввозится менеджер контейнеров."""
+    loaded = _loaded_docker_modules(extra_imports=("app.services.wa_container_manager",))
+    assert "docker" in loaded, (
+        f"проба не видит SDK Docker даже при заведомом ввозе менеджера: {loaded}"
+    )
