@@ -650,6 +650,34 @@ def sync_max_groups(self, account_id: int):
     asyncio.run(_sync_max_groups_async(account_id))
 
 
+@shared_task(name="app.worker.tasks.start_wa_worker")
+def start_wa_worker(account_id: int) -> str | None:
+    """Поднять контейнер wa-worker аккаунта; вернуть его адрес (OPS-01, D-07).
+
+    Тонкая по построению: ОДИН целочисленный аргумент, образ, сеть и тома —
+    константы менеджера, а не параметры задачи. Ожидания готовности здесь нет
+    (`celery-worker-default --concurrency=2`, RESEARCH Pitfall 8): его асинхронно
+    ждёт `web` (`app.services.worker_control`). Исполняется на
+    `celery-worker-default` (очередь `default`), где остаётся сокет Docker.
+    """
+    from app.services.wa_container_manager import start_container
+
+    return start_container(account_id)
+
+
+@shared_task(name="app.worker.tasks.start_max_worker")
+def start_max_worker(account_id: int) -> str | None:
+    """Поднять контейнер max-worker аккаунта; вернуть его адрес (OPS-01, D-07).
+
+    Тонкая по построению, как `start_wa_worker`: один целочисленный аргумент,
+    образ, сеть и тома — константы менеджера; ожидания готовности нет — его ждёт
+    `web` асинхронно. Исполняется на `celery-worker-default`, где сокет Docker.
+    """
+    from app.services.max_container_manager import start_container
+
+    return start_container(account_id)
+
+
 @shared_task(name="app.worker.tasks.manage_wa_containers")
 def manage_wa_containers():
     """Check Redis queues and start/cleanup wa-worker containers."""

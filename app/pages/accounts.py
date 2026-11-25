@@ -52,6 +52,7 @@ from app.pages.common import (
 # собирается как вызов.
 from app.pages.htmx import respond, respond_field_error
 from app.pages.identifiers import IdPath, PostIdPath, id_in_column
+from app.services import worker_control
 from app.services.account_label import AccountRow, build_labels, label_of
 from app.services.phone import PhoneError, normalize_manual
 
@@ -705,13 +706,17 @@ async def accounts_connect_wa_page(
     await db.refresh(account)
 
     session_id = str(account.id)
-    messenger = WhatsAppMessenger(session_id=session_id)
 
     qr_code = None
     connected = False
     error = None
 
     try:
+        # Адрес воркера — ПЕРВОЙ инструкцией внутри `try` (D-08): лежащий исполнитель
+        # очереди — названный отказ в `error`, а не 500. `bridge_url=` передан явно:
+        # свойство без адреса пошло бы в Docker из `web` (OPS-01, D-07).
+        endpoint = await worker_control.ensure_worker(worker_control.CHANNEL_WA, account.id)
+        messenger = WhatsAppMessenger(session_id=session_id, bridge_url=endpoint)
         await messenger.start_session()
         qr_data = await messenger.get_qr()
         qr_code = qr_data.get("qr")
