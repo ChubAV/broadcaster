@@ -19,9 +19,12 @@
 `tests/account_label_support.py`.
 """
 
+import ast
 import asyncio
 import contextlib
 import sys
+import time
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
@@ -229,3 +232,194 @@ async def test_the_max_status_poll_does_not_touch_docker(
         f"http://max-worker-{account_id}:3000/api/sessions/{account_id}/status"
         in _requested_urls(client.get.call_args_list)
     ), "запрос статуса ушёл не на адрес воркера аккаунта"
+
+
+# ---------------------------------------------------------------------------
+# Свойства шва (задача 3): цикл свободен, отказ назван, адреса и имена сверены.
+# ---------------------------------------------------------------------------
+
+DEAD_WORKER_WORDS = "Ошибка подключения к WA Bridge: воркер не поднялся вовремя"
+SEAM_LOG = "app.services.worker_control.logger"
+
+
+def _logged_unavailable(log: MagicMock) -> dict:
+    """Единственное предупреждение `worker_unavailable` шва: его именованные поля."""
+    calls = [c for c in log.warning.call_args_list if c.args and c.args[0] == "worker_unavailable"]
+    assert len(calls) == 1, f"ожидалось одно событие worker_unavailable, записано {len(calls)}"
+    return calls[0].kwargs
+
+
+@pytest.mark.asyncio
+async def test_waiting_for_a_worker_does_not_block_the_event_loop(
+    authed_client: AsyncClient, db_session: AsyncSession, monkeypatch
+):
+    """D-08, критерий 5: пока страница ждёт воркер, `GET /health` приложения отвечает вовремя.
+
+    Время меряется от общего `t0`: пробуждение корутины само ждёт освобождения цикла, и
+    замер «после сна» зеленел бы на заблокированном цикле (RESEARCH Pitfall 1).
+    """
+    monkeypatch.setattr("app.services.worker_control.WORKER_READY_POLL_SECONDS", 0.1)
+    loop = asyncio.get_running_loop()
+    t0 = loop.time()
+    ready_at = t0 + 1.2
+
+    def _health():
+        return httpx.ConnectError("down") if loop.time() < ready_at else 200
+
+    async def _health_probe() -> float:
+        await asyncio.sleep(0.2)
+        response = await authed_client.get("/health")
+        assert response.status_code == 200
+        return loop.time() - t0
+
+    with fake_queue() as send_task, worker_http("wa", health=_health):
+        page, answered_at = await asyncio.gather(
+            authed_client.get("/accounts/connect/wa"), _health_probe()
+        )
+
+    assert answered_at <= 0.2 + 0.5, "ожидание воркера стоит в цикле событий"
+    assert "QRTEST" in page.text, "после ожидания экран не показал шаг QR"
+    assert send_task.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_a_dead_executor_gives_named_words_not_a_hung_request(
+    authed_client: AsyncClient, monkeypatch
+):
+    """D-08, T-22-17: лежащий `celery-worker-default` — названный отказ за ограниченное время."""
+    monkeypatch.setattr("app.services.worker_control.WORKER_READY_TIMEOUT_SECONDS", 1.0)
+    monkeypatch.setattr("app.services.worker_control.WORKER_READY_POLL_SECONDS", 0.2)
+
+    started = time.monotonic()
+    with fake_queue(), worker_http("wa", health=[httpx.ConnectError("down")]), patch(SEAM_LOG) as log:
+        response = await authed_client.get("/accounts/connect/wa")
+    elapsed = time.monotonic() - started
+
+    assert elapsed < 3, f"запрос с лежащим исполнителем висел {elapsed:.1f} с"
+    assert DEAD_WORKER_WORDS in response.text
+    assert "wa-worker-" not in response.text, "адрес воркера вышел на экран"
+    fields = _logged_unavailable(log)
+    assert fields["reason"] == "not_ready" and fields["channel"] == "wa"
+    assert isinstance(fields["account_id"], int)
+
+
+@pytest.mark.asyncio
+async def test_an_unreachable_queue_gives_named_words_at_once(authed_client: AsyncClient):
+    """D-08, T-22-17: очередь недоступна — тот же текст сразу; причина — в журнале, не на экране."""
+    started = time.monotonic()
+    with worker_http("wa", health=[httpx.ConnectError("down")]), patch(SEAM_LOG) as log:
+        response = await authed_client.get("/accounts/connect/wa")
+    elapsed = time.monotonic() - started
+
+    assert elapsed < 3, f"отказ закрытой очереди пришёл через {elapsed:.1f} с"
+    assert DEAD_WORKER_WORDS in response.text
+    assert "wa-worker-" not in response.text and "ConnectionError" not in response.text
+    assert _logged_unavailable(log)["reason"] == "queue_unreachable"
+
+
+@pytest.mark.parametrize("channel", ["wa", "max"])
+def test_the_worker_endpoint_matches_the_container_manager(channel: str):
+    """D-07: адрес шва совпадает с адресом, который называет менеджер контейнера канала."""
+    from app.services import max_container_manager, wa_container_manager, worker_control
+
+    manager = {"wa": wa_container_manager, "max": max_container_manager}[channel]
+    assert worker_control.worker_endpoint(channel, 7) == manager._container_endpoint(
+        manager.get_container_name(7)
+    )
+
+
+def test_the_start_task_names_match_the_registered_tasks():
+    """D-07: имена задач шва — зарегистрированные имена `start_*_worker`."""
+    from app.services.worker_control import WORKER_START_TASKS
+    from app.worker.tasks import start_max_worker, start_wa_worker
+
+    assert WORKER_START_TASKS == {"wa": start_wa_worker.name, "max": start_max_worker.name}
+
+
+def test_the_worker_control_module_never_imports_the_docker_sdk():
+    """D-07, OPS-01: шов не ввозит SDK Docker, модули менеджеров и `app.worker.tasks` (разбор дерева)."""
+    source = Path(__file__).resolve().parents[2] / "app" / "services" / "worker_control.py"
+    imported: list[str] = []
+    for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            imported.extend(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            module = node.module or ""
+            imported.append(module)
+            imported.extend(f"{module}.{alias.name}" for alias in node.names)
+
+    banned = [
+        name
+        for name in imported
+        if name == "docker"
+        or name.startswith("docker.")
+        or name.endswith("container_manager")
+        or name == "app.worker.tasks"
+    ]
+    assert not banned, f"шов ввозит запрещённое: {banned}"
+
+
+@pytest.mark.asyncio
+async def test_the_suite_never_reaches_the_real_queue(
+    _worker_queue_is_closed_in_the_suite, authed_client: AsyncClient, db_session: AsyncSession, owner: User
+):
+    """T-22-18: суита не достаёт до настоящей очереди ни швом, ни прямым `celery.send_task`.
+
+    Порядок утверждений несущий: метка замка — ПЕРВОЙ, чтобы сломанный замок никогда не
+    довёл прогон до настоящей постановки.
+    """
+    from celery import Celery
+    from celery.app import base as celery_base
+
+    attempts = _worker_queue_is_closed_in_the_suite
+    # (а) замок класса на месте
+    if getattr(celery_base.Celery.send_task, "_closed_in_the_suite", False) is not True:
+        pytest.fail("замок Celery.send_task снят — дальше правило не идёт, чтобы не постучаться в брокер .env")
+
+    # (б) шов: без подделки — закрытая очередь; с подделкой — её приложение
+    from app.services import worker_control
+
+    with pytest.raises(ConnectionError, match="очередь воркеров в суите закрыта"):
+        worker_control._task_queue().send_task("x")
+    with fake_queue() as send_task:
+        assert worker_control._task_queue().send_task is send_task
+
+    # (в) прямая постановка настоящего приложения на брокер не-memory:// закрыта; memory:// — открыта
+    attempts.clear()
+    closed = Celery("probe-closed", broker="redis://127.0.0.1:1/0", set_as_current=False)
+    with pytest.raises(ConnectionError, match="очередь воркеров в суите закрыта"):
+        closed.send_task("x")
+    assert "x" in attempts
+    opened = Celery("probe-open", broker="memory://", set_as_current=False)
+    opened.send_task("x")
+
+    # (г) путь `POST /accounts/{id}/retry-sync` без подделки очереди доходит до закрытой двери
+    attempts.clear()
+    account_id = await seed_account(db_session, owner.id, "wa", status="sync_failed")
+    # Настоящий модуль очереди ввозится БЕЗ `.env`: настройки подставлены явно (брокер — мёртвый
+    # порт), а `get_settings` не кэшируется для соседей. Ввезённый здесь модуль убирается из
+    # `sys.modules` после правила (и только он: остальные модули библиотеки остаются).
+    queue_module_was_loaded = "app.worker.celery_app" in sys.modules
+    from app.config import Settings
+
+    probe_settings = Settings(
+        _env_file=None,
+        database_url="sqlite+aiosqlite:///:memory:",
+        secret_key="test-secret-key",
+        redis_url="redis://127.0.0.1:1/0",
+    )
+    try:
+        with patch("app.config.get_settings", return_value=probe_settings), docker_spy(
+            "wa"
+        ), worker_http("wa", health=[200]):
+            try:
+                await authed_client.post(f"/accounts/{account_id}/retry-sync")
+            except Exception:
+                # Исход ответа не судится: отказ закрытой двери стоит вне `try` обработчика.
+                pass
+    finally:
+        if not queue_module_was_loaded:
+            sys.modules.pop("app.worker.celery_app", None)
+    assert "app.worker.tasks.sync_wa_groups" in attempts, (
+        "постановка повтора синхронизации не дошла до закрытой двери"
+    )
