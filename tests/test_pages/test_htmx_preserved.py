@@ -38,6 +38,7 @@ from app.models.schedule import Schedule
 from app.models.send_log import SendLog
 from app.models.user import User
 from app.pages.dashboard_feed import FEED_POLL_SECONDS
+from tests.test_pages.test_connect_workers_via_celery import worker_up
 from tests.conftest import a_future_run_moment
 
 TEMPLATES_DIR = Path(__file__).resolve().parents[2] / "app" / "templates"
@@ -408,7 +409,9 @@ async def test_swap_anchors_present(authed_client: AsyncClient, db_session: Asyn
     # Экран подключения WhatsApp: якорь опроса статуса подключения.
     # Мост недоступен из тестов, поэтому мессенджер подменяется — как в
     # tests/test_routes/test_wa_sync_status.py.
-    with patch("app.pages.accounts.WhatsAppMessenger") as MockWa:
+    with worker_up("http://wa-worker.test:3000"), patch(
+        "app.pages.accounts.WhatsAppMessenger"
+    ) as MockWa:
         instance = MockWa.return_value
         instance.start_session = AsyncMock(return_value={"status": "ok"})
         instance.get_qr = AsyncMock(return_value={"qr": "data:image/png;base64,x"})
@@ -422,7 +425,9 @@ async def test_swap_anchors_present(authed_client: AsyncClient, db_session: Asyn
     # ⚠️ ОТПРАВКА ИДЁТ С ПРИЗНАКОМ htmx (план 11-18). Шаг QR приезжает теперь
     # фрагментом контейнера шага мастера; без признака старт приземляет 302 на
     # экран аккаунтов, и якоря в теле ответа нет по построению.
-    with patch("app.pages.accounts.MaxMessenger") as MockMax:
+    with worker_up("http://max-worker.test:3000"), patch(
+        "app.pages.accounts.MaxMessenger"
+    ) as MockMax:
         instance = MockMax.return_value
         instance.start_session = AsyncMock(side_effect=RuntimeError("bridge offline"))
         instance.get_qr = AsyncMock(return_value={})

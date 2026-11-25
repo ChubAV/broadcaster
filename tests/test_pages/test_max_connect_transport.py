@@ -38,6 +38,7 @@ from app.services.phone import (
     PHONE_ERROR_TOO_LONG,
 )
 from tests.test_pages.test_confirm_delete_transport import DOCUMENT_MARK, HTMX_HEADERS
+from tests.test_pages.test_connect_workers_via_celery import worker_up
 
 START_URL = "/accounts/connect/max/start"
 STEP_TARGET = 'hx-target="#max-connect-step"'
@@ -64,9 +65,11 @@ def max_bridge(*, start_session=None, get_qr=None):
             return None
         return await _real_sleep(delay, *args, **kwargs)
 
-    with patch("app.pages.accounts.MaxMessenger") as messenger, patch(
-        "asyncio.sleep", new=_sleep
-    ):
+    # Адрес воркера отдаёт шов (Фаза 22, D-07): `/health` не опрашивается, очередь не
+    # трогается — подменён и он, как мост и ожидание.
+    with worker_up("http://max-worker.test:3000"), patch(
+        "app.pages.accounts.MaxMessenger"
+    ) as messenger, patch("asyncio.sleep", new=_sleep):
         instance = messenger.return_value
         instance.start_session = start_session or AsyncMock(return_value={"status": "ok"})
         instance.get_qr = get_qr or AsyncMock(return_value={"qr": QR_LINK})
