@@ -260,6 +260,10 @@ None - no external service configuration required.
 - 22-04 and 22-06 can reuse `worker_control.py` (names and layout per the plan's artifacts) and the helpers in `tests/test_pages/test_connect_workers_via_celery.py`; 22-06 still has to move `accounts_sync_groups` and `accounts_retry_sync` to the seam (their `WhatsAppMessenger(session_id=...)` constructions remain, 4 of them). The `retry-sync` rule (g) stays green after 22-06 as long as the sync task is queued directly.
 - OPS-01 stays `Pending` in REQUIREMENTS.md until the phase verification (not marked here).
 
+## Self-Check: PASSED
+
+Created files exist (`app/services/worker_control.py`, `tests/test_pages/test_connect_workers_via_celery.py`, this SUMMARY); the six task commits `0cc1086b`, `dff635cd`, `5ba80006`, `92ce9b8d`, `10836f8c`, `29801a80` are in the ancestry of HEAD; `git status` is clean; the plan-level gates above are green.
+
 ---
 *Phase: 22-nadezhnost-oplaty-i-servera*
 *Completed: 2026-11-25*
