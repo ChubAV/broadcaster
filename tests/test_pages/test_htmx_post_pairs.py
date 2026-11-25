@@ -908,7 +908,13 @@ def _sync_groups_bridge():
     недоступен. Подмена стоит и на исходах, до моста не доходящих: ответ,
     дошедший до него там, где не должен, уронил бы случай не по его предмету.
     """
-    with patch("app.pages.accounts.WhatsAppMessenger") as messenger:
+    # Фаза 22, D-07: адрес воркера приходит от шва `worker_control` — подмена шва
+    # стоит вместе с подменой моста; утверждения и числа гейта пар не тронуты.
+    from tests.test_pages.test_connect_workers_via_celery import worker_up
+
+    with patch("app.pages.accounts.WhatsAppMessenger") as messenger, worker_up(
+        "http://wa-worker.test:3000"
+    ):
         messenger.return_value.get_groups = AsyncMock(
             return_value=[{"id": "pair@g.us", "name": "Группа пары"}]
         )

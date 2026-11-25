@@ -679,7 +679,11 @@ async def test_bridge_failure_reaches_the_account_through_the_real_adapter(sync_
     mock_response = MagicMock()
     mock_response.status_code = 502
 
-    with patch("app.messengers.whatsapp.ensure_wa_container", return_value="http://fake:3000"), \
+    # Фаза 22, D-07: адрес воркера приходит от шва `worker_control`, а не из пути
+    # Docker мессенджера; подмена шва стоит там же, где стоял Docker.
+    from tests.test_pages.test_connect_workers_via_celery import worker_up
+
+    with worker_up("http://fake:3000"), \
          patch("app.messengers.whatsapp.get_http_client") as mock_get_client:
         mock_client = AsyncMock()
         mock_client.get = AsyncMock(return_value=mock_response)
