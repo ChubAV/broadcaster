@@ -6,7 +6,7 @@
     {
       "number": "21",
       "name": "Сверка источника и одноразовый токен восстановления",
-      "status": "in_progress"
+      "status": "complete"
     },
     {
       "number": "22",
@@ -21,8 +21,8 @@
   ],
   "next": {
     "command": "/gsd-progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 1 of 3 · 100% · executing"
+    "label": "Advance to the next step (plan phase 22)",
+    "reason": "Phase 2 of 3 — needs a plan"
   },
-  "updated_at": "2026-11-24T23:06:09.339Z"
+  "updated_at": "2026-11-25T06:07:27.954Z"
 }
