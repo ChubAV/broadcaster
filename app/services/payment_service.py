@@ -197,19 +197,33 @@ class ImplausiblePriceError(Exception):
     платёж» — а здесь ЮKassa не спрашивали ВОВСЕ: отказ принят до единого
     обращения наружу. Подкласс отказа SDK увёл бы человека к совету «попробуйте
     ещё раз через минуту», то есть к действию, которое отказ и вызвало: опечатку
-    цены в настройке чинит администратор, а не повтор нажатия.
+    цены в настройке чинит администратор, а не повтор нажатия. Свидетели:
+    `test_the_refusal_is_its_own_type_and_names_the_admin` (не подкласс, экран
+    называет администратора), `test_tracer_an_implausible_price_takes_no_money`
+    (SDK не вызван ни разу).
 
     ТЕКСТ ЭТОГО ИСКЛЮЧЕНИЯ НА ЭКРАН НЕ УХОДИТ (T-05-47, T-22-04). Сообщение
     ФИКСИРОВАНО: ни цены, ни порога в него не подставляется — эти величины
     принадлежат журналу (`subscription_price_implausible`), а не человеку по ту
-    сторону формы. На экран уезжает код реестра `PAYMENT_DISABLED`.
+    сторону формы. На экран уезжает код реестра `PAYMENT_DISABLED`. Свидетели:
+    `test_the_refusal_message_carries_neither_the_price_nor_the_floor` (текст
+    один для любой цены и не несёт ни цены, ни порога),
+    `test_tracer_an_implausible_price_takes_no_money` (цена и порог — в журнале,
+    адрес отказа — `notice=payment_disabled`).
 
     ЭТО НЕ СТАРТОВАЯ ВАЛИДАЦИЯ. Фаза 5 (`05-28-PLAN.md`, `05-34-PLAN.md`) запретила
     проверять цену при запуске: приложение стартует с любым значением, а отказ
     выдаётся только в момент оплаты и видит ТЕКУЩЕЕ значение настройки.
+    Свидетели: `test_the_app_starts_with_an_implausible_price` (старт с любой
+    ценой), `test_the_plausibility_check_lives_only_in_create_payment` (конфиг и
+    запуск проверки не знают), `test_every_implausible_price_is_refused_before_the_sdk`
+    (цена ставится в настройку перед самым POST, и отказ видит её).
 
     ВЕБХУК ЭТУ ПРОВЕРКУ НЕ ДЕЛАЕТ (D-29 Фазы 5): деньги, уже списанные ЮKassa,
-    обязаны дать месяц, какой бы ни была сумма.
+    обязаны дать месяц, какой бы ни была сумма. Свидетели:
+    `test_the_webhook_never_asks_the_price_floor` (путь вебхука не ссылается на
+    порог), `test_a_webhook_for_an_implausible_amount_still_credits_the_month`
+    (платёж на «0.05» зачисляет месяц).
     """
 
 
@@ -218,7 +232,11 @@ class ImplausiblePriceError(Exception):
 # настройкой. Вариант «порог отдельной настройкой» и вариант «в 10 раз ниже
 # последних оплат» ОТВЕРГНУТЫ ВЛАДЕЛЬЦЕМ. Сравнение СТРОГОЕ: цена ниже порога —
 # отказ, `"100.00"` проходит. Сдвиг запятой на один знак (`"300.00"`) не
-# ловится — это принято владельцем.
+# ловится — это принято владельцем. Свидетели:
+# `test_the_floor_is_a_code_constant_of_one_hundred_roubles` (100.00 и ссылка
+# на D-02), `test_the_floor_is_not_a_setting` (в `Settings` порога нет),
+# `test_the_floor_and_a_real_price_still_take_money` (`"100.00"` проходит),
+# `test_every_implausible_price_is_refused_before_the_sdk` (`"99.99"` — отказ).
 MIN_PLAUSIBLE_PRICE = Decimal("100.00")
 
 # СТРОКА ЦЕНЫ УХОДИТ В `amount.value` ЮKASSA КАК ЕСТЬ, поэтому принимается только
@@ -226,7 +244,12 @@ MIN_PLAUSIBLE_PRICE = Decimal("100.00")
 # необязательная точка и одна-две цифры. `Decimal` один принял бы пробелы,
 # полноширинные и арабо-индийские цифры, экспоненту, подчёркивание и знак
 # (замер RESEARCH Q-G). Форматы ЮKassa помимо `"3000.00"` не сверялись
-# (RESEARCH A2), поэтому допущены и короткие `"100"` и `"100.5"`.
+# (RESEARCH A2), поэтому допущены и короткие `"100"` и `"100.5"`. Свидетели:
+# `test_a_strange_spelling_of_a_price_is_refused_too` (пробелы, чужие цифры,
+# экспонента, подчёркивание, знак, три знака после точки, запятая — отказ),
+# `test_the_floor_and_a_real_price_still_take_money` (`"100"`, `"100.5"` и
+# `"3000.00"` проходят), `test_the_config_still_declares_a_single_price_number`
+# (`app/config.py` пишет `"3000.00"`).
 _PRICE_FORMAT = re.compile(r"[0-9]+(\.[0-9]{1,2})?")
 
 
@@ -237,7 +260,12 @@ def subscription_price_is_plausible(price: object) -> bool:
     значение и строка не ASCII-записи цены — `False` до разбора; затем `Decimal`
     без `float` и округления, значение обязано быть конечным и НЕ НИЖЕ порога:
     «строго ниже» (D-02) значит, что `"100.00"` проходит, а `"99.99"` — отказ.
-    Нечитаемую цену функция отвергает так же, а не падает (D-02).
+    Нечитаемую цену функция отвергает так же, а не падает (D-02). Свидетели:
+    `test_a_non_string_price_is_refused_before_parsing` (нестроковое — `False`),
+    `test_a_strange_spelling_of_a_price_is_refused_too` (форма),
+    `test_every_implausible_price_is_refused_before_the_sdk` (`"99.99"`, `"NaN"`,
+    `"Infinity"`, `"abc"` — отказ без падения),
+    `test_the_floor_and_a_real_price_still_take_money` (`"100.00"` проходит).
     """
     if not isinstance(price, str):
         return False
@@ -705,6 +733,9 @@ async def create_payment(
         # `uq_payments_open_subscription_intent`. До SDK: у ЮKassa не должно
         # остаться платежа без строки (довод блока ниже). Уровень `error` и свой
         # ключ — расхождение не подменяется обычным откатом без следа (BILL-07).
+        # Свидетели: `test_the_refusal_leaves_a_stale_intent_of_the_person_untouched`
+        # (уборка не прошла), `test_tracer_an_implausible_price_takes_no_money`
+        # (ни SDK, ни строки; одна запись `error` со своим ключом).
         if not subscription_price_is_plausible(price):
             logger.error(
                 "subscription_price_implausible",

@@ -15,6 +15,7 @@
 `caplog` (`alembic/env.py::fileConfig` глушит созданные логгеры в полной суите).
 """
 
+from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
@@ -28,6 +29,7 @@ from app.services.payment_service import (
     ImplausiblePriceError,
     PaymentCreationError,
     create_payment,
+    subscription_price_is_plausible,
 )
 from tests.test_pages.test_billing_payment_errors import (
     CONFIRMATION_URL,
@@ -220,3 +222,46 @@ async def test_the_refusal_is_its_own_type_and_names_the_admin(
     page = await authed_client.get(response.headers["location"])
 
     assert MSG_DISABLED in page.text
+
+
+@pytest.mark.asyncio
+async def test_the_refusal_message_carries_neither_the_price_nor_the_floor(db_session):
+    """Текст отказа ФИКСИРОВАН: один для любой цены, без цены и без порога (T-22-04).
+
+    Цена и порог принадлежат журналу; подставь их в сообщение — и текст, упади он
+    однажды на экран, раскроет настройку человеку по ту сторону формы.
+    """
+    user = await _user(db_session)
+    messages = {}
+    for price in ("0.05", "99.99", "abc"):
+        with _sdk() as create_mock:
+            with pytest.raises(ImplausiblePriceError) as refused:
+                await create_payment(
+                    db_session,
+                    user_id=user.id,
+                    price=price,
+                    kind=KIND_SUBSCRIPTION,
+                    plan=None,
+                    package_name=None,
+                    messages_count=None,
+                    switch_authorized=None,
+                )
+        assert create_mock.call_count == 0
+        messages[price] = str(refused.value)
+
+    assert len(set(messages.values())) == 1, f"текст отказа зависит от цены: {messages}"
+    for price, message in messages.items():
+        assert price not in message, f"цена {price!r} подставлена в текст отказа"
+        assert "100" not in message, "порог подставлен в текст отказа"
+
+
+@pytest.mark.parametrize(
+    "price", [None, 3000, 3000.0, Decimal("3000.00"), b"3000.00", ["3000.00"]]
+)
+def test_a_non_string_price_is_refused_before_parsing(price):
+    """Нестроковое значение — `False` даже при здоровой величине, и без исключения.
+
+    Контроль: та же величина строкой проходит — отказ даёт тип, а не число.
+    """
+    assert subscription_price_is_plausible("3000.00") is True
+    assert subscription_price_is_plausible(price) is False
