@@ -650,6 +650,18 @@ def sync_max_groups(self, account_id: int):
     asyncio.run(_sync_max_groups_async(account_id))
 
 
+def _require_account_id(account_id: object) -> int:
+    """Номер аккаунта задачи старта воркера обязан быть целым (D-07, T-22-15).
+
+    Задачу ставит `web`, и скомпрометированный `web` не должен подсунуть менеджеру
+    контейнеров ничего, кроме номера аккаунта: json-сериализатор Celery пропустил бы
+    строку или дробь, а `bool` — подкласс `int`, поэтому он отсечён отдельно.
+    """
+    if isinstance(account_id, bool) or not isinstance(account_id, int):
+        raise TypeError("идентификатор аккаунта задачи воркера обязан быть целым")
+    return account_id
+
+
 @shared_task(name="app.worker.tasks.start_wa_worker")
 def start_wa_worker(account_id: int) -> str | None:
     """Поднять контейнер wa-worker аккаунта; вернуть его адрес (OPS-01, D-07).
@@ -660,6 +672,7 @@ def start_wa_worker(account_id: int) -> str | None:
     ждёт `web` (`app.services.worker_control`). Исполняется на
     `celery-worker-default` (очередь `default`), где остаётся сокет Docker.
     """
+    account_id = _require_account_id(account_id)
     from app.services.wa_container_manager import start_container
 
     return start_container(account_id)
@@ -673,6 +686,7 @@ def start_max_worker(account_id: int) -> str | None:
     образ, сеть и тома — константы менеджера; ожидания готовности нет — его ждёт
     `web` асинхронно. Исполняется на `celery-worker-default`, где сокет Docker.
     """
+    account_id = _require_account_id(account_id)
     from app.services.max_container_manager import start_container
 
     return start_container(account_id)
