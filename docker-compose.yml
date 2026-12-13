@@ -23,11 +23,12 @@ services:
     <<: *app-base
     entrypoint: ["./entrypoint.sh"]
     command: uv run uvicorn main:app --host 0.0.0.0 --port 8000
+    # OPS-01 (Фаза 22, D-07): сокет Docker есть у celery-worker-default.
+    # Web, в том числе POST /api/billing/webhook, работает без сокета.
+    # Доступ проверяет tests/test_infra/test_web_has_no_docker_access.py.
     container_name: web-broadcaster
     ports:
       - "8000:8000"
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
       db:
         condition: service_healthy

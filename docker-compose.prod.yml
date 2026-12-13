@@ -101,11 +101,12 @@ services:
     # Это безопасно, потому что порт 8000 наружу не публикуется (expose, не ports)
     # и единственный вход в контейнер — nginx.
     command: uv run uvicorn main:app --host 0.0.0.0 --port 8000 --forwarded-allow-ips=*
+    # OPS-01 (Фаза 22, D-07): сокет Docker есть у celery-worker-default.
+    # Web, в том числе POST /api/billing/webhook, работает без сокета.
+    # Доступ проверяет tests/test_infra/test_web_has_no_docker_access.py.
     container_name: web-broadcaster
     expose:
       - "8000"
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 5s
