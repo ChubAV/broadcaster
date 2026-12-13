@@ -20,11 +20,13 @@ Payment creation runs in an eight-thread YooKassa pool with a 15-second request 
 
 The owner-approved late-payment behavior is covered by a service test. A result returned after the request deadline cannot attach a remote ID to the expired reservation. A webhook for that unknown ID grants no subscription.
 
-| Task | RED | GREEN |
-| --- | --- | --- |
-| Event-loop tracer and reservation deadline | `cd4bf2ad` | `139844bb` |
-| Cancellation and reservation outcome | `f001d979` | `7d5204e3` |
-| SDK HTTP deadlines | `b732f6cb` | `6470dd6d` |
+## Task Commits
+
+1. **Task 1: Event-loop tracer and reservation deadline** - `cd4bf2ad` (test), `139844bb` (feat)
+2. **Task 2: Cancellation and reservation outcome** - `f001d979` (test), `7d5204e3` (feat)
+3. **Task 3: SDK HTTP deadlines** - `b732f6cb` (test), `6470dd6d` (feat)
+
+## Verification
 
 **RED_EVIDENCE_OK**. Restoring the synchronous SDK call failed the health and unrelated billing page checks. The cancellation test observed a pending reservation before the fix. The adapter test captured a missing timeout on the original SDK session.
 

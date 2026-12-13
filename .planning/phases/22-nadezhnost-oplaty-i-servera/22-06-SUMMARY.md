@@ -18,10 +18,12 @@ completed: 2026-12-13
 
 Group synchronization and retry take the WhatsApp or MAX worker address from `worker_control`. Initial sync preserves the account-level failure and existing groups when the worker is unavailable. Retry moves the account to `syncing` and queues the synchronization task even when the worker cannot be reached.
 
-| Task | RED | GREEN |
-| --- | --- | --- |
-| Group synchronization through worker control | `05d7806a` | `7b410fd4` |
-| Group synchronization retry and queue fallback | `29b8bae6` | `759bec86` |
+## Task Commits
+
+1. **Task 1: Group synchronization through worker control** - `05d7806a` (test), `7b410fd4` (feat)
+2. **Task 2: Group synchronization retry and queue fallback** - `29b8bae6` (test), `759bec86` (feat)
+
+## Verification
 
 **RED_EVIDENCE_OK**. Before the retry fix, both channels called Docker and attempted the bridge request even when worker control reported the worker unavailable. The final worker-control and group-sync suite passed 59 tests. Controls failed as expected when the worker error escaped the handler, the fallback skipped queueing, or the messenger constructor omitted its explicit worker address.
 

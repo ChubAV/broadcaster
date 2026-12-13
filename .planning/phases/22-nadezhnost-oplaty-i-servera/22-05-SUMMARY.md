@@ -19,11 +19,13 @@ completed: 2026-12-13
 
 Both Compose configurations remove the Docker socket mount from `web`. The default Celery worker keeps the socket and runs the existing production phone backfill recipe, including `--wake`. The Compose tests inspect the merged YAML and detect 15 direct and inherited configurations that would violate the web service policy.
 
-| Task | RED | GREEN |
-| --- | --- | --- |
-| Remove the socket from web | `be1f668c` | `330a179b` |
-| Verify inherited Compose settings | `99ce725b` | `404eef41` |
-| Move the backfill recipe and help | `3ce1d99d` | `59164b88` |
+## Task Commits
+
+1. **Task 1: Remove the socket from web** - `be1f668c` (test), `330a179b` (feat)
+2. **Task 2: Verify inherited Compose settings** - `99ce725b` (test), `404eef41` (feat), `6c022211` (test)
+3. **Task 3: Move the backfill recipe and help** - `3ce1d99d` (test), `59164b88` (feat)
+
+## Verification
 
 **RED_EVIDENCE_OK**. Both Compose socket checks detected the prior mount, 12 of the 15 parameterized cases detected omissions in the initial rule, and both backfill assertions detected the old execution target.
 

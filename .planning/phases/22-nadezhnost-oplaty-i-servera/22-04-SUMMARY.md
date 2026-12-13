@@ -22,6 +22,13 @@ The admin restart route sends the channel-specific start task through Celery and
 
 Deleting an account relies on the existing worker lifecycle. Both WA and MAX leave the request without contacting a worker or scheduling a container-management task. The worker exits after five minutes idle, and the Celery sweep clears the exited container.
 
+## Task Commits
+
+1. **Task 1: Admin restart and clean web import** - `765b9af7` (test), `e2763d29` (feat)
+2. **Task 2: Worker lifecycle after account deletion** - `b1fb0c33` (test)
+
+## Verification
+
 **RED_EVIDENCE_OK**. Replayed `765b9af7` in a temporary snapshot. Both the restart queue assertion and fresh-process Docker import assertion failed before the implementation.
 
 Admin, deletion, confirmation transport and import checks passed 202 tests. Negative controls failed when deletion called worker control, the WA idle timer was disabled, either worker's idle exit was removed, or the MAX sweep skipped exited containers. The MAX assertion checks the call to shut down and the exit immediately after the idle event.
