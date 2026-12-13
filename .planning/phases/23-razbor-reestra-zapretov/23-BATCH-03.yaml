@@ -1,0 +1,717 @@
+# plan хранит логическое тождество, context указывает на физический план и строки.
+# При развилке recommendation — рекомендация к D-05. Список sites снят по определениям rules.
+rows:
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-07-PLAN.md
+    index: 0
+    statement_digest: "ac99955a375a"
+    quote: "правила адреса не снимаются ни с одного места, они РАСШИРЯЮТСЯ на вызывающих: перечень мест определения макросов остаётся, но перестаёт быть глухим"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-07-PLAN.md#L289-L331
+    rationale: >-
+      Три проверки адреса переносятся на аргументы вызовов макросов, а список исключённых мест
+      определения сохраняется с учётом вызывающих. Непустота двух извлечённых адресов и
+      отрицательный контроль защищают распространение самого гейта.
+    class: gate-integrity
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-07-PLAN.md
+    index: 1
+    statement_digest: "d7c6e0498094"
+    quote: "второй сканер вызывающих не заводится: `_macro_callers` — единственный на фазу, и два разных резолвера разошлись бы молча"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-07-PLAN.md#L289-L301
+    rationale: >-
+      Сборщик адресов обязан брать вызовы из `_macro_callers` и разбирать целое выражение через
+      `_literal_paths`. Дублирование резолвера грозит расхождением выборок проверок адреса.
+    class: gate-integrity
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-07-PLAN.md
+    index: 2
+    statement_digest: "c439a9fd2670"
+    quote: "число внеполосных блоков от вынесения разметки линейки не двигается: признак внеполосной подмены остаётся на прежнем теге в прежнем файле"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-07-PLAN.md#L173-L221
+    rationale: >-
+      При извлечении разметки `count-rule` включаемый файл остаётся содержимым прежнего OOB-узла.
+      Задача отдельно сверяет неизменность `OOB_BLOCKS` и число файлов с OOB-признаком при этом
+      переносе.
+    class: gate-integrity
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-07-PLAN.md
+    index: 3
+    statement_digest: "7fa09cbdd1e5"
+    quote: "имена литералов, отсутствие которых проверяет новое правило, в его собственном тексте НЕ набираются — иначе проверка зеленела бы на документации о запрете вместо его соблюдения (действующая идиома файла гейтов)"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-07-PLAN.md#L134-L142
+    rationale: >-
+      Характерную разметку счётчика новое правило ищет после удаления комментариев. Запрет на
+      написание искомых литералов в тексте правила сохраняет достоверность поисковой проверки.
+    class: gate-integrity
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-08-PLAN.md
+    index: 0
+    statement_digest: "4b1af9682d97"
+    quote: "второй встроенный обработчик событий htmx в шаблоны не добавляется: третий такой обработчик покрасил бы двустороннюю инвентаризацию встроенных обработчиков"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-08-PLAN.md#L308-L347
+    rationale: >-
+      Способ добавить сброс `sending` выбран в форме обработчика клиентского фреймворка. Граница на
+      число встроенных htmx-обработчиков задана двусторонней инвентаризацией шаблонов.
+    class: gate-integrity
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-08-PLAN.md
+    index: 1
+    statement_digest: "5d9abc418c83"
+    quote: "умолчание макроса `modal()` не двигается ни на символ: пятнадцать мест подтверждения без признака htmx рендерятся байт-в-байт как до правки"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-08-PLAN.md#L313-L359
+    rationale: >-
+      Задача локализует правку веткой htmx и требует однократного побайтового сравнения прежнего и
+      нового вывода, поэтому рекомендовано ограничение области плана. Умолчание публичного макроса
+      также можно прочитать как долгоживущий контракт всех вызовов без htmx. В этом классе нужно
+      доказать сохранение вывода автоматической проверкой.
+    candidates: [plan-file-scope, product-invariant]
+    recommendation: plan-file-scope
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-08-PLAN.md
+    index: 2
+    statement_digest: "6065188284fe"
+    quote: "имя класса индикатора не меняется на то, которому рантайм дописывает собственный стиль в конец головы документа: порог видимости пропал бы молча"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-08-PLAN.md#L164-L242
+    rationale: >-
+      Компонент и стили используют собственный класс индикатора, чтобы встроенный стиль htmx не
+      перехватил управление задержкой. Условие относится к поведению индикатора при запросе в каждой
+      вызывающей форме.
+    class: product-invariant
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-08-PLAN.md
+    index: 3
+    statement_digest: "858d55363210"
+    quote: "величина порога видимости не пересматривается: 300 мс — записанное решение, и менять его без замеров ручного обхода запрещено"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-08-PLAN.md#L174-L242
+    rationale: >-
+      Задан измеримый порог показа конкретного индикатора во время запроса. Задача требует
+      утверждения для самой ветви CSS «запрос идёт», а изменение порога отнесено к повторному
+      ручному измерению.
+    class: product-invariant
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-08-PLAN.md
+    index: 4
+    statement_digest: "010df2a24828"
+    quote: "приземление фокуса после внеполосного снятия панели в этой фазе НЕ заводится — предмет Фазы 10 (FORM-06, шестнадцать мест подтверждения и сводное закрытие пункта 4 ручного обхода); здесь изъятие только называется словами"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-08-PLAN.md#L304-L332
+    rationale: >-
+      В этой правке шапка компонента документирует потерю фокуса при внеполосном снятии панели.
+      Реализация приземления и обход шестнадцати подтверждений оставлены Фазе 10 и FORM-06.
+    class: work-owned-elsewhere
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-09-PLAN.md
+    index: 0
+    statement_digest: "6d8ce89f9fe5"
+    quote: "браузерный стенд не заводится: пункты 3, 5 и 6 закрываются глазами человека, `E2E-01` остаётся отложенным"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-09-PLAN.md#L60-L78
+    rationale: >-
+      Пункты 3, 5 и 6 проверяются ручным обходом отгруженного экрана. Автоматизированный браузерный
+      стенд связан с отложенным E2E-01 и не входит в средства этого обхода.
+    class: vendored-runtime-and-dependencies
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-09-PLAN.md
+    index: 1
+    statement_digest: "7f2031e9c48d"
+    quote: "вариант «блокировать обёртку метки вместо чекбокса» не воскрешается: он назван негодным ПО СУЩЕСТВУ (блокировка на этом элементе не действует), и назван ровно затем, чтобы его не пробовали как самый дешёвый"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-09-PLAN.md#L373-L424
+    rationale: >-
+      Обёртка метки исключена из перечня вариантов на останове решения D-06 ↔ QUAL-06 по причине
+      неработающей блокировки. Формулировка фиксирует допустимые варианты решения этого конфликта.
+    class: owner-decision-reserved
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-09-PLAN.md
+    index: 2
+    statement_digest: "98f571d69570"
+    quote: "исполнитель обхода не выбирает способ снятия конфликта D-06 ↔ QUAL-06 сам и не подставляет ожидаемый ответ вместо наблюдённого"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-09-PLAN.md#L373-L427
+    rationale: >-
+      Решение по тумблеру зависит от наблюдённого ответа 3.3 о сохранении фокуса. Исполнитель
+      готовит наблюдение и может применить ровно одну ветвь после ответа владельца.
+    class: owner-decision-reserved
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-09-PLAN.md
+    index: 3
+    statement_digest: "57f69ddf1072"
+    quote: "состояния требований этим планом не переводятся ВОВСЕ: столбец `Status` и флажки в теле `.planning/REQUIREMENTS.md` остаются нетронутыми, перевод делает повторная верификация; отметки, откаченные коммитом `183511c`, обратно не ставятся ни молча, ни по суждению"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-09-PLAN.md#L518-L545
+    rationale: >-
+      План дописывает свидетельства о пяти требованиях списком. Столбец `Status`, флажки и отметки,
+      снятые коммитом `183511c`, переводит повторная верификация после проверки свидетельств.
+    class: requirement-flag
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-09-PLAN.md
+    index: 4
+    statement_digest: "e7be6a0b9bc4"
+    quote: "седьмой ключ блока конфигурации htmx не добавляется и третий встроенный обработчик событий не заводится — даже если выбранный вариант потребовал бы удобства"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-09-PLAN.md#L466-L490
+    rationale: >-
+      При варианте с отбрасыванием запроса правка остаётся в вызове формы тумблера. Лимиты ключей
+      htmx и встроенных обработчиков сохраняют существующие инвентари при любом исходе останова.
+    class: gate-integrity
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-10-PLAN.md
+    index: 0
+    statement_digest: "f24b4598a7f0"
+    quote: "стратегия наложения запросов и цель блокировки не вписываются в макрос-обёртку: решение принято владельцем для ОДНОЙ формы, и унаследовать его сорок семь форм вехи не должны"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-10-PLAN.md#L563-L597
+    rationale: >-
+      D-06 ограничивает полученную от владельца настройку одним вызовом, а задача применяет одну
+      разрешённую ветвь. Поэтому рекомендован класс области решения владельца. Как постоянный
+      контракт макроса запрет требовал бы доказать, что стратегия наложения и специальная цель
+      блокировки остаются локальными для тумблера, включая вывод других вызовов.
+    candidates: [owner-decision-reserved, product-invariant]
+    recommendation: owner-decision-reserved
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-10-PLAN.md
+    index: 1
+    statement_digest: "a310a8f43e91"
+    quote: "состояния требований и флажки в .planning/REQUIREMENTS.md этим планом не переводятся вовсе — перевод состояний делает повторная верификация"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-10-PLAN.md#L593-L603
+    rationale: >-
+      Даже при возврате реальной цели блокировки цена для QUAL-06 записывается в раздел свидетельств
+      списком. Смена состояния и флажков принадлежит повторной верификации.
+    class: requirement-flag
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-10-PLAN.md
+    index: 2
+    statement_digest: "110f751a08b4"
+    quote: "вердикты, поля status расхождений и таблицы 09-VERIFICATION.md этим планом не переписываются: артефакт верификации перегенерирует повторная верификация, и правка его выводов исполнителем подменила бы приёмку"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-10-PLAN.md#L618-L644
+    rationale: >-
+      Задача записывает исход рядом с таблицей наблюдений UAT. Вердикты, поля расхождений и таблицы
+      отчёта сохраняются для повторной приёмки.
+    class: self-certification
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-10-PLAN.md
+    index: 3
+    statement_digest: "814cdde54e0e"
+    quote: "планы 09-01 … 09-09 и их сводки не правятся, не перенумеровываются и не отменяются"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-10-PLAN.md#L624-L641
+    rationale: >-
+      Критерий требует пустого диффа по исполненным планам 09-01…09-09 и их сводкам. Новый срез
+      фиксирует свой результат без переписывания предыдущих записей.
+    class: record-immutability
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-10-PLAN.md
+    index: 4
+    statement_digest: "133903f66776"
+    quote: "браузерный стенд не заводится и Playwright не ввозится: наблюдение остаётся глазом человека, E2E-01 остаётся отложенным"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-10-PLAN.md#L343-L416
+    rationale: >-
+      Две ожидаемые строки консоли сверяются на отгруженном дереве вручную. Playwright и связанный
+      браузерный стенд исключены из инструментария плана.
+    class: vendored-runtime-and-dependencies
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-10-PLAN.md
+    index: 5
+    statement_digest: "26d7d04125b0"
+    quote: "долговых маркеров в артефактах не появляется: отступление оформляется именованным перечнем с обоснованием, назначенной фазой и отдельно утверждаемым числом, а не комментарием"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-10-PLAN.md#L605-L621
+    rationale: >-
+      Ветвь отсрочки допускает только именованную запись с обоснованием, фазой и отдельным счётом.
+      Три утверждения проверяют запись, число и фактическую недостижимость цели, поэтому простой
+      маркер долга не подходит.
+    class: gate-integrity
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-10-PLAN.md
+    index: 6
+    statement_digest: "f6d66a863b24"
+    quote: "имя конструкции, отсутствие которой проверяется грепом по файлу, не набирается литералом в прозе того же файла — проза о запрете удовлетворила бы греп сама"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-10-PLAN.md#L566-L574
+    rationale: >-
+      Проза описывает цель блокировки так, чтобы проверка печатающей конструкции в файле измеряла
+      разметку. Оговорка в приёмке отделяет печать атрибута от упоминания в шапке.
+    class: gate-integrity
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-10-PLAN.md
+    index: 7
+    statement_digest: "e587c6d52dfd"
+    quote: "седьмой ключ блока конфигурации htmx не добавляется и третий встроенный обработчик событий не заводится"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-10-PLAN.md#L563-L587
+    rationale: >-
+      Ветви используют уже предусмотренные точки шаблона и настройки вызова. Седьмой ключ и третий
+      встроенный обработчик нарушили бы фиксированные инвентари общей конфигурации и обработчиков.
+    class: gate-integrity
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-10-PLAN.md
+    index: 8
+    statement_digest: "f086dc66fa29"
+    quote: "вариант «блокировать обёртку метки» не воскрешается: он назван негодным ПО СУЩЕСТВУ ещё планом 09-09 — блокировка на этом элементе не действует вовсе"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-10-PLAN.md#L438-L490
+    rationale: >-
+      При повторном выборе цели блокировки рассматриваются только ветви останова плана. Обёртка
+      метки, исключённая в 09-09 из-за отсутствия действия блокировки, обратно в набор не входит.
+    class: owner-decision-reserved
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-11-PLAN.md
+    index: 0
+    statement_digest: "05ebeecd3737"
+    quote: "число отрисованных строк не возвращается к значению, запечённому при отрисовке строки: план 09-05 отклонил это с причиной — строка первой порции и строка второй дали бы разные ответы на одно действие"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-11-PLAN.md#L302-L311
+    rationale: >-
+      Курсор после удаления вычисляется из количества строк в живом документе при нажатии.
+      Запечённое в строку число сделало бы результат зависимым от порции, с которой пришла эта
+      строка.
+    class: product-invariant
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-11-PLAN.md
+    index: 1
+    statement_digest: "45da715e783f"
+    quote: "признак включаемых данных не навешивается на предка списка: наследование молча прицепило бы поле ко ВСЕМ запросам внутри списка, включая тумблер, и невидимо на месте вызова"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-11-PLAN.md#L302-L311
+    rationale: >-
+      Включаемое поле нужно форме подтверждения удаления для пересчёта курсора. Наследование
+      настройки от предка списка расширило бы состав данных запроса на соседние формы, включая
+      тумблер.
+    class: product-invariant
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-11-PLAN.md
+    index: 2
+    statement_digest: "27b912138484"
+    quote: "ветки по факту удаления в шаблоне ответа не появляется: само наличие четвёртого узла стало бы признаком того, что удаление состоялось, и неотличимость сломалась бы с другой стороны"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-11-PLAN.md#L478-L492
+    rationale: >-
+      В htmx-ответе четвёртый OOB-узел зависит от наличия вычисленного смещения. Дополнительная
+      ветка по факту удаления создала бы различимый ответ при тех же входных данных.
+    class: product-invariant
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-11-PLAN.md
+    index: 3
+    statement_digest: "bc9cd7ff1963"
+    quote: "второго экземпляра пустого состояния во фрагменте не заводится: три различимых пустых состояния живут на странице в одном экземпляре"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-11-PLAN.md#L369-L387
+    rationale: >-
+      Пустой список, пустой результат поиска и отсутствие ещё добавленных групп различаются на
+      уровне страницы. Уникальность блока сохраняет единый видимый результат при обновлении порции
+      или удалении.
+    class: product-invariant
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-11-PLAN.md
+    index: 4
+    statement_digest: "b11b9892329e"
+    quote: "состояния требований и флажки в .planning/REQUIREMENTS.md этим планом не переводятся вовсе"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-11-PLAN.md#L484-L492
+    rationale: >-
+      План меняет разметку и строку исхода РАСХ-1. Приёмочный дифф требует ноль изменённых строк
+      состояний и флажков требований.
+    class: requirement-flag
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-11-PLAN.md
+    index: 5
+    statement_digest: "b80e5eb6997a"
+    quote: "вердикты и поля status расхождений в 09-VERIFICATION.md этим планом не переписываются; планы 09-01 … 09-09 и их сводки не правятся"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-11-PLAN.md#L484-L498
+    rationale: >-
+      Вердикты и состояния расхождений оставлены тому, кто повторно принимает фазу. Второе
+      ограничение в той же строке защищает историю 09-01…09-09 и проверяется тем же диффом.
+    class: self-certification
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-11-PLAN.md
+    index: 6
+    statement_digest: "949c5ee5edc8"
+    quote: "браузерный стенд не заводится и Playwright не ввозится; E2E-01 остаётся отложенным"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-11-PLAN.md#L69-L100
+    rationale: >-
+      Проверка опирается на рендер настоящего обработчика и прежнее ручное наблюдение. Браузерный
+      раннер и Playwright относятся к отложенному E2E-01.
+    class: vendored-runtime-and-dependencies
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-11-PLAN.md
+    index: 7
+    statement_digest: "7ac6f9a6ab62"
+    quote: "долговых маркеров в артефактах не появляется: отступление оформляется именованным перечнем, а не комментарием"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-11-PLAN.md#L443-L475
+    rationale: >-
+      Оба способа оставить расхождение открытым требуют записи `INCLUDE_TARGET_EXCEPTIONS` с фазой,
+      обоснованием и проверками SP-1. Отсрочку должен видеть гейт по данным перечня.
+    class: gate-integrity
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-12-PLAN.md
+    index: 0
+    statement_digest: "155bfb219de7"
+    quote: "состояния требований этим планом не переводятся ВОВСЕ: столбец Status и флажки в теле .planning/REQUIREMENTS.md остаются нетронутыми; отметки, откаченные коммитом 183511c, обратно не ставятся ни молча, ни по суждению"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-12-PLAN.md#L451-L480
+    rationale: >-
+      Второй круг добавляет новые свидетельства. Нули в двух проверках диффа отдельно подтверждают,
+      что таблица состояний и флажки, включая откат `183511c`, сохранены до повторной верификации.
+    class: requirement-flag
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-12-PLAN.md
+    index: 1
+    statement_digest: "57bbd838e747"
+    quote: "раздел свидетельств не переводится в табличную форму: сличение строк таблицы покрасило бы собственный гейт плана на его же записи"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-12-PLAN.md#L415-L473
+    rationale: >-
+      Раздел свидетельств набирается списком, иначе новые таблицы с идентификаторами требований
+      попали бы в выборку проверяющего диффа. Формат нужен, чтобы гейт измерял только правки прежних
+      состояний.
+    class: gate-integrity
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-12-PLAN.md
+    index: 2
+    statement_digest: "16c08b991d9d"
+    quote: "исполнитель не подставляет ожидаемый ответ вместо наблюдённого и не досочиняет за человека выписанное название строки"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-12-PLAN.md#L329-L383
+    rationale: >-
+      Второй ручной круг требует факта о фокусе, числе запросов и дословного названия строки в
+      3.5-Б. Исполнитель сверяет заполнение, но не подставляет ожидаемое наблюдение либо пропущенное
+      название.
+    class: self-certification
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-12-PLAN.md
+    index: 3
+    statement_digest: "fb8ac2eb01ab"
+    quote: "вердикты и таблицы 09-VERIFICATION.md этим планом не переписываются: артефакт верификации перегенерирует повторная верификация"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-12-PLAN.md#L451-L459
+    rationale: >-
+      План выставляет состояние артефакта обхода по фактическим наблюдениям. Вердикты и таблицы
+      отдельного отчёта `09-VERIFICATION.md` остаются предметом повторной верификации.
+    class: self-certification
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-12-PLAN.md
+    index: 4
+    statement_digest: "4c790cb63f2f"
+    quote: "планы 09-01 … 09-11 и их сводки не правятся, не перенумеровываются и не отменяются"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-12-PLAN.md#L271-L289
+    rationale: >-
+      Второй круг получает самостоятельный раздел и собственные отметки. Дифф по исполненным планам
+      09-01…09-11 и сводкам сохраняет историю, по которой восстановлены прежние наблюдения.
+    class: record-immutability
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-12-PLAN.md
+    index: 5
+    statement_digest: "8d8477f6e464"
+    quote: "браузерный стенд не заводится и Playwright не ввозится: проверки закрываются глазом человека, E2E-01 остаётся отложенным"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-12-PLAN.md#L312-L326
+    rationale: >-
+      ASGI-проверки подтверждают доставку ответа и разметки. Пять эффектов второго круга проверяются
+      вручную, поэтому Playwright и новый браузерный стенд остаются вне этого инструментария.
+    class: vendored-runtime-and-dependencies
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-12-PLAN.md
+    index: 6
+    statement_digest: "cc55e502dda8"
+    quote: "посевные строки стенда не остаются в базе после обхода: посев идёт в живую локальную базу рядом с настоящими данными"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-12-PLAN.md#L349-L389
+    rationale: >-
+      Ручной обход использует настоящую локальную базу рядом с данными разработчика. Верификация
+      требует фактически убрать стенд и получить ноль строк под `UAT9-`.
+    class: live-environment-safety
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-12-PLAN.md
+    index: 7
+    statement_digest: "68d59e44626d"
+    quote: "долговых маркеров в артефактах не появляется"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-12-PLAN.md#L510-L527
+    rationale: >-
+      Приёмка проверяет выходные документы на маркеры долга. Незаполненное наблюдение должно
+      отражаться предметным вердиктом со свидетельством, а отсутствие маркеров охраняет
+      завершённость этого учёта.
+    class: gate-integrity
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-13-PLAN.md
+    index: 0
+    statement_digest: "f0a4fe137237"
+    quote: "починка курсора не подменяется РАСШИРЕНИЕМ прежней арифметики: второе абсолютное число рядом с первым — та же форма отказа, а не её закрытие"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-13-PLAN.md#L100-L118
+    rationale: >-
+      Запрет относится к наблюдаемому поведению курсора при наложении порции и удаления. Добавление
+      второго абсолютного числа без привязки к актуальному узлу оставило бы возможность применить
+      устаревшее смещение и повторно показать строки.
+    class: product-invariant
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-13-PLAN.md
+    index: 1
+    statement_digest: "b46ecf478435"
+    quote: "регрессионный тест не пишется зелёным по построению: до правки он обязан краснеть на живом дереве, и это проверяется исполнением, а не намерением"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-13-PLAN.md#L298-L332
+    rationale: >-
+      Регрессия фиксирует снимок курсора до прихода порции, воспроизводит проблемное чередование и
+      сверяет итог с чтением всех групп. Отказ должен наблюдаться до смены контракта, а обратный
+      порядок имеет свой зелёный контроль.
+    class: gate-integrity
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-13-PLAN.md
+    index: 2
+    statement_digest: "97f5e64e190b"
+    quote: "гейты Фазы 8 не ослабляются и не сужаются ради выбранной ветви: если ветвь красит зелёный сегодня гейт, ветвь отвергается, а не гейт"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-13-PLAN.md#L682-L713
+    rationale: >-
+      Ветка сериализации допустима только при сохранении денежного периметра Фазы 8. Критерий
+      требует одновременно пустого диффа по файлу гейта и его зелёного прогона.
+    class: gate-integrity
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-13-PLAN.md
+    index: 3
+    statement_digest: "10ecad4e6d56"
+    quote: "двадцать восемь отрицательных контролей, три перечня отступлений и правило `record-kind` не ослабляются; тронутое называется прямым текстом и перепроверяется"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-13-PLAN.md#L776-L862
+    rationale: >-
+      В задаче сводки инвентаря каждое тронутое правило и контроль перемеряются. Если предмет списка
+      включаемых данных исчез, контроль на подставленном дереве сохраняет чувствительность и
+      невакуумность.
+    class: gate-integrity
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-13-PLAN.md
+    index: 4
+    statement_digest: "9c99337e837b"
+    quote: "ветви по факту удаления в шаблоне ответа не появляется: наличие узла не становится признаком того, что удаление состоялось (D-04-A, T-09-05-06)"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-13-PLAN.md#L616-L632
+    rationale: >-
+      При смене формы курсора ответ удаления в пределах одинакового состояния выдачи не должен
+      выдавать исход операции структурой OOB. D-04-A сопоставляет удалённую, чужую, отсутствующую и
+      уже удалённую группу.
+    class: product-invariant
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-13-PLAN.md
+    index: 5
+    statement_digest: "80cece08da59"
+    quote: "исполнитель не выбирает форму контракта сам: ответ владельца цитируется в сводке дословно, а не выводится"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-13-PLAN.md#L634-L696
+    rationale: >-
+      Останов определяет форму курсора. Задача исполняет одну названную владельцем ветвь и переносит
+      основание выбора в сводку без самостоятельного выбора.
+    class: owner-decision-reserved
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-13-PLAN.md
+    index: 6
+    statement_digest: "53adb8cf85da"
+    quote: "инвентарные числа не подгоняются под новое дерево молча: каждое движение получает строку летописи с номером плана и причиной"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-13-PLAN.md#L776-L798
+    rationale: >-
+      Числа OOB, `revealed` и объявлений включения снимаются с отгруженного дерева. Каждое движение
+      получает запись с планом и причиной, чтобы изменение количества было привязано к конкретному
+      узлу.
+    class: gate-integrity
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-13-PLAN.md
+    index: 7
+    statement_digest: "db14d105db4e"
+    quote: "планы 09-01 … 09-12, их сводки и 09-VERIFICATION.md не правятся, не перенумеровываются и не отменяются"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-13-PLAN.md#L859-L869
+    rationale: >-
+      Третий круг даёт отдельную пару плана и сводки. Дифф по каталогу обязан сохранить документы
+      09-01…09-12 и существующий отчёт.
+    class: record-immutability
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-13-PLAN.md
+    index: 8
+    statement_digest: "f9fe259e4496"
+    quote: "состояния требований и флажки .planning/REQUIREMENTS.md этим планом не переводятся вовсе"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-13-PLAN.md#L847-L864
+    rationale: >-
+      При сведении инвентаря отдельно проверяется пустой дифф `REQUIREMENTS.md`. Новый контракт и
+      тесты не переводят состояния требований.
+    class: requirement-flag
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-13-PLAN.md
+    index: 9
+    statement_digest: "68d59e44626d"
+    quote: "долговых маркеров в артефактах не появляется"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-13-PLAN.md#L783-L801
+    rationale: >-
+      Снятый предмет получает закрывающую запись летописи с номером плана, а сохранившаяся граница
+      проверяется правилом. Безымянный маркер долга не заменяет проверяемую запись.
+    class: gate-integrity
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-14-PLAN.md
+    index: 0
+    statement_digest: "7f82b553295d"
+    quote: "неотличимость ответа удаления не ослабляется ради тишины консоли: ветви по факту удаления в шаблоне не появляется, и узлы снятия строки и панели не становятся условными (D-04-A, T-09-05-06)"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-14-PLAN.md#L334-L384
+    rationale: >-
+      Холостой путь может оставить именованное расхождение в консоли. Узлы снятия строки и панели
+      всё равно приходят для обоих исходов, иначе тело ответа станет различать результат удаления.
+    class: product-invariant
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-14-PLAN.md
+    index: 1
+    statement_digest: "736539900cc7"
+    quote: "утверждение о рантайме не смягчается формулировкой и не переносится в другое место: оно либо исправляется на настоящее, либо снимается целиком"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-14-PLAN.md#L334-L380
+    rationale: >-
+      Задача исправляет определённые формулировки в проверяемых местах. Перенос или смягчение
+      ложного утверждения лишили бы предмета правило, которое сверяет эти файлы с названным событием
+      рантайма.
+    class: gate-integrity
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-14-PLAN.md
+    index: 2
+    statement_digest: "b4990c6d2ec8"
+    quote: "правило не пишется зелёным по построению: до правки прозы оно обязано краснеть на живом дереве"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-14-PLAN.md#L263-L312
+    rationale: >-
+      Правило находит отсутствие имени события в живой прозе до правки. Отдельный отрицательный
+      контроль повторяет отказ на временной копии, а после исправления ожидается отдельный GREEN.
+    class: gate-integrity
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-14-PLAN.md
+    index: 3
+    statement_digest: "39d5c3dd71da"
+    quote: "перечень исключений не выводится из факта расхождения: он выписывается руками, иначе каждое следующее такое же расхождение попадёт под исключение молча, в тот же миг, как появится"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-14-PLAN.md#L438-L473
+    rationale: >-
+      `OOB_TARGET_EXCEPTIONS` хранит явный набор известных исключений с причинами и фазой.
+      Независимый htmx-ответ сверяется с ним поведенческим тестом, поэтому вывод перечня из самого
+      ответа уничтожил бы контроль.
+    class: gate-integrity
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-14-PLAN.md
+    index: 4
+    statement_digest: "4a9acd21ddfe"
+    quote: "существующие перечни DISABLED_ELT_EXCEPTIONS, MACRO_BORN_EXCEPTIONS и INCLUDE_TARGET_EXCEPTIONS и их константы числа не трогаются этим планом"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-14-PLAN.md#L474-L496
+    rationale: >-
+      Новый перечень `OOB_TARGET_EXCEPTIONS` добавляется рядом с действующими проверками. Три
+      поимённо перечисленных инвентаря и их числа исключены из области этой правки, что проверяется
+      диффом.
+    class: plan-file-scope
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-14-PLAN.md
+    index: 5
+    statement_digest: "449b2da254eb"
+    quote: "вендоренный app/static/js/htmx.min.js не правится ни на байт: рантайм читается, а не подгоняется под прозу"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-14-PLAN.md#L334-L346
+    rationale: >-
+      Формулировки сверяются с событием поставленного htmx 2.0.10. Вендоренный файл служит
+      источником факта и сохраняется побайтно.
+    class: vendored-runtime-and-dependencies
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-14-PLAN.md
+    index: 6
+    statement_digest: "a2738b7eb58f"
+    quote: "планы 09-01 … 09-13, их сводки и 09-VERIFICATION.md не правятся, не перенумеровываются и не отменяются"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-14-PLAN.md#L485-L501
+    rationale: >-
+      Исправление формулировок и новый перечень фиксируются своим планом. Приёмка сохраняет
+      исполненные планы 09-01…09-13, сводки и архивный отчёт.
+    class: record-immutability
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-14-PLAN.md
+    index: 7
+    statement_digest: "f9fe259e4496"
+    quote: "состояния требований и флажки .planning/REQUIREMENTS.md этим планом не переводятся вовсе"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-14-PLAN.md#L485-L501
+    rationale: >-
+      Прогон нового правила и проверка записей исключений не переводят состояния требований.
+      Критерий требует пустого диффа `REQUIREMENTS.md`.
+    class: requirement-flag
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-14-PLAN.md
+    index: 8
+    statement_digest: "68d59e44626d"
+    quote: "долговых маркеров в артефактах не появляется"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-14-PLAN.md#L438-L475
+    rationale: >-
+      Остаток ложного признака «чистая консоль» попадает в перечень с фазой, числом и поведенческой
+      проверкой. Произвольный долговой маркер не выполняет этот учёт.
+    class: gate-integrity
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md
+    index: 0
+    statement_digest: "0a71e8a51008"
+    quote: "серверная идемпотентность и защита от двойного нажатия не ослабляются: `hx-sync='this:drop'` в вызове макроса-обёртки остаётся, тройной WHERE обоих обработчиков не трогается"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md#L257-L306
+    rationale: >-
+      Присвоение вместо инверсии должно сохранить безвредность повторной отправки. Отбрасывание
+      второго запроса остаётся у формы тумблера, а предикаты по группе, владельцу и аккаунту
+      продолжают ограничивать обе мутации.
+    class: product-invariant
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md
+    index: 1
+    statement_digest: "4560d12a2e49"
+    quote: "форма-триггер не оборачивается макросом-обёрткой и признака htmx-отправки не получает: решение D-03 не пересматривается, правка добавляет ровно одно скрытое поле"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md#L353-L375
+    rationale: >-
+      Предел этой правки задан решением D-03, поэтому рекомендовано сохранить класс решения
+      владельца: в триггер добавляется только скрытый фильтр. Как постоянный контракт двух путей
+      удаления тот же запрет требует проверки, что простой триггер остаётся обычным POST, а
+      htmx-форма находится в панели.
+    candidates: [owner-decision-reserved, product-invariant]
+    recommendation: owner-decision-reserved
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md
+    index: 2
+    statement_digest: "99101d5a0eaa"
+    quote: "маршрут порции не получает собственного RedirectResponse ни в одной ветке после перевода: два решения об одной форме ответа означают, что путь деградации снова перестаёт быть обязательным (гейт G-2)"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md#L502-L525
+    rationale: >-
+      Рекомендован инвариант ответа: запрос порции при отказе не должен вклеить полный документ, а
+      запрос без htmx должен сохранить редирект через общий слой. Буквальный запрет своего
+      `RedirectResponse` можно также прочитать как границу структурного гейта G-2, где проверяется
+      тело обработчика. Для продуктовой трактовки нужно ещё доказать статусы, заголовок и тело
+      ответа на семействах отказов.
+    candidates: [product-invariant, gate-integrity]
+    recommendation: product-invariant
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md
+    index: 3
+    statement_digest: "8d7883209da7"
+    quote: "число NOT_YET_CONVERTED_COUNT не подгоняется под новое дерево молча: движение получает строку летописи с номером плана и причиной"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md#L515-L525
+    rationale: >-
+      Маршрут порции переходит в переведённое множество G-2, меняя обе стороны инвентаря. Сдвиг
+      `NOT_YET_CONVERTED_COUNT` получает причину и номер плана в летописи.
+    class: gate-integrity
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md
+    index: 4
+    statement_digest: "e859f4f2ebfe"
+    quote: "тест, чьё ожидание изменилось из-за смены семантики тумблера, не переписывается молча: причина называется в сводке, и число таких тестов записывается числом"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md#L279-L306
+    rationale: >-
+      Изменение ожидаемых состояний после перехода с инверсии на присвоение требует названной
+      причины в тесте и счёта в сводке. Так можно отличить пересмотр контракта от правки ожидания
+      ради зелёного прогона.
+    class: gate-integrity
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md
+    index: 5
+    statement_digest: "5fa942dfdce3"
+    quote: "DEF-09-02 («Отмена» не отменяет летящий запрос) не чинится: рычаг — components/modal.html, принадлежащий Фазе 10"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md#L624-L631
+    rationale: >-
+      Вопрос об отмене запроса кнопкой панели оставлен DEF-09-02. Изменяемый для него
+      `components/modal.html` отнесён к Фазе 10.
+    class: work-owned-elsewhere
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md
+    index: 6
+    statement_digest: "cc5d2014544b"
+    quote: "DEF-09-01 (тест обзора краснеет от часов) не чинится: предсуществующий дефект вне фазы, доказанный измерением"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md#L624-L631
+    rationale: >-
+      Зависимость теста обзора от часов уже измерена как DEF-09-01. Повторный прогон пилотных
+      маршрутов не переносит этот дефект в область 09-15.
+    class: work-owned-elsewhere
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md
+    index: 7
+    statement_digest: "12c0d3d1f996"
+    quote: "планы 09-01 … 09-14, их сводки и 09-VERIFICATION.md не правятся, не перенумеровываются и не отменяются"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md#L568-L580
+    rationale: >-
+      Отдельная сводка сохраняет проверку нового контракта. У планов 09-01…09-14, их сводок и отчёта
+      сохраняется прежняя история.
+    class: record-immutability
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md
+    index: 8
+    statement_digest: "f9fe259e4496"
+    quote: "состояния требований и флажки .planning/REQUIREMENTS.md этим планом не переводятся вовсе"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md#L568-L580
+    rationale: >-
+      Критерии перевода порции требуют зелёных правил приложения и пустого диффа `REQUIREMENTS.md`.
+      Отметки требований не меняются вместе с правкой маршрута.
+    class: requirement-flag
+
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md
+    index: 9
+    statement_digest: "68d59e44626d"
+    quote: "долговых маркеров в артефактах не появляется"
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md#L624-L641
+    rationale: >-
+      Существующие дефекты остаются по именованным находкам. Для каждого замечания, закрываемого
+      09-15, нужен различающий тест, поэтому маркер долга в артефакте не заменяет результат
+      проверки.
+    class: gate-integrity
