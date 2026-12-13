@@ -122,6 +122,8 @@ PyYAML 6.0.3 закреплён в `uv.lock` и приходит транзит�
 
 import ast
 import copy
+import hashlib
+import json
 import re
 from collections import Counter
 from functools import lru_cache
@@ -4872,3 +4874,93 @@ def test_cens_additions(cens_review_union, tmp_path, capsys):
     old_path = _write_cens_plan(tmp_path, "23-01", "Изменённый первый запрет.", "Второй запрет.")
     assert tool.main(command) == 1
     assert str(old_path.relative_to(tmp_path)) + "#0" in capsys.readouterr().err
+
+
+def _cens_scope_answer(rows, *, scope_id=None, required=()):
+    counts = Counter(row["class"] for row in rows)
+    scope = {}
+    if scope_id is not None:
+        tuples = sorted((row["plan"], row["index"], row["statement_digest"], row["class"]) for row in rows)
+        digest = hashlib.sha256(
+            json.dumps(tuples, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+        scope = {
+            "scope_id": scope_id, "scope_phases": sorted({row["phase"] for row in rows}),
+            "scope_digest": digest,
+        }
+    return [
+        {
+            **scope, "decision_scope": name, "decision_branch": REQUIRE_ENFORCEMENT_BRANCH,
+            "decided_by": "Владелец", "decided_on": "2026-12-13",
+            "decision_basis": "Тестовый ответ", "decision_covers_prohibitions": counts[name],
+            "work_addressee": "Тестовый адресат",
+        } if name in required or name == "product-invariant" else {
+            **scope, "permit_scope": name, "permit_branch": PERMIT_CLASS_BRANCH,
+            "permitted_by": "Владелец", "permitted_on": "2026-12-13",
+            "permit_basis": "Тестовый ответ", "permit_covers_prohibitions": counts[name],
+            "permit_applies_to_phase": False, "permit_applies_to_milestone": False,
+        }
+        for name in sorted(PROHIBITION_CLASSES)
+    ]
+
+
+def test_cens_scopes(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(tool, "TREE_ROOT", tmp_path)
+    for phase in ("10", "23", "24"):
+        _write_cens_plan(tmp_path, f"{phase}-01", f"Запрет фазы {phase}.")
+    path = _seed_cens_registry(tmp_path)
+    capsys.readouterr()
+    document = tool.load_registry(path)
+    rows = document["rows"]
+    for row in rows:
+        row.update({"class": "gate-integrity", "disposition": "enforced"})
+    historic, current, future = ([row] for row in rows)
+    past = _cens_scope_answer(historic)
+    present = _cens_scope_answer(current, scope_id="23", required={"gate-integrity"})
+    later = _cens_scope_answer(future, scope_id="24")
+    decisions = past + present + later
+    reordered_document = {**document, "class_decisions": later[::-1] + past[::-1] + present[::-1]}
+    document["class_decisions"] = decisions
+    assert tool._branch_by_class(reordered_document) == tool._branch_by_class(document)
+    assert tool._branch_by_class(document)["gate-integrity"] == PERMIT_CLASS_BRANCH
+    assert tool._branch_by_class(document, phase="23")["gate-integrity"] == REQUIRE_ENFORCEMENT_BRANCH
+    assert tool._branch_by_class(document, phase="24")["gate-integrity"] == PERMIT_CLASS_BRANCH
+
+    outputs = []
+    for candidate in (document, reordered_document):
+        path.write_text(tool.dump_registry(candidate), encoding="utf-8")
+        assert tool.main(["--breakdown"]) == 0, capsys.readouterr().err
+        outputs.append(capsys.readouterr().out)
+    assert outputs[0] == outputs[1]
+
+    gate = next(item for item in present if item.get("decision_scope") == "gate-integrity")
+    position = decisions.index(gate)
+    permit_position = next(index for index, item in enumerate(decisions) if (
+        item.get("scope_id") == "24" and item.get("permit_scope") == "gate-integrity"
+    ))
+    for invalid, diagnostic in (
+        (past + later, "23"),
+        (decisions[:position] + decisions[position + 1:], "gate-integrity"),
+        (past + present[:-1] + later, "work-owned-elsewhere"),
+        (past + present + [{**item, "scope_phases": ["23"]} for item in later], "23"),
+        (past + present + [{**item, "scope_digest": "0" * 64} for item in later], "scope_digest"),
+        (past + present + [{**item, "scope_phases": ["24", "99"]} for item in later], "99"),
+        (decisions + [gate], "gate-integrity"),
+    ):
+        for order in (invalid, invalid[::-1]):
+            with pytest.raises(tool.CensusError, match=diagnostic):
+                tool._scoped_decisions({**document, "class_decisions": order})
+
+    for index, change, diagnostic in (
+        (position, {"decision_covers_prohibitions": True}, "covers_prohibitions"),
+        (position, {"decision_covers_prohibitions": 2}, "covers_prohibitions"),
+        (position, {"permit_scope": "gate-integrity"}, "поля"),
+        (position, {"scope_digest": None}, "scope_digest"),
+        (permit_position, {"permit_applies_to_milestone": True}, "permit_applies_to_milestone"),
+        (permit_position, {"permit_applies_to_phase": 0}, "permit_applies_to_phase"),
+    ):
+        invalid = decisions.copy()
+        invalid[index] = {**invalid[index], **change}
+        for order in (invalid, invalid[::-1]):
+            with pytest.raises(tool.CensusError, match=diagnostic):
+                tool._scoped_decisions({**document, "class_decisions": order})
