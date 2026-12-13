@@ -42,9 +42,14 @@ ASSET_REF_RE = re.compile(r'<(?:script|link)\b[^>]*?(?:src|href)="([^"]+)"', re.
 BLOCKED_ASSETS = ("/static/css/app.css", "/static/js/htmx.min.js", "/static/js/alpine.min.js")
 
 
+def parse_compose(source: str) -> dict:
+    """Прочитать Compose YAML, включая слияние якорей."""
+    return yaml.safe_load(source)
+
+
 def _web_argv() -> list[str]:
     """argv сервиса web из прод-компоуза (строковая и списковая форма command)."""
-    compose = yaml.safe_load(PROD_COMPOSE.read_text(encoding="utf-8"))
+    compose = parse_compose(PROD_COMPOSE.read_text(encoding="utf-8"))
     command = compose["services"]["web"]["command"]
     return command if isinstance(command, list) else shlex.split(command)
 

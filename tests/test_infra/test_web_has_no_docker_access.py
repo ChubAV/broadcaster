@@ -54,7 +54,8 @@ import sys
 from pathlib import Path
 
 import pytest
-import yaml
+
+from tests.test_pages.test_https_asset_scheme import parse_compose
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -140,7 +141,7 @@ SOCKET_NAMES = (
 
 
 def _load(name: str) -> dict:
-    return yaml.safe_load((REPO_ROOT / name).read_text(encoding="utf-8"))
+    return parse_compose((REPO_ROOT / name).read_text(encoding="utf-8"))
 
 
 def _service(compose: dict, name: str) -> dict:
@@ -269,7 +270,7 @@ def test_control_every_root_equivalent_spelling_reddens_the_rule(change):
         original = (REPO_ROOT / name).read_text(encoding="utf-8")
         anchor = "x-app-base: &app-base\n"
         assert anchor in original
-        compose = yaml.safe_load(original.replace(
+        compose = parse_compose(original.replace(
             anchor, anchor + "  volumes: [/var/run/docker.sock:/var/run/docker.sock]\n", 1
         ))
     else:
