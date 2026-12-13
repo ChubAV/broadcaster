@@ -48,6 +48,23 @@ rows:
       Ручной нормализатор ограничивает сообщение отказа константами и подавляет показ причины библиотеки. Это
       наблюдаемая граница сохранности номера для любого вызывающего пути, который может вывести исключение.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Текст PhoneError принадлежит закрытому набору и не переносит исходный номер или исключение парсера.
+      search: >-
+        rg -n 'PhoneError|PHONE_ERROR_MESSAGES|__cause__|__context__' tests/test_services/test_phone.py; сверены
+        MANUAL_REJECTED и проверка состава набора.
+      finding: >-
+        На выходе normalize_manual для каждой строки отказа утверждаются сообщение из закрытого набора, фиксированный
+        пример и пустые __cause__ и __context__, в том числе у неразбираемых букв и кода страны. Соседнее правило
+        фиксирует ровно четыре разные константы. Это проверка исключения на границе нормализатора.
+      disposition: enforced
+      rules:
+        - tests/test_services/test_phone.py::test_every_refusal_text_is_a_declared_constant_with_the_example
+        - tests/test_services/test_phone.py::test_the_refusal_texts_are_exactly_four_distinct_russian_constants
+      sites:
+        - tests/test_services/test_phone.py:1235
+        - tests/test_services/test_phone.py:1252
   - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-02-PLAN.md
     index: 1
     statement_digest: e642d63d3220
@@ -58,6 +75,32 @@ rows:
       Четыре условия задают допустимый ввод нормализатора до сохранения. Ручному пути положен отказ, автоисточник
       оставляет номер неизвестным на мусорном вводе по своей политике.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Местный номер без кода, номер с добавочным, ручной ввод длиннее 32 символов и результат с более чем
+        15 цифрами не сохраняются.
+      search: >-
+        rg -n 'local_only|extension_|exactly_32|33_chars|sixteen_digits|before_the_database' tests/test_services/test_phone.py
+        tests/test_application/test_account_phone_writer.py; прочитаны обе таблицы нормализации и вызов общего
+        писателя.
+      finding: >-
+        Таблица ручного отказа проверяет точный PhoneError для местных вводов, двух форм добавочного, 33 символов
+        и 16 цифр. Та же корректная основа на 32 символах сохраняет E.164, тест границы подтверждает длины.
+        Для автопути 16 цифр и местные обрывки дают None, а тест писателя с местным вводом подтверждает ноль
+        операторов и прежнюю строку.
+      disposition: enforced
+      rules:
+        - tests/test_services/test_phone.py::test_a_number_typed_by_hand_is_refused_with_an_explanation
+        - tests/test_services/test_phone.py::test_a_number_typed_by_hand_is_normalized_to_e164
+        - tests/test_services/test_phone.py::test_the_length_boundary_rows_are_exactly_at_and_over_the_limit
+        - tests/test_services/test_phone.py::test_garbage_from_a_source_leaves_the_number_unknown
+        - tests/test_application/test_account_phone_writer.py::test_a_rejected_manual_text_raises_before_the_database_is_touched
+      sites:
+        - tests/test_services/test_phone.py:669
+        - tests/test_services/test_phone.py:513
+        - tests/test_services/test_phone.py:464
+        - tests/test_services/test_phone.py:182
+        - tests/test_application/test_account_phone_writer.py:212
   - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-03-PLAN.md
     index: 0
     statement_digest: 2769cd93c95f
@@ -68,6 +111,29 @@ rows:
       Ревизия и ORM должны допускать одинаковый номер в нескольких строках. Один SIM у разных мессенджеров и
       повторное подключение Telegram объясняют требуемое свойство схемы.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Ревизия и модель разрешают одному номеру принадлежать нескольким строкам аккаунтов.
+      search: >-
+        rg -n -i 'index_list|share_one_number|one_number_coexist|same_number_on_two|postgres' tests/test_migrations/test_0023_messenger_account_phone.py
+        tests/test_models/test_messenger_account_phone_check.py tests/test_pages/test_account_phone_form.py;
+        просмотрены миграционный посев, модельный flush и сохранение дубля через форму.
+      finding: >-
+        После upgrade 0023 две строки SQLite получают одинаковый номер и PRAGMA не видит индексов. Модельный
+        тест flush пропускает пару TG/WA с одним номером. Форма пропускает совпадение двух TG и показывает оба
+        аккаунта. Мера снята на SQLite.
+      disposition: partially-enforced
+      rules:
+        - tests/test_migrations/test_0023_messenger_account_phone.py::test_two_accounts_with_one_number_coexist_and_no_index_exists
+        - tests/test_models/test_messenger_account_phone_check.py::test_two_accounts_share_one_number
+        - tests/test_pages/test_account_phone_form.py::test_the_same_number_on_two_accounts_makes_them_twins_without_a_refusal
+      sites:
+        - tests/test_migrations/test_0023_messenger_account_phone.py:343
+        - tests/test_models/test_messenger_account_phone_check.py:166
+        - tests/test_pages/test_account_phone_form.py:628
+      coverage_note: >-
+        Отдельная PostgreSQL-ветвь DDL 0023 не запускается этими тестами. Модельная проверка форм колонок сверяет
+        типы и nullable, не ограничения уникальности PostgreSQL.
   - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-03-PLAN.md
     index: 1
     statement_digest: ef93bdb2b532
@@ -79,6 +145,31 @@ rows:
       При переходе на 0023 старые строки сохраняют неизвестный номер и прежние credentials. Последующее заполнение
       специально отдано общему писателю, что задаёт поведение перехода и границу записи.
     class: product-invariant
+    evidence:
+      behavior: >-
+        0023 оставляет старые номера неизвестными, сохраняя исходные данные, а заполнение выполняет единый писатель.
+      search: >-
+        rg -n 'after_the_upgrade_every_account|upgrade_changes_no_existing|no_phone_write_outside|foreign_write_is_refused|named_boundary_of_the_guard'
+        tests/test_migrations tests/test_application; прочитаны данные посева, сверка строк и границы гейта
+        писателя.
+      finding: >-
+        Реальный upgrade на временной SQLite с посевом TG, WA и MAX оставляет все три пары NULL/0 и исходный
+        credentials MAX. Проверка снимка сравнивает остальные колонки до и после. Для последующей записи есть
+        анализ app и scripts и тест отказа чужих ORM-операций с сохранением строки после rollback.
+      disposition: partially-enforced
+      rules:
+        - tests/test_migrations/test_0023_messenger_account_phone.py::test_after_the_upgrade_every_account_is_unknown
+        - tests/test_migrations/test_0023_messenger_account_phone.py::test_the_upgrade_changes_no_existing_value
+        - tests/test_application/test_phone_single_writer_gate.py::test_no_phone_write_outside_the_writer_in_the_live_tree
+        - tests/test_application/test_phone_writer_runtime_guard.py::test_a_foreign_write_is_refused
+      sites:
+        - tests/test_migrations/test_0023_messenger_account_phone.py:243
+        - tests/test_migrations/test_0023_messenger_account_phone.py:265
+        - tests/test_application/test_phone_single_writer_gate.py:3891
+        - tests/test_application/test_phone_writer_runtime_guard.py:607
+      coverage_note: >-
+        Исполнена ветвь миграции SQLite. Проверки писателя имеют пределы для сырого SQL и драйверного соединения,
+        поэтому не доказывают исключительность всех возможных последующих записей.
   - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-04-PLAN.md
     index: 0
     statement_digest: 7e56a3b53d43
@@ -89,6 +180,33 @@ rows:
       D-11 задаёт результат для журналов приложения и воркеров: доступны идентификатор аккаунта и булев признак,
       а сам номер не выводится даже маской. AST и токенизатор служат средствами проверки этого поведения.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Журналы приложения и воркеров оставляют account_id и булев phone_set и не выводят номер даже маской.
+      search: >-
+        rg -n 'phone_set|live_tree|found_in_every_gate_tree|capture_log_carries_no_number|capture_writes_no_number|masked_in_the_rendered_line'
+        tests/test_phone_privacy_gate.py tests/test_pages/test_account_phone_form.py tests/test_routes/test_tg_user_auth.py
+        tests/test_worker/test_max_worker.py tests/test_logging_config.py; прочитаны проверки выхода события,
+        контроль обхода и формат JSON.
+      finding: >-
+        Гейт проверяет ненулевой обход Python и JS и отсутствие найденных выдач номера, синтетика доказывает
+        чувствительность в каждом из четырёх деревьев. Тест формы проверяет account_id, булев phone_set и отсутствие
+        цифр сохранённого номера в событии. Трасер structlog позднего защитного слоя утверждает, что при намеренно
+        поданном номере в JSON приходит маска, то есть абсолютный запрет маски на выходе этой ветви не выполняется.
+      disposition: partially-enforced
+      rules:
+        - tests/test_phone_privacy_gate.py::test_a_planted_number_line_is_found_in_every_gate_tree
+        - tests/test_phone_privacy_gate.py::test_no_number_reaches_a_python_log_call_in_the_live_trees
+        - tests/test_phone_privacy_gate.py::test_no_number_reaches_a_js_log_call_in_the_live_tree
+        - tests/test_pages/test_account_phone_form.py::test_the_number_reaches_neither_the_address_nor_the_notice_nor_the_log
+      sites:
+        - tests/test_phone_privacy_gate.py:5912
+        - tests/test_phone_privacy_gate.py:5336
+        - tests/test_phone_privacy_gate.py:5926
+        - tests/test_pages/test_account_phone_form.py:571
+      coverage_note: >-
+        Нет сквозного утверждения о полном отсутствии номера и маски для любого процесса и любой формы вывода,
+        в частности за пределом статического распознавания. Резервный runtime-слой проверяется на выдачу маски.
   - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-04-PLAN.md
     index: 1
     statement_digest: abc61a142e22
@@ -110,6 +228,34 @@ rows:
       Запрет задаёт сохранность ручного значения при последовательном заполнении и вклинивании другой сессии,
       а также прямо требует атомарного предиката в операторе автозаписи.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Автоматическая запись не затирает ручной номер последовательно и при вклинивании другой сессии. Запись
+        строится одним условным UPDATE.
+      search: >-
+        rg -n 'manual_number_survives|keeps_a_manual|every_position|read_check_write|_where_criteria|Update,
+        Select' tests/test_application; прочитаны тесты писателя, порядок операторов и стенд гонки.
+      finding: >-
+        Последовательная ручная запись остаётся с признаком True и даёт KEPT. Автовход мастера также сохраняет
+        ручную пару. Независимые сессии на файловой SQLite проверяют ручную запись во всех позициях относительно
+        операторов fill_reported_phone, а отрицание чтение-проверка-запись теряет её ровно в позиции 2. Счётчик
+        успешной ветви видит один Update.
+      disposition: partially-enforced
+      rules:
+        - tests/test_application/test_account_phone_writer.py::test_a_manual_number_survives_a_later_automatic_write
+        - tests/test_application/test_account_phone_writer.py::test_recording_keeps_a_manual_number
+        - tests/test_application/test_account_phone_race.py::test_the_production_writer_keeps_the_manual_number_in_every_position
+        - tests/test_application/test_account_phone_race.py::test_control_read_check_write_loses_the_manual_number_between_read_and_write
+        - tests/test_application/test_account_phone_writer.py::test_the_existence_probe_runs_only_after_an_update_that_touched_no_row
+      sites:
+        - tests/test_application/test_account_phone_writer.py:131
+        - tests/test_application/test_account_phone_writer.py:251
+        - tests/test_application/test_account_phone_race.py:270
+        - tests/test_application/test_account_phone_race.py:248
+        - tests/test_application/test_account_phone_writer.py:308
+      coverage_note: >-
+        Проверка типов операторов не проверяет дословный состав WHERE, в частности отдельный предикат ложности
+        ручного признака при действующем CHECK. Гонка измерена на SQLite для fill_reported_phone.
   - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-05-PLAN.md
     index: 1
     statement_digest: 218221cb5e54
@@ -121,6 +267,25 @@ rows:
       Признак источника виден пользователю и влияет на право следующей записи. Оба автоматических входа должны
       оставить его ложным при заполнении, а ручной вход указывает происхождение явно.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Автовходы сохраняют ложный признак, а ручное сохранение устанавливает True.
+      search: >-
+        rg -n 'never_marks_the_number_manual|raises_the_flag|phone_is_manual|phone.*WRITTEN' tests/test_application/test_account_phone_writer.py;
+        сверена подготовка существующей и новой строки, а также ручное сохранение после автоматического.
+      finding: >-
+        После WRITTEN обоих автоматических входов проверяется False в соответствующих строках. После ручной
+        записи поверх автоматического утверждается сохранённая пара (ручной E.164, True), а при KEPT мастера
+        ручной признак и значение остаются в БД и объекте.
+      disposition: enforced
+      rules:
+        - tests/test_application/test_account_phone_writer.py::test_an_automatic_writer_never_marks_the_number_manual
+        - tests/test_application/test_account_phone_writer.py::test_a_manual_write_replaces_an_automatic_number_and_raises_the_flag
+        - tests/test_application/test_account_phone_writer.py::test_recording_keeps_a_manual_number
+      sites:
+        - tests/test_application/test_account_phone_writer.py:266
+        - tests/test_application/test_account_phone_writer.py:144
+        - tests/test_application/test_account_phone_writer.py:251
   - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-06-PLAN.md
     index: 0
     statement_digest: 724177f1e8f3
@@ -131,6 +296,33 @@ rows:
       Обход общего модуля способен затереть ручное значение даже при корректном условном UPDATE внутри модуля.
       Запрет распространяется на реальную запись колонки, включая ORM, Core и SQL.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Номер и признак нельзя записать вне общего писателя через присваивание, Core UPDATE или сырой SQL.
+      search: >-
+        rg -n 'planted_phone_write|no_phone_write_outside|foreign_write_is_refused|raw_sql_form_has|named_boundary_of_the_guard'
+        tests/test_application; сверены правила обхода, синтетического SQL, исполнения отказа и измеренной границы.
+      finding: >-
+        AST-гейт видит подложенное присваивание и литеральный SQL, в app и scripts утверждает отсутствие находок
+        при ненулевом обходе. Матрица защиты при исполнении запускает чужие записи через ORM и Core, требует
+        отказ и прежнюю строку после rollback. Отдельная матрица сырого SQL сверяет для форм число статических
+        находок, включая нулевые.
+      disposition: partially-enforced
+      rules:
+        - tests/test_application/test_phone_single_writer_gate.py::test_a_planted_phone_write_outside_the_writer_reddens_the_gate
+        - tests/test_application/test_phone_single_writer_gate.py::test_no_phone_write_outside_the_writer_in_the_live_tree
+        - tests/test_application/test_phone_single_writer_gate.py::test_a_raw_sql_phone_write_in_a_string_constant_is_a_write
+        - tests/test_application/test_phone_writer_runtime_guard.py::test_a_foreign_write_is_refused
+        - tests/test_application/test_phone_single_writer_gate.py::test_a_raw_sql_form_has_its_measured_static_verdict
+      sites:
+        - tests/test_application/test_phone_single_writer_gate.py:3248
+        - tests/test_application/test_phone_single_writer_gate.py:3891
+        - tests/test_application/test_phone_single_writer_gate.py:4502
+        - tests/test_application/test_phone_writer_runtime_guard.py:607
+        - tests/test_application/test_phone_single_writer_gate.py:4297
+      coverage_note: >-
+        Защита при исполнении имеет измеренные границы для текстового SQL и прямого DBAPI. Статический канал
+        сырого SQL зависит от формы исходника и не заменяет ограничение для всех записей в базе.
   - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-06-PLAN.md
     index: 1
     statement_digest: d993d03b3bef
@@ -153,6 +345,26 @@ rows:
       Упоминание отвергнутого варианта объясняет, почему вход не переинтерпретируется как международный через
       00.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Ручной вход, разобранный как код 7 с ведущим нулём национальной части, отклоняется с PHONE_ERROR_NOT_A_NUMBER.
+        Ведущий 00 не преобразуется в международный плюс.
+      search: >-
+        rg -n 'cr01_|00_prefix|italian_leading_zero' tests/test_services/test_phone.py; сверены отдельный трасер
+        и обе параметризации ручного ввода.
+      finding: >-
+        Трасер проверяет точный текст отказа для британского ввода с 00. Таблица повторяет это для Украины,
+        Турции и США, локальных вводов с нулём и явного +7 с нулём. Положительная строка Италии проверяет, что
+        ведущий ноль другой зоны сохраняется.
+      disposition: enforced
+      rules:
+        - tests/test_services/test_phone.py::test_a_number_typed_with_the_00_prefix_is_refused_not_saved_as_plus_seven_zero
+        - tests/test_services/test_phone.py::test_a_number_typed_by_hand_is_refused_with_an_explanation
+        - tests/test_services/test_phone.py::test_a_number_typed_by_hand_is_normalized_to_e164
+      sites:
+        - tests/test_services/test_phone.py:528
+        - tests/test_services/test_phone.py:669
+        - tests/test_services/test_phone.py:513
   - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-07-PLAN.md
     index: 1
     statement_digest: 631bc633223f
@@ -164,6 +376,26 @@ rows:
       Запрет фиксирует условия принятия номера и контракт вывода ошибок: сохранение критерия возможности, четырёх
       объявленных текстов и отсутствия переданного номера в сообщении.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Модуль не зовёт валидатор действительности, а отказ использует четыре закрытых сообщения без пользовательского
+        ввода и библиотечной причины.
+      search: >-
+        rg -n 'FORBIDDEN_CALLS|never_asks_validity|PHONE_ERROR_MESSAGES|__cause__|__context__' tests/test_services/test_phone.py;
+        проверены AST-правило и обе проверки текста отказа.
+      finding: >-
+        Правило AST перечисляет прямые вызовы и утверждает отсутствие is_valid_number. Перебор отказов проверяет
+        объявленный текст с фиксированным примером и пустыми причиной и контекстом, а отдельное утверждение
+        фиксирует четыре разные константы.
+      disposition: enforced
+      rules:
+        - tests/test_services/test_phone.py::test_the_module_is_pure_and_never_asks_validity
+        - tests/test_services/test_phone.py::test_every_refusal_text_is_a_declared_constant_with_the_example
+        - tests/test_services/test_phone.py::test_the_refusal_texts_are_exactly_four_distinct_russian_constants
+      sites:
+        - tests/test_services/test_phone.py:1356
+        - tests/test_services/test_phone.py:1235
+        - tests/test_services/test_phone.py:1252
   - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-07-PLAN.md
     index: 2
     statement_digest: ef38ad890cc8
@@ -175,6 +407,23 @@ rows:
       При изменении порога автопути эти допустимые входы должны оставаться пригодными для хранения, включая
       Fragment с вердиктом TOO_SHORT и семизначные номера двух названных зон.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Автопуть принимает Fragment и самые короткие названные номера Ниуэ и Токелау при пороге семь цифр.
+      search: >-
+        rg -n 'fragment_string|fragment_int_12_digits|seven_digits|example_number_of_the_metadata' tests/test_services/test_phone.py;
+        прочитаны таблицы и сторож метаданных.
+      finding: >-
+        Параметризация сравнивает точный E.164 Fragment для строки и целого и семизначных строк двух зон. Дополняющий
+        перебор подтверждает сохранность каждого географического и негеографического образца используемых типов
+        в установленных метаданных.
+      disposition: enforced
+      rules:
+        - tests/test_services/test_phone.py::test_a_reported_number_is_normalized_to_e164
+        - tests/test_services/test_phone.py::test_every_example_number_of_the_metadata_is_still_accepted_from_a_source
+      sites:
+        - tests/test_services/test_phone.py:139
+        - tests/test_services/test_phone.py:399
   - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-08-PLAN.md
     index: 0
     statement_digest: c9acb4dbacc1
@@ -186,6 +435,28 @@ rows:
       Порядок UPDATE и пробы определяет атомарность автозаписи. Проба классифицирует исход нулевого обновления,
       поэтому запрет действует и после внедрения нового MISSING.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Проверка существования выполняется после нулевого условного UPDATE и лишь выдаёт KEPT или MISSING.
+      search: >-
+        rg -n 'existence_probe|Update, Select|missing_account|_where_criteria|compare(.*exists' tests/test_application;
+        прочитаны счётчик операторов, проверка удалённой строки и опыт с гонкой.
+      finding: >-
+        Сбор операторов на трёх свежих посевах проверяет WRITTEN с одним Update и KEPT/MISSING с Update перед
+        Select. Отдельный тест MISSING на несуществующем id с валидным номером оставляет посеянную строку прежней,
+        гонка подтверждает отсутствие потери ручного значения.
+      disposition: partially-enforced
+      rules:
+        - tests/test_application/test_account_phone_writer.py::test_the_existence_probe_runs_only_after_an_update_that_touched_no_row
+        - tests/test_application/test_account_phone_writer.py::test_an_automatic_write_to_a_missing_account_is_named_missing
+        - tests/test_application/test_account_phone_race.py::test_the_production_writer_keeps_the_manual_number_in_every_position
+      sites:
+        - tests/test_application/test_account_phone_writer.py:308
+        - tests/test_application/test_account_phone_writer.py:292
+        - tests/test_application/test_account_phone_race.py:270
+      coverage_note: >-
+        Список типов и итоги трёх посевов не исследуют выражение exists или точный WHERE UPDATE и не измеряют
+        все возможные пути вызова вне session.execute.
   - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-08-PLAN.md
     index: 1
     statement_digest: 71a6ad3c5d39
@@ -259,6 +530,26 @@ rows:
       Ограничение конкретизирует прежний контракт нормализатора при закрытии WR-06 и WR-07: опираться на признаки
       разбора, не добавлять сообщений и не раскрывать ввод через отказ.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Валидация основана на результатах с причинами, без проверки действительности и голой возможности. Четыре
+        отказа не раскрывают ввод.
+      search: >-
+        rg -n 'FORBIDDEN_CALLS|never_asks_validity|is_possible_number_for_type_with_reason|refusal_text|__context__'
+        tests/test_services/test_phone.py; проверены вызовы, отказные параметризации и состав констант.
+      finding: >-
+        AST-тест требует parse и проверку возможности по типу с причиной и запрещает прямые вызовы is_valid_number,
+        is_possible_number и is_possible_number_for_type. Два правила закрепляют четыре разных сообщения, отсутствие
+        причины и контекста и фиксированный пример для отказов.
+      disposition: enforced
+      rules:
+        - tests/test_services/test_phone.py::test_the_module_is_pure_and_never_asks_validity
+        - tests/test_services/test_phone.py::test_every_refusal_text_is_a_declared_constant_with_the_example
+        - tests/test_services/test_phone.py::test_the_refusal_texts_are_exactly_four_distinct_russian_constants
+      sites:
+        - tests/test_services/test_phone.py:1356
+        - tests/test_services/test_phone.py:1235
+        - tests/test_services/test_phone.py:1252
   - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-11-PLAN.md
     index: 1
     statement_digest: 58f24a6bff03
@@ -270,6 +561,28 @@ rows:
       Перечень задаёт допустимые результаты на двух входах. Автопуть принимает перечисленные международные номера,
       включая Fragment, и образцы метаданных, ручная политика для Fragment и префикса 00 строже.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Автовход принимает Fragment, Ниуэ, Токелау, Узбекистан, Казахстан и образцы метаданных. Ручной Fragment
+        с плюсом и префикс 00 получают отказ.
+      search: >-
+        rg -n 'fragment_|seven_digits|uzbekistan|kazakhstan|example_number_of_the_metadata|cr01_00_prefix' tests/test_services/test_phone.py;
+        открыты таблицы и сбор образцов.
+      finding: >-
+        Автотаблица сравнивает E.164 всех перечисленных классов, а перебор из более тысячи образцов тестирует
+        точный E.164 географических и негеографических номеров. Ручная таблица проверяет PhoneError для Fragment
+        с плюсом и четырёх вводов 00, включая отдельный трасер.
+      disposition: enforced
+      rules:
+        - tests/test_services/test_phone.py::test_a_reported_number_is_normalized_to_e164
+        - tests/test_services/test_phone.py::test_every_example_number_of_the_metadata_is_still_accepted_from_a_source
+        - tests/test_services/test_phone.py::test_a_number_typed_by_hand_is_refused_with_an_explanation
+        - tests/test_services/test_phone.py::test_a_number_typed_with_the_00_prefix_is_refused_not_saved_as_plus_seven_zero
+      sites:
+        - tests/test_services/test_phone.py:139
+        - tests/test_services/test_phone.py:399
+        - tests/test_services/test_phone.py:669
+        - tests/test_services/test_phone.py:528
   - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-11-PLAN.md
     index: 2
     statement_digest: 79801a0c2ec8
@@ -286,6 +599,28 @@ rows:
       - owner-decision-reserved
       - product-invariant
     recommendation: owner-decision-reserved
+    evidence:
+      behavior: >-
+        Предложение О-5 (б) не применяется. Если считать остаток самостоятельным продуктовым контрактом, автопуть
+        сохраняет допуск TOO_SHORT вне зоны 7 без особого правила для Fragment.
+      search: >-
+        rg -n 'TOO_SHORT|REPORTED_ACCEPTED|owner_named_before_execution|module_header_names_the_auto_path_boundary'
+        tests/test_services/test_phone.py; прочитаны генератор выборок, проверки шапки и таблица принятия.
+      finding: >-
+        Тест выбора О-5 утверждает три отказа и один принятый Fragment. Правило шапки пересчитывает фактически
+        принятые TOO_SHORT на одном хвосте цифр на код и длину и сверяет число с документацией. В принятой таблице
+        есть специально одобренные варианты Fragment, а упомянутые в плане остаточные обрывки в неё не внесены.
+      disposition: partially-enforced
+      rules:
+        - tests/test_services/test_phone.py::test_the_auto_path_refuses_what_the_owner_named_before_execution
+        - tests/test_services/test_phone.py::test_the_module_header_names_the_auto_path_boundary_with_its_measurement
+      sites:
+        - tests/test_services/test_phone.py:211
+        - tests/test_services/test_phone.py:341
+      coverage_note: >-
+        Сверка числа с документацией не утверждает принятие каждого допустимого TOO_SHORT и не запрещает частное
+        ответвление для Fragment. Отдельного тестового утверждения об исключении всех остаточных входов из REPORTED_ACCEPTED
+        нет.
   - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-12-PLAN.md
     index: 0
     statement_digest: 8c9dbb11355e
@@ -350,6 +685,31 @@ rows:
       Порядок проверки членства меняет наблюдаемый исход на мусоре и побочные эффекты для других ожидающих объектов.
       Проверка должна отклонить чужой объект до нормализации, оставив ожидающего члена без SQL и flush на мусоре.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Проверка членства отвергает чужой объект до нормализации, без SQL или flush. Ожидающий вставки член
+        с мусором не сбрасывается.
+      search: >-
+        rg -n 'never_added_to_the_session|outside_this_session|pending_member|normalize_reported.*(mock|spy|raise)|setattr(.*flush'
+        tests/test_application; прочитаны помеченные сценарии проверки членства и подмена flush в тесте второй
+        линии.
+      finding: >-
+        Отдельные проверки подают валидный и мусорный ввод не добавленному объекту и валидный ввод отсоединённому
+        и чужому объектам. Они требуют ValueError, ноль вызовов execute и сохранность соответствующего состояния.
+        На pending-члене с None тест требует UNPARSEABLE, ноль execute и отсутствие id, что обнаруживает ранний
+        flush ожидающей вставки.
+      disposition: partially-enforced
+      rules:
+        - tests/test_application/test_account_phone_writer.py::test_recording_an_account_never_added_to_the_session_raises
+        - tests/test_application/test_account_phone_writer.py::test_recording_an_account_outside_this_session_raises
+        - tests/test_application/test_account_phone_writer.py::test_recording_garbage_for_a_pending_member_issues_nothing
+      sites:
+        - tests/test_application/test_account_phone_writer.py:344
+        - tests/test_application/test_account_phone_writer.py:372
+        - tests/test_application/test_account_phone_writer.py:417
+      coverage_note: >-
+        В отказной ветви тесты не следят за вызовом normalize_reported и не считают каждый вызов flush. Они
+        закрепляют наблюдаемые отказы и отсутствие раннего сброса для ожидающего члена на None.
   - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-15-PLAN.md
     index: 0
     statement_digest: c80b8bbebcf8
@@ -391,6 +751,26 @@ rows:
       При добавлении правил зарубежной зоны план запрещает менять способы валидации и контракт ошибок. В частности,
       допустима проверка причин по типам, а голый булев предикат, новый текст и вывод исходного ввода запрещены.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Общая или по типу булева возможность и действительность не вызываются, а отказ остаётся одним из четырёх
+        фиксированных сообщений без ввода.
+      search: >-
+        rg -n 'FORBIDDEN_CALLS|type_with_reason|pure_and_never_asks|refusal_text|__context__' tests/test_services/test_phone.py;
+        сверены AST-контроль и проверка исключений после правила чужих зон.
+      finding: >-
+        AST проверяет наличие проверки по типу с причиной и отсутствие трёх прямых запрещённых вызовов. Параметризация
+        включает новые отказы WR-09 и требует объявленный текст с фиксированным примером и без причины и контекста.
+        Отдельно проверяется точный кортеж четырёх констант.
+      disposition: enforced
+      rules:
+        - tests/test_services/test_phone.py::test_the_module_is_pure_and_never_asks_validity
+        - tests/test_services/test_phone.py::test_every_refusal_text_is_a_declared_constant_with_the_example
+        - tests/test_services/test_phone.py::test_the_refusal_texts_are_exactly_four_distinct_russian_constants
+      sites:
+        - tests/test_services/test_phone.py:1356
+        - tests/test_services/test_phone.py:1235
+        - tests/test_services/test_phone.py:1252
   - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-16-PLAN.md
     index: 1
     statement_digest: 5efd0067d33f
@@ -408,6 +788,28 @@ rows:
       - product-invariant
       - owner-decision-reserved
     recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Ручной вход принимает каждый образец метаданных четырёх типов аккаунта, сохраняя правило О-7 (а), при
+        котором остаток Германии и Израиля не становится нормой.
+      search: >-
+        rg -n 'account_type_example|ACCOUNT_NUMBER_TYPES|MANUAL_ACCEPTED|MANUAL_BOUNDARY_EXAMPLES|manual_path_names_its_extra_digit_boundary'
+        tests/test_services/test_phone.py; прочитаны сторож приёма, таблица и сверка остатка.
+      finding: >-
+        Сторож для регионов и типов из ACCOUNT_NUMBER_TYPES сравнивает результат normalize_manual с E.164 для
+        каждого международного образца и требует минимум 800 образцов. Правило пункта 5 заново считает остаток
+        и сверяет документированные причины и регионы, включая DE и IL.
+      disposition: partially-enforced
+      rules:
+        - tests/test_services/test_phone.py::test_every_account_type_example_number_of_the_metadata_is_accepted_by_hand
+        - tests/test_services/test_phone.py::test_the_manual_path_names_its_extra_digit_boundary_with_its_measurement
+      sites:
+        - tests/test_services/test_phone.py:1155
+        - tests/test_services/test_phone.py:1042
+      coverage_note: >-
+        Утверждения не сравнивают множество принятых тестовых строк с полным остатком перебора и не доказывают
+        отсутствие любой мыслимой альтернативной реализации О-7 (б). Сторож образцов не обобщает результат на
+        все настоящие номера.
   - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-16-PLAN.md
     index: 2
     statement_digest: ccc669d6b4e7
@@ -423,6 +825,29 @@ rows:
       - plan-file-scope
       - product-invariant
     recommendation: plan-file-scope
+    evidence:
+      behavior: >-
+        Если запрет считать контрактом автопути, он сохраняет отказы и приём по О-5 (а) после изменения текста
+        IN-08.
+      search: >-
+        rg -n 'owner_named_before_execution|never_stores_a_verdict|module_header_names_the_auto_path|REPORTED_ACCEPTED|REPORTED_REFUSED'
+        tests/test_services/test_phone.py; прочитаны целевой тест, генератор и проверка шапки.
+      finding: >-
+        На четырёх входах О-5 тест сравнивает весь вектор исходов, включая неизменный E.164 Fragment. Перебор
+        кодов и длин обнаруживает запрещённые принятые результаты, а тест шапки проверяет пересчёт статистики
+        принятых. Таблица отдельно утверждает точный E.164 для названных положительных входов.
+      disposition: partially-enforced
+      rules:
+        - tests/test_services/test_phone.py::test_the_auto_path_refuses_what_the_owner_named_before_execution
+        - tests/test_services/test_phone.py::test_the_auto_path_never_stores_a_verdict_the_owner_refused
+        - tests/test_services/test_phone.py::test_a_reported_number_is_normalized_to_e164
+      sites:
+        - tests/test_services/test_phone.py:211
+        - tests/test_services/test_phone.py:305
+        - tests/test_services/test_phone.py:139
+      coverage_note: >-
+        Сохранение исходов в проверенной выборке не устанавливает равенство функции и таблиц прежней редакции
+        для всех входов. Действующего общего сравнения версий в tests/ с базой этого плана не найдено.
   - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-17-PLAN.md
     index: 0
     statement_digest: ee5d5feae11c
@@ -493,6 +918,32 @@ rows:
       - product-invariant
       - plan-file-scope
     recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Проверка членства сохраняет приоритет перед нормализацией и не вызывает SQL или flush. Отдельная линия
+        после flush сообщает отсутствие id.
+      search: >-
+        rg -n 'names_its_own_cause|never_added_to_the_session|outside_this_session|pending_member|normalize_reported.*(mock|spy|raise)'
+        tests/test_application; проверены обе константы и сценарии отказа с подменой сброса.
+      finding: >-
+        Тесты с валидным и мусорным входом для не добавленного объекта требуют первого ValueError и нулевого
+        execute, отдельные строки покрывают detached и foreign. Сторож ожидающей строки на None выявляет ранний
+        сброс по отсутствию id. Подменённый flush во второй линии даёт новый текст вместо ошибки членства и
+        ноль операторов.
+      disposition: partially-enforced
+      rules:
+        - tests/test_application/test_account_phone_writer.py::test_recording_an_account_never_added_to_the_session_raises
+        - tests/test_application/test_account_phone_writer.py::test_recording_an_account_outside_this_session_raises
+        - tests/test_application/test_account_phone_writer.py::test_recording_garbage_for_a_pending_member_issues_nothing
+        - tests/test_application/test_account_phone_writer.py::test_each_refusal_of_the_recorder_names_its_own_cause
+      sites:
+        - tests/test_application/test_account_phone_writer.py:344
+        - tests/test_application/test_account_phone_writer.py:372
+        - tests/test_application/test_account_phone_writer.py:417
+        - tests/test_application/test_account_phone_writer.py:444
+      coverage_note: >-
+        Для чужого объекта порядок вызова самого нормализатора и отсутствие любого вызова flush напрямую не
+        перехватываются. Тест второй линии подменяет flush и судит итог ошибки, а не последовательность функций.
   - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-20-PLAN.md
     index: 0
     statement_digest: e0a059d402a8
@@ -542,6 +993,34 @@ rows:
       - plan-file-scope
       - product-invariant
     recommendation: plan-file-scope
+    evidence:
+      behavior: >-
+        Ручной и автоматический входы сохраняют поведение при правке текста, включая отказ от запрещённых валидаторов
+        и четыре фиксированных сообщения.
+      search: >-
+        rg -n 'cce988cb|never_asks_validity|refusal_text|manual_path_names_its_extra_digit_boundary|module_header_names_the_auto_path_boundary'
+        tests --glob '*.py'; просмотрены AST-правило, параметры отказов и обе проверки измеряемых границ нормализатора.
+      finding: >-
+        AST-правило проверяет отсутствие названных вызовов, а два правила текста удерживают четыре константы
+        и закрытые отказы. Сверка пункта 5 и шапки выполняет оба пути на актуальных выборках, проверяя числа
+        и их описание. Сравнение с cce988cb описано как одноразовый verify самого плана.
+      disposition: partially-enforced
+      rules:
+        - tests/test_services/test_phone.py::test_the_module_is_pure_and_never_asks_validity
+        - tests/test_services/test_phone.py::test_the_refusal_texts_are_exactly_four_distinct_russian_constants
+        - tests/test_services/test_phone.py::test_every_refusal_text_is_a_declared_constant_with_the_example
+        - tests/test_services/test_phone.py::test_the_manual_path_names_its_extra_digit_boundary_with_its_measurement
+        - tests/test_services/test_phone.py::test_the_module_header_names_the_auto_path_boundary_with_its_measurement
+      sites:
+        - tests/test_services/test_phone.py:1356
+        - tests/test_services/test_phone.py:1252
+        - tests/test_services/test_phone.py:1235
+        - tests/test_services/test_phone.py:1042
+        - tests/test_services/test_phone.py:341
+      coverage_note: >-
+        Действующее правило не доказывает равенство тела ручного пути AST и побайтовое равенство автопути с
+        cce988cb. Пересчёт описывает текущий остаток и не утверждает равенство всех результатов нормализации
+        старой версии.
   - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-21-PLAN.md
     index: 1
     statement_digest: 8d1abb562763
@@ -704,6 +1183,34 @@ rows:
       - plan-file-scope
       - product-invariant
     recommendation: plan-file-scope
+    evidence:
+      behavior: >-
+        Правки сверки и документации сохраняют ручной и автоматический пути, прочие функции и константы. Запрещённые
+        валидаторы отсутствуют, ошибок четыре.
+      search: >-
+        rg -n '33a31ee3|item_seven_points_to|manual_path_names_its_extra_digit_boundary|never_asks_validity|refusal_texts_are_exactly|stored_number_is_(shown|masked)'
+        tests --glob '*.py'; сверены проверки документации, чистоты и публичных результатов.
+      finding: >-
+        AST-правило судит вызовы валидаторов, тест констант — четыре разных текста, таблицы показа и маски —
+        выходы остальных публичных функций на примерах. Сверка пункта 7 проверяет ссылку на пункт 5, а замер
+        пункта 5 — текущий остаток ручной политики. Сравнение с 33a31ee3 присутствует в verify исходного плана.
+      disposition: partially-enforced
+      rules:
+        - tests/test_services/test_phone.py::test_the_module_is_pure_and_never_asks_validity
+        - tests/test_services/test_phone.py::test_the_refusal_texts_are_exactly_four_distinct_russian_constants
+        - tests/test_services/test_phone.py::test_a_stored_number_is_shown_in_the_international_form
+        - tests/test_services/test_phone.py::test_a_stored_number_is_masked_for_a_human
+        - tests/test_services/test_phone.py::test_the_manual_path_names_its_extra_digit_boundary_with_its_measurement
+      sites:
+        - tests/test_services/test_phone.py:1356
+        - tests/test_services/test_phone.py:1252
+        - tests/test_services/test_phone.py:445
+        - tests/test_services/test_phone.py:1278
+        - tests/test_services/test_phone.py:1042
+      coverage_note: >-
+        Действующей проверки исторического равенства всех сегментов модуля и констант с 33a31ee3 в tests/ не
+        найдено. Поведение остальных функций доказано только на входах их таблиц, без гарантии полного совпадения
+        двух версий.
   - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-26-PLAN.md
     index: 1
     statement_digest: 8527a3047789
