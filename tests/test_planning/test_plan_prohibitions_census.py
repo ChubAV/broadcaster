@@ -4079,3 +4079,307 @@ def test_control_a_new_direct_yaml_importer_is_named(yaml_scan_sources):
         "app/synthetic_from_import.py",
     }, sorted(found)
     assert YAML_DIRECT_IMPORTERS <= found
+
+
+def _write_cens_plan(root, number, *statements, archived_dir=tool.LIVE_PHASES_DIR):
+    phase = number.split("-", 1)[0]
+    path = root / archived_dir / f"{phase}-example" / f"{number}-PLAN.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    frontmatter = {
+        "must_haves": {"prohibitions": [
+            {"statement": statement} for statement in statements
+        ]},
+    }
+    path.write_text(
+        "---\n" + tool.yaml.safe_dump(frontmatter, allow_unicode=True) + "---\n"
+        "\n<tasks>\n\n<task type=\"auto\">\n  <name>Проверка</name>\n</task>\n\n</tasks>\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+def _seed_cens_registry(tmp_path):
+    registry_path = tmp_path / tool.REGISTRY_RELATIVE_PATH
+    registry_path.parent.mkdir(parents=True, exist_ok=True)
+    assert tool.main(["--seed-registry"]) == 0
+    return registry_path
+
+
+def test_cens_agreement(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(tool, "TREE_ROOT", tmp_path)
+    plan = _write_cens_plan(tmp_path, "23-01", "Исходный запрет.")
+    identity = f"{plan.relative_to(tmp_path).as_posix()}#0"
+
+    registry_path = _seed_cens_registry(tmp_path)
+    seeded = registry_path.read_bytes()
+    assert tool.main(["--check"]) == 0
+    assert "биекция с переписью — согласие" in capsys.readouterr().out
+
+    archived = tmp_path / tool.ARCHIVED_PHASES_DIRS[-1] / plan.relative_to(
+        tmp_path / tool.LIVE_PHASES_DIR
+    )
+    archived.parent.mkdir(parents=True)
+    archived.write_bytes(plan.read_bytes())
+    assert tool.main(["--check"]) == 1
+    assert "найден дважды" in capsys.readouterr().err
+    plan.unlink()
+    assert str(tool.census(tool._plan_sources(tmp_path))[0].identity) == identity
+    assert tool.main(["--check"]) == 0
+    capsys.readouterr()
+
+    archived.write_text(
+        archived.read_text(encoding="utf-8").replace("Исходный запрет", "Изменённый запрет"),
+        encoding="utf-8",
+    )
+    # Повторный засев сохраняет прежний отпечаток и не прикрепляет его класс к новому тексту.
+    assert tool.main(["--seed-registry"]) == 0
+    assert registry_path.read_bytes() == seeded
+    assert tool.main(["--check"]) == 1
+    output = capsys.readouterr().out
+    assert identity in output and "statement_digest" in output
+
+
+def test_cens_agreement_reports_all_divergent_source_fields(tmp_path):
+    plan = _write_cens_plan(tmp_path, "10-01", "Держит `test_original`.")
+    frontmatter = tool._frontmatter(plan.read_text(encoding="utf-8"))
+    frontmatter["must_haves"]["prohibitions"][0]["verification"] = "test"
+    records = tool.census({
+        plan.relative_to(tmp_path).as_posix():
+        "---\n" + tool.yaml.safe_dump(frontmatter, allow_unicode=True) + "---\n",
+    })
+    document = tool.seed_registry(records, None, "2026-12-13")
+    registry = tool._registry_rows(document)
+    record = records[0]
+    row = registry[record.identity]
+    row.update(phase="11", statement_digest="outdated", declared_rule="test_other")
+    del row["verification"]
+    problems = tool._agreement_problems(records, document, registry)
+    assert len(problems) == 4
+    for field in ("phase", "verification", "statement_digest", "declared_rule"):
+        assert any(
+            str(record.identity) in problem and f"`{field}`" in problem for problem in problems
+        )
+
+
+@pytest.fixture
+def cens_review(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(tool, "TREE_ROOT", tmp_path)
+    review_plan = _write_cens_plan(tmp_path, "23-01", "Первый запрет.", "Второй запрет.")
+    _write_cens_plan(tmp_path, "10-01", "Исторический запрет.")
+    _write_cens_plan(tmp_path, "22-01", "Запрет другой партии.")
+    _seed_cens_registry(tmp_path)
+    capsys.readouterr()
+    review_plan = review_plan.relative_to(tmp_path).as_posix()
+    records = tool.census(tool._plan_sources(tmp_path))
+    rows = [
+        {
+            "plan": review_plan,
+            "index": record.identity.index,
+            "statement_digest": record.digest,
+            "quote": record.statement,
+            "context": f"{review_plan}#L10",
+            "rationale": "Защищает проверку гейта переписи.",
+            "class": "gate-integrity",
+        }
+        for record in records
+        if record.identity.plan_path == review_plan
+    ]
+    path = (
+        tmp_path / ".planning/phases/23-razbor-reestra-zapretov/23-BATCH-01.yaml"
+    )
+    path.parent.mkdir(parents=True)
+    return path, rows
+
+
+def _write_cens_batch(path, rows):
+    path.write_text(
+        tool.yaml.safe_dump({"rows": rows}, allow_unicode=True, sort_keys=False),
+        encoding="utf-8",
+    )
+
+
+def test_cens_batch(cens_review, capsys):
+    path, rows = cens_review
+    _write_cens_batch(path, rows)
+
+    try:
+        status = tool.main(["--review", "01"])
+    except SystemExit as error:
+        status = error.code
+    output = capsys.readouterr()
+    assert status == 0, output.err
+    assert "СВЕРЕНО --review 01" in output.out
+    assert "gate-integrity: 2" in output.out
+
+    _write_cens_batch(path, list(reversed(rows)))
+    assert tool.main(["--review", "01"]) == 0
+    assert capsys.readouterr().out == output.out
+
+    first, second = rows
+    dispute = {key: value for key, value in first.items() if key != "class"}
+    dispute.update(
+        candidates=["product-invariant", "gate-integrity"],
+        recommendation="gate-integrity",
+    )
+    _write_cens_batch(path, [dispute, second])
+    assert tool.main(["--review", "01"]) == 0
+    capsys.readouterr()
+
+    for rejected, diagnostic in [
+        ([], str(tool.ProhibitionIdentity(first["plan"], 0))),
+        ([second], str(tool.ProhibitionIdentity(first["plan"], 0))),
+        ([first, first, second], "дважды"),
+        ([{**first, "plan": ".planning/phases/22-example/22-01-PLAN.md"}, second], "22-01"),
+        ([{**first, "index": True}, second], "index"),
+        ([{**first, "statement_digest": "не тот"}, second], "statement_digest"),
+        ([{**first, "quote": "подмена цитаты"}, second], "quote"),
+        ([{**first, "context": ".planning/phases/22-example/22-01-PLAN.md#L1"}, second],
+         "context"),
+        ([{**first, "rationale": " "}, second], "rationale"),
+        ([{**first, "class": "другой класс"}, second], "class"),
+        ([{**dispute, "candidates": ["product-invariant"]}, second], "candidates"),
+        ([{**dispute, "candidates": ["product-invariant", {}]}, second], "candidates"),
+        ([{**dispute, "recommendation": "plan-file-scope"}, second], "recommendation"),
+        ([{**first, "permit_scope": "gate-integrity"}, second], "permit_scope"),
+    ]:
+        _write_cens_batch(path, rejected)
+        assert tool.main(["--review", "01"]) == 1
+        assert diagnostic in capsys.readouterr().err
+
+    _write_cens_batch(path, rows)
+    text = path.read_text(encoding="utf-8")
+    path.write_text(
+        text.replace("  class: gate-integrity\n", "  class: gate-integrity\n  class: gate-integrity\n", 1),
+        encoding="utf-8",
+    )
+    assert tool.main(["--review", "01"]) == 1
+    assert "ключ `class` записан дважды" in capsys.readouterr().err
+
+
+def test_cens_batch_partition(live_census, tmp_path):
+    assert tool.PROHIBITION_CLASSES == PROHIBITION_CLASSES
+    by_batch = {
+        batch_id: [record.identity for record in live_census if tool._batch_id(record) == batch_id]
+        for batch_id in tool.REVIEW_BATCH_IDS
+    }
+    assert all(by_batch.values())
+    assert Counter(identity for ids in by_batch.values() for identity in ids) == Counter(
+        record.identity for record in live_census if record.phase != "10"
+    )
+    assert all(identity.plan_path.endswith("/23-01-PLAN.md") for identity in by_batch["01"])
+    boundaries = {
+        "09-06": "02", "09-07": "03", "09-15": "03", "09-16": "04",
+        "10-99": None, "11-12": "04", "11-13": "05", "14-105": "05",
+        "15-105": "06", "16-01": "07", "16-28": "07", "16-29": "08",
+        "16-48": "08", "16-49": "09", "18-105": "09", "19-01": "10",
+        "20-105": "10", "21-01": "11", "23-01": "01", "23-105": "11",
+    }
+    for number in [*boundaries, "24-01"]:
+        _write_cens_plan(tmp_path, number, "Граница партии.")
+    records = tool.census(tool._plan_sources(tmp_path))
+    for record in records:
+        number = Path(record.identity.plan_path).name.removesuffix("-PLAN.md")
+        if number == "24-01":
+            with pytest.raises(tool.CensusError, match=r"24-01-PLAN\.md#0"):
+                tool._batch_id(record)
+        else:
+            assert tool._batch_id(record) == boundaries[number]
+
+
+def test_cens_evidence(cens_review, tmp_path, capsys):
+    path, rows = cens_review
+    suite = tmp_path / "tests"
+    suite.mkdir()
+    (suite / "test_sample.py").write_text(
+        "def test_first():\n    assert True\n\ndef test_second():\n    assert True\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "test_outside.py").write_text("def test_outside(): pass\n", encoding="utf-8")
+    first, second = rows
+    invariant = {**first, "class": "product-invariant"}
+    evidence = {
+        "behavior": "Первое и второе наблюдаемые условия.",
+        "search": "В tests/test_sample.py прочитаны утверждения для двух условий.",
+        "finding": "Временные тесты моделируют совместное покрытие двух условий.",
+        "disposition": "enforced",
+        "rules": ["tests/test_sample.py::test_first", "tests/test_sample.py::test_second"],
+        "sites": ["tests/test_sample.py:1", "tests/test_sample.py:4"],
+    }
+    arguments = ["--review", "01", "--evidence"]
+    _write_cens_batch(path, [{**invariant, "evidence": evidence}, second])
+
+    try:
+        status = tool.main(arguments)
+    except SystemExit as error:
+        status = error.code
+    output = capsys.readouterr()
+    assert status == 0, output.err
+    assert "СВЕРЕНО --review 01 --evidence" in output.out
+    assert "записей 2, спорных 0, с evidence 1" in output.out
+
+    partial = {
+        **evidence,
+        "disposition": "partially-enforced",
+        "rules": evidence["rules"][:1],
+        "sites": evidence["sites"][:1],
+        "coverage_note": "Второе условие не покрыто.",
+    }
+    unresolved = {
+        key: evidence[key] for key in ("behavior", "search", "finding")
+    }
+    unresolved.update(disposition="unresolved", unresolved_reason="правила нет")
+    dispute = {key: value for key, value in first.items() if key != "class"}
+    dispute.update(
+        candidates=["gate-integrity", "product-invariant"], recommendation="gate-integrity",
+    )
+    for row in [
+        {**invariant, "evidence": partial},
+        {**invariant, "evidence": unresolved},
+        {**dispute, "evidence": unresolved},
+        {**first, "evidence": evidence},
+    ]:
+        _write_cens_batch(path, [row, second])
+        assert tool.main(arguments) == 0
+        summary = capsys.readouterr().out
+        assert "с evidence 1" in summary
+        assert f"спорных {int('candidates' in row)}" in summary
+
+    for row, diagnostic in [
+        (invariant, "evidence"),
+        ({**invariant, "evidence": {}}, "behavior"),
+        (dispute, "evidence"),
+        ({**dispute, "evidence": {**unresolved, "search": ""}}, "search"),
+        ({**invariant, "evidence": {**evidence, "rules": ["tests/test_sample.py::test_absent"]}},
+         "test_absent"),
+        ({**invariant, "evidence": {**evidence, "rules": ["tests/../test_outside.py::test_outside"]}},
+         "rules"),
+        ({**invariant, "evidence": {**evidence, "sites": evidence["sites"][:1]}}, "sites"),
+        ({**invariant, "evidence": {**evidence, "sites": evidence["sites"][::-1]}}, "sites"),
+        ({**invariant, "evidence": {**evidence, "sites": ["tests/test_sample.py:2", "tests/test_sample.py:4"]}},
+         "sites"),
+        ({**invariant, "evidence": {**partial, "coverage_note": " "}}, "coverage_note"),
+        ({**invariant, "evidence": {**unresolved, "unresolved_reason": "неразобрано"}},
+         "unresolved_reason"),
+        ({**invariant, "evidence": {**unresolved, "rules": evidence["rules"]}}, "rules"),
+        ({**invariant, "evidence": {**evidence, "permit_scope": "product-invariant"}},
+         "permit_scope"),
+    ]:
+        _write_cens_batch(path, [row, second])
+        assert tool.main(arguments) == 1
+        diagnostic_output = capsys.readouterr().err
+        assert str(tool.ProhibitionIdentity(first["plan"], 0)) in diagnostic_output
+        assert diagnostic in diagnostic_output
+
+    _write_cens_batch(path, rows)
+    assert tool.main(arguments) == 0
+    assert "спорных 0, с evidence 0" in capsys.readouterr().out
+    _write_cens_batch(path, [{**first, "class": "недопустимый"}, second])
+    assert tool.main(arguments) == 1
+    assert "class" in capsys.readouterr().err
+    _write_cens_batch(path, [])
+    assert tool.main(arguments) == 1
+    assert "отсутствуют карточки" in capsys.readouterr().err
+    with pytest.raises(SystemExit) as error:
+        tool.main(["--check", "--evidence"])
+    assert error.value.code == 2
+    assert "--evidence" in capsys.readouterr().err
