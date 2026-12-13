@@ -4,18 +4,18 @@ milestone: v2.3
 milestone_name: Долги записей и безопасности
 current_phase: 23
 current_phase_name: Разбор реестра запретов
-status: verifying
-stopped_at: "Phase 23 wave 8 passed, 23-17 complete, 6620 passed, 2 skipped, 1302 warnings in 656.72s (0:10:56)"
-last_updated: "2026-12-13T22:13:29.052Z"
+status: completed
+stopped_at: Phase 23 complete — all phases complete
+last_updated: "2026-12-13T23:05:22.782Z"
 last_activity: 2026-12-13
-last_activity_desc: Phase 23 execution started
-state_head: dc62e8f8c9c6d722c6fa030fe41e3d560318d3c8
+last_activity_desc: Phase 23 complete
+state_head: c57eaf98d6aa32a1525b133f5604190ab3064dba
 progress:
   total_phases: 3
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 27
   completed_plans: 27
-  percent: 67
+  percent: 100
 ---
 
 # Project State
@@ -25,7 +25,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-13)
 
 **Core value:** Надёжно выполнять периодические рекламные рассылки в группы нескольких мессенджеров по заданному пользователем расписанию.
-**Current focus:** Phase 23 — Разбор реестра запретов
+**Current focus:** Завершены все фазы вехи v2.3.
 
 **Веха v2.2 «Номера аккаунтов» отгружена и заархивирована 2026-11-24:** 5 фаз (16…20), 96 планов, 232 задачи,
 21/21 требование; аудит `tech_debt` (0 блокеров, 16/16 стыков, 11/12 потоков), закрытие `verified_closeout` —
@@ -42,10 +42,10 @@ See: .planning/PROJECT.md (updated 2026-12-13)
 
 ## Current Position
 
-Phase: 23 (Разбор реестра запретов) — EXECUTING
+Phase: 23 (Разбор реестра запретов)
 Plan: 17 of 17
-Status: Phase complete — ready for verification
-Last activity: 2026-12-13 — Phase 23 execution started
+Status: All phases complete
+Last activity: 2026-12-13 — Фаза 23 прошла независимую верификацию. Полный прогон тестов — 6 623 прошли, два пропущены.
 (предыдущая запись) 2026-12-13 — Phase 22 complete, transitioned to Phase 23
 (предыдущая запись) 2026-12-13 — Волна 3 фазы 22 (22-05) прошла сборку и полный прогон тестов (6588 passed).
 (предыдущая запись) 2026-12-13 — Волна 2 фазы 22 (22-02, 22-04 и 22-06) прошла сборку и полный прогон тестов (6554 passed).
@@ -57,7 +57,7 @@ Last activity: 2026-12-13 — Phase 23 execution started
 (устарело, предмет — планирование фазы 21) 2026-11-24 — Фаза 21 спланирована (`/gsd-plan-phase 21`): разведка `21-RESEARCH.md`, карта проверок `21-VALIDATION.md`, карта шаблонов `21-PATTERNS.md`; 4 плана, все `type: tdd`: волна 1 — 21-01 (RESET-01/02: отпечаток пароля в токене, тот же токен на коротком пароле, правило Фазы 14 на двух токенах) ‖ 21-02 (ORIG-02: три POST расписаний, состояние решения `DECISION_OWNER_D01_F21`, новый гейт `test_origin_guard_on_form_routes.py`); волна 2 — 21-03 (ORIG-01: вход и четыре шага регистрации); волна 3 — 21-04 (ORIG-01: четыре шага восстановления, вселенная гейта 10 POST `auth.py`); проверка планов пройдена после одной ревизии (0 блокеров, 0 предупреждений; ревизия сузила истину 6 плана 21-01 до проверяемой по дереву блокировки строки); решения владельца прогона — разведка перед планированием; реестр запретов пересеян
 (устарело, предмет — создание роадмапа v2.3) 2026-11-24 — Роадмап вехи v2.3 создан: 3 фазы (21…23), 11/11 требований отображено
 
-Progress: [███████░░░] 67%
+Progress: [██████████] 100%
 
 **Порядок исполнения:** 21 → 22 → 23, строго последовательно. Фазы 21 и 22 по коду независимы; Фаза 23 идёт последней по реестру — биекция переписи засевает строки запретов каждого нового плана, и разбор с закрытием гейта на всех фазах (CENS-04) делается один раз, после планов фаз 21–22.
 
@@ -70,7 +70,7 @@ Progress: [███████░░░] 67%
 
 **Velocity:**
 
-- Total plans completed: 331 (milestone v2.0) — ⚠️ прежнее значение 70 расходилось с суммой по фазам (13+15+12+12+30+14+14 = 110) и с frontmatter `progress.completed_plans: 110`; исправлено при закрытии вехи
+- Total plans completed: 348 по всем вехам, включая 110 в v2.0. Счётчик текущей вехи в шапке содержит 27 планов.
 - Average duration: N/A
 - Total execution time: N/A
 
@@ -100,6 +100,7 @@ Progress: [███████░░░] 67%
 | 20 | 7 | - | - |
 | 21 | 4 | - | - |
 | 22 | 6 | - | - |
+| 23 | 17 | - | - |
 
 **Recent Trend:**
 
@@ -247,6 +248,9 @@ Progress: [███████░░░] 67%
 
 Decisions are logged in PROJECT.md Key Decisions table.
 
+- Фаза 23: утверждения `23-13-v1` и `23-14-v1` применены к 756 строкам вне Фазы 10. Все 321 историческая строка сохранены.
+- Фаза 23: сверка реестра охватывает все фазы. Отсутствие класса или диспозиции вызывает отказ.
+- Фаза 23: 170 пробелов покрытия отражены в [отчёте для будущего планирования](phases/23-razbor-reestra-zapretov/23-GAPS.md).
 - Milestone v2.0: редизайн реализуется на Jinja2 + точечных HTMX/Alpine, без SPA.
 - Milestone v2.0: настройка расписаний переезжает в редактор объявления; список расписаний становится сводным с включением и паузой.
 - Milestone v2.0: адаптивность — критерий приёмки каждой фазы, а не отдельная фаза.
@@ -642,9 +646,9 @@ Decisions are logged in PROJECT.md Key Decisions table.
 
 ### Pending Todos
 
-Один открытый пункт в `.planning/todos/pending/`.
+Открытых файлов задач в `.planning/todos/pending/` нет.
 
-- `classify-420-prohibitions-outside-phase-10.md` — low, planning/реестр запретов: разобрать 420 запретов вне области решений Фазы 15
+✓ `classify-420-prohibitions-outside-phase-10.md` перенесён в `.planning/todos/completed/` при закрытии Фазы 23 2026-12-13. Исходный Git blob сохранён.
 
 ✓ `plan-price-credibility-bound.md` перенесён в `.planning/todos/completed/` при закрытии Фазы 22 2026-12-13.
 
@@ -655,8 +659,6 @@ Decisions are logged in PROJECT.md Key Decisions table.
 ✓ Три BLOCKER-долга ревизии 05.1 (`blocked-user-can-still-log-in`, `password-reset-codes-are-predictable`, `session-cookie-without-secure-flag`) перенесены в `.planning/todos/completed/` 2026-11-24: их отработала Фаза 6 (D-49; `06-VERIFICATION.md` — CR-01/02/03 SATISFIED), свидетели зелены при перепрогоне. Прежняя редакция этого раздела называла их открытыми, потому что файлы так и остались в `pending/`. ✓ `COOKIE_SECURE` на бою сверен 2026-11-24: в `.env` строки нет, в контейнере `web-broadcaster` — `true` (умолчание compose), nginx стартовал с сертификатом («SSL certificate found, starting with HTTPS»).
 
 ### Blockers/Concerns
-
-- [Phase 23]: Исходный прогон `uv run pytest tests/test_planning -q` даёт 217 успешных тестов, 2 пропуска и 1 отказ. `test_the_declared_vocabularies_and_exemptions_agree` в `tests/test_planning/test_the_walkthrough_cannot_self_certify.py` видит 12 отчётов UAT без таблиц отметок при объявленных 11. Отказ воспроизводится на исходном коммите `bc2f3f9c`. Расхождение внесено отчётом `22-UAT.md` из предыдущей фазы. Его надо учесть при полном прогоне Фазы 23.
 
 - [Phase 22]: При занятой очереди `default` запуск воркера может достичь таймаута (CR-04). Поток SDK ЮKassa при сетевом зависании может пережить таймаут запроса (CR-08). Оба ограничения описаны в `22-REVIEW-DISPOSITION.md`.
 
@@ -872,9 +874,9 @@ GRP-04…GRP-06, то есть тройной повторный счёт одн
 
 ## Session Continuity
 
-Last session: 2026-12-13T22:13:28.710Z
-Stopped at: Phase 23 wave 8 passed, 23-17 complete, 6620 passed, 2 skipped, 1302 warnings in 656.72s (0:10:56)
-Resume file: .planning/phases/23-razbor-reestra-zapretov/23-17-PLAN.md
+Last session: 2026-12-13T23:05:22.782Z
+Stopped at: Фаза 23 завершена. Все фазы вехи v2.3 завершены.
+Resume file: None
 
 **Поправка к handoff, установленная проверкой на входе 2026-09-02:** субагент `a217c9b7b59eb5230` НЕ жив — он умер вместе с прошлой сессией. Его worktree цел: 2 коммита (`2f9875f` = RED_SHA, `c237d00` = сводка-останов) и НЕЗАКОММИЧЕННАЯ правка `modal.html` (+68) по ветви `destroy-guard`. `app/static/css/app.css` пункта 2 задачи 3 НЕ тронут. Устаревший `.planning/milestone.lock` (pid 941133 мёртв) снят.
 
@@ -883,4 +885,4 @@ Resume file: .planning/phases/23-razbor-reestra-zapretov/23-17-PLAN.md
 ## Operator Next Steps
 
 
-- Одобрить роадмап вехи v2.3 (`.planning/ROADMAP.md`, фазы 21…23), затем `/gsd-discuss-phase 21`
+- Закрытие и архивирование вехи v2.3 выполняются отдельной командой `$gsd-complete-milestone v2.3`.
