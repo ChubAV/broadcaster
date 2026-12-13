@@ -4455,6 +4455,12 @@ def test_cens_owner(cens_review_union, tmp_path, capsys):
     assert tool.main(approved) == 1
     assert "response" in capsys.readouterr().err
 
+    historical_key = ".planning/phases/10-example/10-01-PLAN.md#0"
+    _write_cens_review_document(owner_path, {**owner, "snapshot": {**snapshot, historical_key: None}})
+    assert tool.main(offer) == 1
+    assert historical_key in capsys.readouterr().err
+    _write_cens_review_document(owner_path, owner)
+
     process_key = f"{process_card['plan']}#{process_card['index']}"
     _write_cens_batch(batch, [dispute, {**process_card, "class": "gate-integrity"}])
     _write_cens_batch(other_batch, [{**other_rows[0], "class": "plan-file-scope"}])
