@@ -4159,3 +4159,98 @@ def test_cens_agreement_reports_all_divergent_source_fields(tmp_path):
         assert any(
             str(record.identity) in problem and f"`{field}`" in problem for problem in problems
         )
+
+
+@pytest.fixture
+def cens_review(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(tool, "TREE_ROOT", tmp_path)
+    review_plan = _write_cens_plan(tmp_path, "23-01", "Первый запрет.", "Второй запрет.")
+    _write_cens_plan(tmp_path, "10-01", "Исторический запрет.")
+    _write_cens_plan(tmp_path, "22-01", "Запрет другой партии.")
+    _seed_cens_registry(tmp_path)
+    capsys.readouterr()
+    review_plan = review_plan.relative_to(tmp_path).as_posix()
+    records = tool.census(tool._plan_sources(tmp_path))
+    rows = [
+        {
+            "plan": review_plan,
+            "index": record.identity.index,
+            "statement_digest": record.digest,
+            "quote": record.statement,
+            "context": f"{review_plan}#L10",
+            "rationale": "Защищает проверку гейта переписи.",
+            "class": "gate-integrity",
+        }
+        for record in records
+        if record.identity.plan_path == review_plan
+    ]
+    path = (
+        tmp_path / ".planning/phases/23-razbor-reestra-zapretov/23-BATCH-01.yaml"
+    )
+    path.parent.mkdir(parents=True)
+    return path, rows
+
+
+def _write_cens_batch(path, rows):
+    path.write_text(
+        tool.yaml.safe_dump({"rows": rows}, allow_unicode=True, sort_keys=False),
+        encoding="utf-8",
+    )
+
+
+def test_cens_batch(cens_review, capsys):
+    path, rows = cens_review
+    _write_cens_batch(path, rows)
+
+    try:
+        status = tool.main(["--review", "01"])
+    except SystemExit as error:
+        status = error.code
+    output = capsys.readouterr()
+    assert status == 0, output.err
+    assert "СВЕРЕНО --review 01" in output.out
+    assert "gate-integrity: 2" in output.out
+
+    _write_cens_batch(path, list(reversed(rows)))
+    assert tool.main(["--review", "01"]) == 0
+    assert capsys.readouterr().out == output.out
+
+    first, second = rows
+    dispute = {key: value for key, value in first.items() if key != "class"}
+    dispute.update(
+        candidates=["product-invariant", "gate-integrity"],
+        recommendation="gate-integrity",
+    )
+    _write_cens_batch(path, [dispute, second])
+    assert tool.main(["--review", "01"]) == 0
+    capsys.readouterr()
+
+    for rejected, diagnostic in [
+        ([], str(tool.ProhibitionIdentity(first["plan"], 0))),
+        ([second], str(tool.ProhibitionIdentity(first["plan"], 0))),
+        ([first, first, second], "дважды"),
+        ([{**first, "plan": ".planning/phases/22-example/22-01-PLAN.md"}, second], "22-01"),
+        ([{**first, "index": True}, second], "index"),
+        ([{**first, "statement_digest": "не тот"}, second], "statement_digest"),
+        ([{**first, "quote": "подмена цитаты"}, second], "quote"),
+        ([{**first, "context": ".planning/phases/22-example/22-01-PLAN.md#L1"}, second],
+         "context"),
+        ([{**first, "rationale": " "}, second], "rationale"),
+        ([{**first, "class": "другой класс"}, second], "class"),
+        ([{**dispute, "candidates": ["product-invariant"]}, second], "candidates"),
+        ([{**dispute, "candidates": ["product-invariant", {}]}, second], "candidates"),
+        ([{**dispute, "recommendation": "plan-file-scope"}, second], "recommendation"),
+        ([{**first, "permit_scope": "gate-integrity"}, second], "permit_scope"),
+    ]:
+        _write_cens_batch(path, rejected)
+        assert tool.main(["--review", "01"]) == 1
+        assert diagnostic in capsys.readouterr().err
+
+    _write_cens_batch(path, rows)
+    text = path.read_text(encoding="utf-8")
+    path.write_text(
+        text.replace("  class: gate-integrity\n", "  class: gate-integrity\n  class: gate-integrity\n", 1),
+        encoding="utf-8",
+    )
+    assert tool.main(["--review", "01"]) == 1
+    assert "ключ `class` записан дважды" in capsys.readouterr().err
