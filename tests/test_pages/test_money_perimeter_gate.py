@@ -42,12 +42,11 @@
 ненаписанная граница через один рефакторинг становится границей НЕИЗВЕСТНОЙ.
 Границ три, и ни одна не закрыта молчанием:
 
-1. ПОСТАНОВКА ЗАДАЧИ, СПРЯТАННАЯ ЗА ВСПОМОГАТЕЛЬНОЙ ФУНКЦИЕЙ СОСЕДНЕГО МОДУЛЯ,
-   разбору не видна: в теле обработчика стоял бы вызов помощника, а сама
-   постановка — за другим файлом, и обход не связал бы их ничем. Форма поэтому
-   ЗАПРЕЩЕНА — ``test_no_queue_call_hides_outside_a_route_handler``: каждая
-   постановка задачи в приложении обязана стоять ПРЯМО в теле обработчика
-   маршрута страничного слоя.
+1. Постановки задач видны в обработчиках напрямую или через объявленные
+   входы управления воркерами (Фаза 22, D-07). Гейт связывает эти вызовы
+   с маршрутом и сверяет разрешённые функции публикации по модулю и имени.
+   Остальные постановки вне обработчиков запрещает
+   ``test_no_queue_call_hides_outside_a_route_handler``.
 
 2. СОЗДАНИЕ ПЛАТЕЖА ЧЕРЕЗ ПСЕВДОНИМ ИМПОРТА (``as``) переименовывает вызов, и
    обход по имени его не узнаёт. Форма ЗАПРЕЩЕНА —
@@ -102,15 +101,18 @@ PAYMENT_SERVICE = "app/services/payment_service.py"
 
 # Методы, которыми маршрут объявляется декоратором. Читающие методы включены
 # намеренно: опасность здесь определяется НЕ методом, а тем, что маршрут делает.
-# Две постановки задачи из пяти сегодня стоят в обработчиках `GET` — опросах
-# состояния подключения, — и множество, суженное до изменяющих методов, их бы
-# просто не увидело.
+# Опросы подключения и экран WhatsApp могут ставить задачи из `GET`.
 ROUTE_METHODS = frozenset(
     {"get", "post", "put", "patch", "delete", "head", "options", "api_route"}
 )
 
 # Признак постановки задачи в очередь: вызов метода с этим именем.
 QUEUE_CALL = "send_task"
+ACCOUNTS_MODULE = "app/pages/accounts.py"
+WORKER_CONTROL_MODULE = "app/services/worker_control.py"
+ACCOUNT_SYNC_HELPER = "_queue_account_sync"
+WORKER_QUEUE_API = frozenset({"ensure_worker", "restart_worker_container", "enqueue_group_sync"})
+WORKER_QUEUE_PUBLISHERS = frozenset({"_publish_without_result", "_restart_on_broker"})
 
 # Признак создания платежа: вызов функции с этим именем — голым либо через
 # модуль. Переименование псевдонимом импорта запрещено отдельным утверждением.
@@ -125,7 +127,7 @@ MONEY_HOLD = "OPEN_INTENT_INDEX_NAME"
 # именно произошло, а правка числа обязана быть осознанной: беззвучно выросшее
 # число означает, что опасный маршрут появился, а решения о его удержании никто
 # не принимал.
-PERIMETER_ROUTES = 5
+PERIMETER_ROUTES = 9
 
 
 # =============================================================================
@@ -183,6 +185,22 @@ HOLD_NOT_BUILT_YET = {
         "`_claim_sync_slot` в том же модуле, но на ЭТОМ маршруте он не "
         "открывается, и выдать соседнее удержание за здешнее значило бы "
         "написать в перечне неправду. Строить решением D-08 не будут"
+    ),
+    "app/pages/accounts.py::accounts_connect_wa_page": (
+        "Фаза 22, D-07: открытие экрана подключения ставит запуск WA. "
+        "Менеджер повторно использует работающий контейнер; удержания очереди нет."
+    ),
+    "app/pages/accounts.py::accounts_connect_max_start": (
+        "Фаза 22, D-07: запуск подключения MAX ставит задачу для своего аккаунта. "
+        "Менеджер повторно использует работающий контейнер; удержания очереди нет."
+    ),
+    "app/pages/accounts.py::accounts_sync_groups": (
+        "Фаза 22, D-07: синхронизация может поставить запуск воркера. "
+        "Слот синхронизации действует во время запроса; очередь запусков своего удержания не имеет."
+    ),
+    "app/pages/admin.py::admin_restart_worker": (
+        "Фаза 22, D-07: администратор ставит запуск воркера с проверкой источника запроса. "
+        "Защиты от повторной постановки нет; задача управляет контейнером своего аккаунта."
     ),
 }
 
@@ -280,6 +298,22 @@ def _is_queue_call(node: ast.AST) -> bool:
     )
 
 
+def _queues_task(module: str, node: ast.AST) -> bool:
+    if _is_queue_call(node):
+        return True
+    if not isinstance(node, ast.Call):
+        return False
+    function = node.func
+    if isinstance(function, ast.Name):
+        return module == ACCOUNTS_MODULE and function.id == ACCOUNT_SYNC_HELPER
+    return (
+        isinstance(function, ast.Attribute)
+        and isinstance(function.value, ast.Name)
+        and function.value.id == "worker_control"
+        and function.attr in WORKER_QUEUE_API
+    )
+
+
 def _is_payment_call(node: ast.AST) -> bool:
     """Создание платежа — вызов `create_payment` голым именем либо через модуль."""
     if not isinstance(node, ast.Call):
@@ -322,7 +356,7 @@ def _routes(sources: dict[str, str]) -> dict[str, _Route]:
                 last_line=max(
                     getattr(element, "lineno", node.lineno) for element in body
                 ),
-                queues_a_task=any(_is_queue_call(element) for element in body),
+                queues_a_task=any(_queues_task(module, element) for element in body),
                 creates_a_payment=any(_is_payment_call(element) for element in body),
             )
 
@@ -785,20 +819,7 @@ def test_no_opaque_address_declares_a_request_queue():
     )
 
 
-def test_no_queue_call_hides_outside_a_route_handler():
-    """Каждая постановка задачи стоит ПРЯМО в теле обработчика маршрута.
-
-    ⚠️ ГРАНИЦА 1 ДОКТРИНГА, ЗАКРЫТАЯ УТВЕРЖДЕНИЕМ, А НЕ МОЛЧАНИЕМ. Постановка,
-    вынесенная в помощника соседнего модуля, обходу невидима: в теле
-    обработчика стоял бы вызов помощника, и связать его с очередью нечем — то
-    есть опасный маршрут не попал бы в периметр и остался бы без удержания, не
-    уронив ни одного теста.
-
-    Отказ здесь — не запрет формы навсегда, а требование СНАЧАЛА научить обход:
-    сегодня постановка задачи есть только в страничном слое, и расширение
-    множества мест обязано быть осознанным, а не случившимся.
-    """
-    sources = _application_sources()
+def _hidden_queue_calls(sources: dict[str, str]) -> list[str]:
     routes = _routes({
         module: text
         for module, text in sources.items()
@@ -807,16 +828,35 @@ def test_no_queue_call_hides_outside_a_route_handler():
 
     offenders: list[str] = []
     for module, text in sources.items():
+        tree = ast.parse(text)
         spans = [
             (route.first_line, route.last_line)
             for route in routes.values()
             if route.module == module
         ]
-        for node in ast.walk(ast.parse(text)):
-            if not _is_queue_call(node):
+        if module == ACCOUNTS_MODULE:
+            helpers = {ACCOUNT_SYNC_HELPER}
+        elif module == WORKER_CONTROL_MODULE:
+            helpers = WORKER_QUEUE_PUBLISHERS
+        else:
+            helpers = set()
+        spans.extend(
+            (node.lineno, node.end_lineno)
+            for node in tree.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in helpers
+        )
+        for node in ast.walk(tree):
+            if not _queues_task(module, node):
                 continue
             if not any(start <= node.lineno <= end for start, end in spans):
                 offenders.append(f"{module}:{node.lineno}")
+
+    return offenders
+
+
+def test_no_queue_call_hides_outside_a_route_handler():
+    """Вызовы очереди находятся в маршрутах или в объявленных помощниках."""
+    offenders = _hidden_queue_calls(_application_sources())
 
     assert not offenders, (
         "постановка задачи в очередь стоит ВНЕ тела обработчика маршрута:\n  "
@@ -826,6 +866,30 @@ def test_no_queue_call_hides_outside_a_route_handler():
         "постановку в тело обработчика либо научи `_perimeter` этой форме "
         "прежде, чем ею пользоваться."
     )
+
+
+def test_worker_queue_entrypoints_are_called_through_their_declared_module():
+    offenders = []
+    for module, text in _application_sources().items():
+        for node in ast.walk(ast.parse(text)):
+            if isinstance(node, ast.Import):
+                hidden = any(alias.name == "app.services.worker_control" for alias in node.names)
+            elif isinstance(node, ast.ImportFrom):
+                hidden = (
+                    node.module == "app.services"
+                    and any(alias.name == "worker_control" and alias.asname for alias in node.names)
+                ) or (
+                    node.module == "app.services.worker_control"
+                    and any(alias.name in WORKER_QUEUE_API for alias in node.names)
+                ) or (
+                    node.module == "app.pages.accounts"
+                    and any(alias.name == ACCOUNT_SYNC_HELPER for alias in node.names)
+                )
+            else:
+                continue
+            if hidden:
+                offenders.append(f"{module}:{node.lineno}")
+    assert offenders == [], f"постановка скрыта за формой ввоза: {offenders}"
 
 
 def test_no_payment_creation_hides_behind_an_import_alias():
@@ -947,6 +1011,25 @@ def test_control_negative_an_unclassified_dangerous_route_reddens_the_gate(tmp_p
         "число маршрутов периметра не выросло — обход не увидел постановку "
         "задачи в новом обработчике"
     )
+
+
+def test_control_a_worker_control_caller_enters_the_perimeter(tmp_path):
+    module = ACCOUNTS_MODULE
+    sources = _page_sources()
+    future_route = (
+        '\n@router.post("/accounts/new-worker-route")\n'
+        'async def new_worker_route():\n'
+        '    await worker_control.ensure_worker("wa", 1)\n'
+    )
+    changed = _sources_with(tmp_path, sources, module, sources[module] + future_route)
+    assert f"{module}::new_worker_route" in _unclassified(changed)
+
+
+def test_control_a_new_unclassified_publisher_in_worker_control_is_found():
+    source = "def unknown(queue):\n    queue.send_task('app.worker.tasks.example')\n"
+    assert _hidden_queue_calls({WORKER_CONTROL_MODULE: source}) == [
+        f"{WORKER_CONTROL_MODULE}:2"
+    ]
 
 
 def test_control_negative_a_perimeter_route_without_its_hold_reddens_the_gate(tmp_path):
