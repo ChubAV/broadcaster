@@ -1,0 +1,1543 @@
+# plan хранит логическое тождество, context указывает на физический план и строки.
+# Для потенциального product-invariant evidence хранит поиск и меру покрытия.
+rows:
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-16-PLAN.md
+    index: 0
+    statement_digest: 664f3c6368bc
+    quote: 'требование не переводится в Complete по рекомендации отчёта верификации: перевод требует названного
+      зелёного признака и названного закрытого пункта gaps'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-16-PLAN.md#L374-L388
+    rationale: >-
+      Перевод пяти требований третьего круга требует закрытого разрыва и зелёного прогона на текущем дереве. Рекомендация
+      отчёта сама по себе клетку Status не переводит.
+    class: requirement-flag
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-16-PLAN.md
+    index: 1
+    statement_digest: 37e9b7114a6e
+    quote: 'вердикты и таблицы 09-VERIFICATION.md не переписываются: допустимо ТОЛЬКО добавление блока overrides
+      во frontmatter, и только по ответу владельца'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-16-PLAN.md#L390-L424
+    rationale: >-
+      Существующие вердикты и таблицы отчёта сохраняются. Ответ владельца может разрешить только добавление overrides
+      во frontmatter, что задача сверяет по нулю удалённых строк.
+    class: record-immutability
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-16-PLAN.md
+    index: 2
+    statement_digest: ef93c62ac2cf
+    quote: флажки в теле .planning/REQUIREMENTS.md не проставляются этим планом
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-16-PLAN.md#L402-L427
+    rationale: >-
+      Тело файла требований сохраняет прежние флажки во всех ветвях QUAL-01. Право снять их относится к закрытию
+      фазы, а diff считает затронутые флажки.
+    class: requirement-flag
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-16-PLAN.md
+    index: 3
+    statement_digest: 97624dbf6633
+    quote: раздел свидетельств не переводится в табличную форму
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-16-PLAN.md#L230-L255
+    rationale: >-
+      Свидетельства каждого из пяти требований фиксируются списком. Табличные ряды с идентификаторами попали бы
+      в выборку гейта неприкосновенности состояний.
+    class: gate-integrity
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-16-PLAN.md
+    index: 4
+    statement_digest: 105b2c29d047
+    quote: исполнитель не выбирает ветвь QUAL-01 сам и не подставляет ожидаемый вывод команды вместо полученного
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-16-PLAN.md#L266-L353
+    rationale: >-
+      Выбор ветви по отступлению QUAL-01 и её основание даёт владелец. Результат прогона прикладывается фактический,
+      чтобы выбранная ветвь не опиралась на ожидаемую выдачу.
+    class: owner-decision-reserved
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-16-PLAN.md
+    index: 5
+    statement_digest: fdc5371977f1
+    quote: 'прогоны колонки «машинная проверка» не переписываются из сводок планов 09-13 … 09-15: команды исполняются
+      заново на сегодняшнем дереве'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-16-PLAN.md#L200-L212
+    rationale: >-
+      Для третьего круга запускаются текущие выборки FORM-02, FORM-09 и трёх QUAL. Вывод и HEAD фиксируют реально
+      проверенное дерево, а сводки прежних планов дают только имена правил.
+    class: gate-integrity
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-16-PLAN.md
+    index: 6
+    statement_digest: 59d86f316f3e
+    quote: планы 09-01 … 09-15 и их сводки не правятся, не перенумеровываются и не отменяются
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-16-PLAN.md#L419-L434
+    rationale: >-
+      Сохранить исполненные планы первых трёх кругов и их сводки в прежнем виде и порядке. Контроль diff допускает
+      только собственные документы и условное добавление к отчёту.
+    class: record-immutability
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-16-PLAN.md
+    index: 7
+    statement_digest: 41c06888fd93
+    quote: код приложения и тесты этим планом не правятся вовсе
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-16-PLAN.md#L105-L117
+    rationale: >-
+      Третий круг меняет свидетельства и клетки требований, а граница app/ и tests/ проверяется пустым diff. Обновление
+      графа относится к предшествующей правке приложения.
+    class: plan-file-scope
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-16-PLAN.md
+    index: 8
+    statement_digest: 68d59e44626d
+    quote: долговых маркеров в артефактах не появляется
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-16-PLAN.md#L419-L434
+    rationale: >-
+      Артефакты третьего круга должны содержать фактическое свидетельство или названную причину удержания клетки.
+      Долговой маркер оставил бы основание перевода незаполненным.
+    class: gate-integrity
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md
+    index: 0
+    statement_digest: 1347b12528ad
+    quote: 'сигнатура макроса `modal(...)` и параметр `hx_include=None` не двигаются: рычаг Фазы 10 остаётся байт-в-байт
+      прежним для всех шестнадцати мест подтверждения'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md#L602-L616
+    rationale: >-
+      Правка ветви сноса сохраняет интерфейс общего макроса, включая умолчание hx_include. Точное сравнение сигнатуры
+      ограничивает изменение механизма, который разделяют шестнадцать мест.
+    class: plan-file-scope
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md
+    index: 1
+    statement_digest: c9911eca3130
+    quote: 'кнопка «Отмена» остаётся `type="button"` и не получает блокировки ни при каком состоянии: записанное
+      решение вехи v2.0, охраняемое `test_cancel_is_never_disabled`; цель блокировки D-06 и её объявленное отступление
+      не пересматриваются'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md#L610-L662
+    rationale: >-
+      Кнопка «Отмена» панели остаётся отдельным действием type=button и доступна во время отправки. Проверка достижимости
+      цели D-06 проверяет именно состав блокируемых элементов.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Кнопка «Отмена» общего modal имеет type=button и остаётся вне цели блокировки при отправке.
+      search: >-
+        rg -n 'cancel_is_never_disabled|modal_cancel_present|cancel_button_stays_available|hx-disabled-elt' tests/test_templates.
+        Прямая ссылка задачи 3 найдена в разметочном гейте.
+      finding: >-
+        Гейт читает общий макрос и проверяет type=button, литеральные и параметрические цели, в том числе значения
+        вызывающих. Рендер общего компонента подтверждает отдельную кнопку. Это проверка разметки и селектора всех
+        объявленных путей. Фактическое закрытие панели и прекращение запроса относятся к другим свойствам.
+      disposition: enforced
+      rules:
+        - tests/test_templates/test_htmx_markup_gates.py::test_cancel_is_never_disabled
+        - tests/test_templates/test_components.py::test_modal_cancel_present
+      sites:
+        - tests/test_templates/test_htmx_markup_gates.py:5439
+        - tests/test_templates/test_components.py:405
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md
+    index: 2
+    statement_digest: 715b8a11ae2b
+    quote: 'гейт границы Alpine (D-08: внутри цели подмены допустим только голый x-data) не ослабляется: правка
+      живёт в панели, которая стоит СНАРУЖИ подменяемой строки, и целью подмены не бывает'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md#L30-L40
+    rationale: >-
+      Граница защищает живое состояние Alpine при подмене строки групп. Изменяемая панель живёт за её пределами,
+      внутри целей допускается пустой x-data.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        В подменяемой строке группы нет Alpine-выражений с состоянием. Панель подтверждения находится снаружи и
+        не является целью.
+      search: >-
+        rg -n 'confirm_panel_lives_outside_the_row|toggle_fragment_carries_no_second_modal|client_state.*swap|expression.*swap'
+        tests. Прочитаны проверки пилота, G-12 и файловая проверка D-08.
+      finding: >-
+        Запрос страницы сравнивает положение панели и закрытие строки. Тест фрагмента исключает второй корень панели,
+        а гейты ищут конфликт id и выражения в статически найденных шаблонах. Сценарий сноса из 09-17 выполняет
+        отдельный тест компонента, но он не строит полный DOM свопа.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_account_groups.py::test_confirm_panel_lives_outside_the_row
+        - tests/test_pages/test_account_groups.py::test_toggle_fragment_carries_no_second_modal
+        - tests/test_templates/test_htmx_markup_gates.py::test_no_client_state_node_is_a_swap_target
+        - tests/test_templates/test_htmx_markup_gates.py::test_no_client_state_expression_lives_inside_a_swap_declaring_template
+      sites:
+        - tests/test_pages/test_account_groups.py:1730
+        - tests/test_pages/test_account_groups.py:555
+        - tests/test_templates/test_htmx_markup_gates.py:6426
+        - tests/test_templates/test_htmx_markup_gates.py:6447
+      coverage_note: >-
+        Нет полного дерева потомков для всех динамических целей. Гейты используют статические идентификаторы и файлы,
+        объявляющие цель.
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md
+    index: 3
+    statement_digest: 107b69a5cb43
+    quote: 'изъятие возврата фокуса на пути удаления не чинится и посадочная площадка не выбирается: предмет Фазы
+      10 (FORM-06), названный в `modal.html:22-37`'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md#L602-L606
+    rationale: >-
+      Отдельная ветвь снимает блокировку прокрутки при сносе. Выбор точки возврата фокуса после удаления уже отнесён
+      к FORM-06 Фазы 10.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md
+    index: 4
+    statement_digest: 77f5bfe62798
+    quote: 'контракт курсора `keyset` плана 09-13 не ослабляется ни на одно свойство: `after_id`, `page_size` и
+      сигнатура макроса сентинела не трогаются'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md#L30-L51
+    rationale: >-
+      Как product-invariant это защита ключевой пагинации групп с параметрами after_id и page_size, для которой
+      нужны действующие проверки. Как plan-file-scope это ограждение сигнатуры сентинела и курсора 09-13 от правки
+      сноса панели. Цель и действие правки посвящены сносу, поэтому ближе второй класс.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: plan-file-scope
+    evidence:
+      behavior: >-
+        Курсор продолжения группы и размер выдачи сохраняют непрерывность после фрагментного удаления.
+      search: >-
+        rg -n 'scroll_cursor|interleaved_portion_and_delete|after_id|page_size|sentinel' tests/test_pages/test_account_groups.py
+        tests/test_templates. Из задачи 3 изучены соседние проверки, относящиеся к группам.
+      finding: >-
+        Посев больше страницы, удаление первой строки и переход по прежнему сентинелу проверяют отсутствие потерь
+        и повторов. Второй посев с двумя префиксами добавляет проверку сохранения поиска. Эти тесты измеряют эффект,
+        хотя сам 09-17 при изменении сноса запрещал трогать интерфейс. Тест первичной страницы требует after_id
+        последней строки и limit=30.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_account_groups.py::test_the_scroll_cursor_survives_a_fragment_delete
+        - tests/test_pages/test_account_groups.py::test_the_scroll_cursor_keeps_the_search_filter_after_a_delete
+        - tests/test_pages/test_account_groups.py::test_page_shows_thirty_rows_and_a_sentinel
+      sites:
+        - tests/test_pages/test_account_groups.py:2753
+        - tests/test_pages/test_account_groups.py:3096
+        - tests/test_pages/test_account_groups.py:809
+      coverage_note: >-
+        Нет проверки неизменности сигнатуры макроса и сочетаний пользовательского page_size с after_id относительно
+        09-13.
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md
+    index: 5
+    statement_digest: 6be073cf23c7
+    quote: 'запись OOB_TARGET_EXCEPTIONS плана 09-14 и её объявленное число не двигаются: состав внеполосных узлов
+      ответа удаления этим планом не меняется'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md#L30-L49
+    rationale: >-
+      Инвентарь OOB_TARGET_EXCEPTIONS и его счётчик должны по-прежнему описывать прежний состав узлов ответа удаления.
+      Исправление снимает признак на пути сноса, сохраняя инвентарь.
+    class: gate-integrity
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md
+    index: 6
+    statement_digest: 0acca8edf68e
+    quote: отступление DISABLED_ELT_EXCEPTIONS, принятое владельцем 2026-09-01 ветвью accept-override, не пересматривается
+      и не расширяется
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md#L610-L616
+    rationale: >-
+      Задача сохраняет принятую владельцем область исключения DISABLED_ELT_EXCEPTIONS. Правка обработки сноса не
+      открывает пересмотр договорённости о блокировке формы.
+    class: owner-decision-reserved
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md
+    index: 7
+    statement_digest: f942a9e8fb9b
+    quote: 'DEF-09-02 («Отмена» не отменяет летящий запрос) не чинится: рычаг — components/modal.html, принадлежащий
+      Фазе 10; правка этого плана к прекращению запроса отношения не имеет'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md#L602-L616
+    rationale: >-
+      DEF-09-02 касается прекращения уже летящего запроса. В этом плане у hide и destroy меняется снятие блокировки
+      прокрутки, а исправление отмены относится к Фазе 10.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md
+    index: 8
+    statement_digest: cc5d2014544b
+    quote: 'DEF-09-01 (тест обзора краснеет от часов) не чинится: предсуществующий дефект вне фазы, доказанный измерением'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md#L636-L640
+    rationale: >-
+      Нестабильность теста обзора по часам названа предсуществующим дефектом. План проверяет суиту после правки
+      панели и оставляет починку обзора отдельной работе.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md
+    index: 9
+    statement_digest: 48ff50073a44
+    quote: планы 09-01 … 09-16, их сводки и 09-VERIFICATION.md не правятся, не перенумеровываются и не отменяются
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md#L648-L676
+    rationale: >-
+      Исполненные планы 09-01…09-16, сводки и отчёт сохраняют историческую запись. Доказательство перехода цвета
+      берётся с двух состояний дерева и записывается в собственную сводку.
+    class: record-immutability
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md
+    index: 10
+    statement_digest: f9fe259e4496
+    quote: состояния требований и флажки .planning/REQUIREMENTS.md этим планом не переводятся вовсе
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md#L648-L676
+    rationale: >-
+      Результаты проверки сноса относятся к исправлению CR-01. Они не уполномочивают менять клетки статуса и флажки
+      в файле требований.
+    class: requirement-flag
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md
+    index: 11
+    statement_digest: 58330ca57779
+    quote: 'правило не получает pytest.skip ни при какой причине: пропущенное правило неотличимо от зелёного'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md#L325-L376
+    rationale: >-
+      Отсутствие Node или отказ подпроцесса должен краснить новое правило исполнения x-data. Пропуск бы скрыл отсутствие
+      проверки сноса.
+    class: gate-integrity
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md
+    index: 12
+    statement_digest: 68d59e44626d
+    quote: долговых маркеров в артефактах не появляется
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md#L636-L676
+    rationale: >-
+      Артефакты исправления содержат выполненное правило сноса и отчёт о переходе цвета. Долговой маркер оставил
+      бы обязательное доказательство на потом.
+    class: gate-integrity
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md
+    index: 0
+    statement_digest: 34f7d2535677
+    quote: 'серверная идемпотентность и защита от двойного нажатия не ослабляются: `hx-sync=''this:drop''` в вызове
+      макроса-обёртки остаётся, пустая цель блокировки остаётся, тройной WHERE обоих обработчиков не трогается'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md#L438-L483
+    rationale: >-
+      Повторный POST тумблера обязан сохранять переданное состояние, удаление должно оставаться холостым при повторе.
+      В браузере sync отсекает параллельную отправку, пустое disabled_elt сохраняет доступность, а предикаты обоих
+      обработчиков ограничивают запись.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Тумблер и удаление группы идемпотентны, тумблер сохраняет drop-синхронизацию, пустую цель и границы текущего
+        аккаунта.
+      search: >-
+        rg -n 'toggle_is_idempotent|repeated_delete|this:drop|disabled_elt|does_not_trust_the_account_id|foreign_group'
+        tests/test_pages/test_account_groups.py tests/test_templates/test_htmx_markup_gates.py. Сверены выборки
+        задачи 2.
+      finding: >-
+        Повтор одного тела тумблера проверяет то же значение и число строк. Тройное удаление проверяет фрагментный
+        исход и побайтовое равенство двух повторов. Чужой аккаунт в пути прикрыт отдельными тестами двух обработчиков.
+        Гейт формы проверяет достижимость цели, поэтому пустое значение документировано, но тест не требует именно
+        его во всех рендерах.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_account_groups.py::test_the_toggle_is_idempotent_on_a_repeated_post
+        - tests/test_pages/test_account_groups.py::test_repeated_delete_is_harmless_over_htmx
+        - tests/test_pages/test_account_groups.py::test_toggle_does_not_trust_the_account_id_from_the_url_over_htmx
+        - tests/test_pages/test_account_groups.py::test_delete_does_not_trust_the_account_id_from_the_url_over_htmx
+        - tests/test_templates/test_htmx_markup_gates.py::test_no_caller_declares_a_blocking_target_its_form_cannot_have
+      sites:
+        - tests/test_pages/test_account_groups.py:5730
+        - tests/test_pages/test_account_groups.py:1359
+        - tests/test_pages/test_account_groups.py:667
+        - tests/test_pages/test_account_groups.py:1604
+        - tests/test_templates/test_htmx_markup_gates.py:5260
+      coverage_note: >-
+        Нет исполнения двойного клика с живым htmx, проверки точного значения sync и пустой цели во всех рендерах
+        и структурного сравнения тройного WHERE обоих обработчиков.
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md
+    index: 1
+    statement_digest: 3d7a4efdbed9
+    quote: 'форма-триггер удаления и форма тумблера не оборачиваются макросом-обёрткой сверх того, чем обёрнуты
+      сегодня, и признака htmx-отправки форма-триггер не получает: решение D-03 не пересматривается'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md#L438-L443
+    rationale: >-
+      Как product-invariant это контракт распределения двух транспортов между триггером удаления и тумблером. Понадобятся
+      проверки обеих форм. Как owner-decision-reserved это сохранение границ уже принятого D-03 при добавлении одного
+      поля поиска. Прямой запрет пересматривать D-03 делает второй класс предпочтительным.
+    candidates:
+      - product-invariant
+      - owner-decision-reserved
+    recommendation: owner-decision-reserved
+    evidence:
+      behavior: >-
+        Триггер удаления группы остаётся обычным POST при деградации, а тумблер сохраняет прежний способ обёртывания.
+      search: >-
+        rg -n 'confirmation_trigger_form|no_.*htmx_post|trigger_form_body|toggle_is_a_real_post_form|form_wrapper'
+        tests/test_templates/test_confirmation_panel_invariants.py tests/test_pages/test_account_groups.py. Проверены
+        рендеры страницы и после ответа тумблера.
+      finding: >-
+        Контроль триггеров по инвентарю ловит атрибуты отправки. Проверка повторного рендера берёт тело формы из
+        фрагмента, отправляет обычный POST и утверждает адрес с сохранённым поиском. Другая проверка подтверждает
+        наличие настоящего POST тумблера, но не способ вызова макроса.
+      disposition: partially-enforced
+      rules:
+        - tests/test_templates/test_confirmation_panel_invariants.py::test_no_confirmation_trigger_form_carries_an_htmx_send_attribute
+        - tests/test_pages/test_account_groups.py::test_the_toggle_response_trigger_form_body_lands_on_the_filtered_listing
+        - tests/test_pages/test_account_groups.py::test_toggle_is_a_real_post_form
+      sites:
+        - tests/test_templates/test_confirmation_panel_invariants.py:635
+        - tests/test_pages/test_account_groups.py:6288
+        - tests/test_pages/test_account_groups.py:700
+      coverage_note: >-
+        Не утверждается запрет дополнительного обёртывания двух форм относительно исходной разметки D-03.
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md
+    index: 2
+    statement_digest: 6852f09a3014
+    quote: 'собственного RedirectResponse ни у одного переведённого обработчика не появляется ни в одной ветке:
+      гейт G-2 не ослабляется, NOT_YET_CONVERTED_COUNT не трогается'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md#L456-L484
+    rationale: >-
+      Перевод обоих выходов на screen_url сохраняет G-2 и объявленную вселенную оставшихся обработчиков. Запрет
+      направлен на самостоятельное создание RedirectResponse и подгон счётчика гейта.
+    class: gate-integrity
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md
+    index: 3
+    statement_digest: 796fc8a12564
+    quote: 'неотличимость чужой и несуществующей группы (D-13, D-04-A) не ослабляется: обе ветки получают один и
+      тот же адрес приземления и один и тот же состав ответа'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md#L420-L429
+    rationale: >-
+      Обработчик тумблера должен давать одинаковые адрес и содержимое ответа при чужом и отсутствующем идентификаторе
+      группы. Это наблюдаемое ограничение ветвей одного маршрута, в том числе при переданном поиске.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Тумблер отдаёт одинаковые адрес и состав ответа для чужой и несуществующей группы, в том числе при фильтре.
+      search: >-
+        rg -n 'toggle_landing_address_carries|toggle_out_of_column_is_indistinguishable|foreign_toggle|search_filter'
+        tests/test_pages/test_account_groups.py. Прочитана выборка о неотличимости из задачи 2 и последующий тест
+        окна границ.
+      finding: >-
+        С поиском «Альфа» базовый POST сравнивает статус и Location с найденной, чужой и отсутствующей группами.
+        Проверка вне колонки сравнивает 302 и 204, адрес и форму результата на обоих транспортах без поля поиска
+        и подтверждает неизменность чужой строки. Тест удаления не доказывает тумблер.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_account_groups.py::test_the_toggle_landing_address_carries_the_search_filter
+        - tests/test_pages/test_account_groups.py::test_toggle_out_of_column_is_indistinguishable_from_missing_and_foreign
+      sites:
+        - tests/test_pages/test_account_groups.py:6367
+        - tests/test_pages/test_account_groups.py:6964
+      coverage_note: >-
+        Нет парного сравнения состава и адреса при одновременных HX-Request и непустом поиске. Базовая проверка
+        с поиском сравнивает только коды и адреса.
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md
+    index: 4
+    statement_digest: 1464dfc33d26
+    quote: 'контракт курсора keyset плана 09-13 не трогается: after_id, page_size, сигнатура макроса сентинела и
+      тройной WHERE маршрута порции остаются прежними'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md#L456-L484
+    rationale: >-
+      Как product-invariant это сохранение ключевого протокола подгрузки и фильтров строки, которые нужно доказать
+      правилами. Как plan-file-scope это запрет менять маршрут порции и макрос сентинела в задаче сохранения фильтра
+      у двух выходов тумблера. План прямо разделяет эти области, поэтому предпочтителен второй класс.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: plan-file-scope
+    evidence:
+      behavior: >-
+        Ключевая подгрузка групп сохраняет порции после удаления, поиск и изоляцию аккаунта.
+      search: >-
+        rg -n 'interleaved_portion_and_delete|scroll_cursor|portion_route_never_answers_a_foreign|after_id|page_size'
+        tests/test_pages/test_account_groups.py tests/test_templates. Проверены выборка задачи 2 и тест отказа маршрута
+        порции.
+      finding: >-
+        Чередование порции и удаления с прежним курсором сличает множество оставшихся групп и повторы. Тест с поиском
+        не допускает строки другого префикса, а запрос порции чужого аккаунта проверяет 204, адрес и отсутствие
+        строк. Это проверка ветвей ответа маршрута порции, который 09-18 оставлял за рамкой. Тест первичной страницы
+        требует after_id последней строки и limit=30.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_account_groups.py::test_an_interleaved_portion_and_delete_never_double_a_row
+        - tests/test_pages/test_account_groups.py::test_the_scroll_cursor_keeps_the_search_filter_after_a_delete
+        - tests/test_pages/test_account_groups.py::test_the_portion_route_never_answers_a_foreign_account_with_a_document
+        - tests/test_pages/test_account_groups.py::test_page_shows_thirty_rows_and_a_sentinel
+      sites:
+        - tests/test_pages/test_account_groups.py:4332
+        - tests/test_pages/test_account_groups.py:3096
+        - tests/test_pages/test_account_groups.py:6823
+        - tests/test_pages/test_account_groups.py:809
+      coverage_note: >-
+        Не доказаны неизменность сигнатуры сентинела, точный состав тройного WHERE и весь диапазон page_size.
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md
+    index: 5
+    statement_digest: c47c4eef6be1
+    quote: запись OOB_TARGET_EXCEPTIONS плана 09-14 и её объявленное число не двигаются
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md#L456-L484
+    rationale: >-
+      Правка адресов и скрытого поля не меняет предмет объявления OOB_TARGET_EXCEPTIONS. Замороженное число не даёт
+      переместить границу стороннего контроля вместе с исправлением ответа.
+    class: gate-integrity
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md
+    index: 6
+    statement_digest: 0acca8edf68e
+    quote: отступление DISABLED_ELT_EXCEPTIONS, принятое владельцем 2026-09-01 ветвью accept-override, не пересматривается
+      и не расширяется
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md#L438-L443
+    rationale: >-
+      Пустая цель формы сохранена в той области, которую владелец уже принял через accept-override. Задача про перенос
+      поиска не даёт полномочия изменить принятое отступление.
+    class: owner-decision-reserved
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md
+    index: 7
+    statement_digest: 91133570f8fa
+    quote: 'имя test_both_delete_forms_post_the_same_field_names не меняется: команда свидетельств .planning/REQUIREMENTS.md
+      выбирает его подстрокой, и переименование молча вывело бы правило из выборки'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md#L138-L145
+    rationale: >-
+      Старая проверка страницы сохраняет прежнее имя для выборки из файла требований. Третья отрисовка получает
+      отдельное правило, поэтому расширение покрытия не разрушает записанную команду.
+    class: gate-integrity
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md
+    index: 8
+    statement_digest: 1f936805579c
+    quote: 'DEF-09-02 и DEF-09-01 не чинятся: первый — рычаг Фазы 10, второй — предсуществующий дефект вне фазы'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md#L147-L156
+    rationale: >-
+      Ограничение оставляет отмену летящего запроса Фазе 10 и выносит нестабильный обзор за пределы пилота. Срез
+      этого плана касается сохранения поиска и летописи тумблера.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md
+    index: 9
+    statement_digest: 89b9bfeae926
+    quote: планы 09-01 … 09-17, их сводки и 09-VERIFICATION.md не правятся, не перенумеровываются и не отменяются
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md#L138-L156
+    rationale: >-
+      Доказательство нового сбоя и исправления добавляется новым кругом. Нумерация прежних планов, их сводки и отчёт
+      сохраняются как свидетельства дерева своего времени.
+    class: record-immutability
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md
+    index: 10
+    statement_digest: f9fe259e4496
+    quote: состояния требований и флажки .planning/REQUIREMENTS.md этим планом не переводятся вовсе
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md#L473-L489
+    rationale: >-
+      Зелёные правила адреса, деградации и курсора закрывают правку тумблера. Условия выпуска требований и их флажки
+      остаются за последующей приёмкой.
+    class: requirement-flag
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md
+    index: 11
+    statement_digest: 68d59e44626d
+    quote: долговых маркеров в артефактах не появляется
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md#L534-L589
+    rationale: >-
+      Вместо долгового маркера для утверждений прозы нужен готовый тест с отрицательным контролем и записанным переходом
+      цвета. План требует конкретного доказательства для каждого из трёх исправлений.
+    class: gate-integrity
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-19-PLAN.md
+    index: 0
+    statement_digest: 8cd12f5c97ed
+    quote: 'текст обеих заготовок плашек не меняется ни на символ: строка обрыва связи охраняется test_the_network_banner_names_the_screen_server_divergence
+      и наблюдена дословно в круге 2'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-19-PLAN.md#L394-L442
+    rationale: >-
+      Как product-invariant это дословный текст двух видимых плашек и обязанность проверить обе. Как plan-file-scope
+      это сохранение текста и тел обработчиков при добавлении одного признака регистрации. Задача меняет регистрацию
+      и ссылается на прежнее наблюдение, поэтому ближе второй класс.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: plan-file-scope
+    evidence:
+      behavior: >-
+        Тексты сервера и обрыва связи сохраняются посимвольно при изменениях общего сценария.
+      search: >-
+        rg -n 'network_banner_names_the_screen_server_divergence|both_failure_banner_texts_are_unchanged|banner_text_findings'
+        tests/test_pages. Прочитано правило из плана и последующий посимвольный контроль обеих плашек.
+      finding: >-
+        Прямо названное правило проверяет смысл только строки обрыва связи. Более поздний тест читает обе заготовки,
+        сравнивает текст узла и аргумент alert с измеренными строками. Контроль меняет текст при сохранении доступного
+        имени кнопки и подтверждает чувствительность. Это точное покрытие текста обеих заготовок. Видимость и перерисовка
+        здесь не являются предметом.
+      disposition: enforced
+      rules:
+        - tests/test_pages/test_failure_banner_invariants.py::test_both_failure_banner_texts_are_unchanged
+        - tests/test_pages/test_failure_banner_invariants.py::test_control_an_edited_banner_text_reddens_and_an_edited_dismiss_name_does_not
+      sites:
+        - tests/test_pages/test_failure_banner_invariants.py:556
+        - tests/test_pages/test_failure_banner_invariants.py:630
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-19-PLAN.md
+    index: 1
+    statement_digest: 665b961350c1
+    quote: 'ни одного стока разметки в инлайн-сценарий не добавляется: перечень MARKUP_SINKS и его отрицательный
+      контроль остаются в силе (T-08-18, T-08-20)'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-19-PLAN.md#L394-L404
+    rationale: >-
+      Общий сценарий плашек сохраняет ограничение на DOM-операции с разметкой при регистрации слушателей. MARKUP_SINKS
+      и отрицательный контроль защищают это свойство постоянно.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Исходник общего сценария плашек не содержит стоков из MARKUP_SINKS.
+      search: >-
+        rg -n 'MARKUP_SINKS|failure_banner_touches_no_markup_sink|control.*markup_sink' tests/test_pages/test_shell.py
+        tests/test_pages/test_failure_banner_invariants.py. Открыты основной гейт и его отрицательный контроль.
+      finding: >-
+        Гейт читает исходник включения целиком и требует пустой результат поиска по общему перечню. Это проверка
+        указанного перечня на обеих оболочках через их общее включение. Динамические имена операций и весь сгенерированный
+        документ находятся за пределами этого статического перечня. Отрицательный контроль проверяет, что добавленный
+        элемент перечня обнаруживается в копии включения.
+      disposition: enforced
+      rules:
+        - tests/test_pages/test_shell.py::test_the_failure_banner_touches_no_markup_sink
+        - tests/test_pages/test_shell.py::test_control_negative_an_added_markup_sink_reddens_the_gate
+      sites:
+        - tests/test_pages/test_shell.py:3092
+        - tests/test_pages/test_shell.py:3467
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-19-PLAN.md
+    index: 2
+    statement_digest: cc8485fe8dd1
+    quote: 'сценарию по-прежнему разрешено читать из пришедшего ответа ТОЛЬКО код состояния: правило отличения ответа
+      валидации от отказа не ослабляется'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-19-PLAN.md#L394-L404
+    rationale: >-
+      Обработчики отказа берут из ответа только HTTP-статус для различения ошибки валидации и общего отказа. Поправка
+      однократности регистрации сохраняет этот наблюдаемый контракт.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        В обработчике ответа отказа чтение ограничено статусом. Ответ 422 отличим от общего отказа.
+      search: >-
+        rg -n 'failure_banner_tells_a_validation|banner_script_reads_only_state_signals|RESPONSE_BODY_READ|VALIDATION_STATUS'
+        tests/test_pages/test_shell.py tests/test_pages/test_failure_banner_invariants.py. Прочитаны обе проверки
+        и перечень разрешённых цепочек.
+      finding: >-
+        Исходный гейт проверяет наличие 422 в очищенном сценарии и запрет responseText. Поздний разбор перечисляет
+        обращения и отвергает значения вне detail.xhr.status и detail.successful. Это держит запрет чтения тела
+        и заголовков, но позже добавленный признак успешного обмена допускается.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_shell.py::test_the_failure_banner_tells_a_validation_answer_from_a_crash
+        - tests/test_pages/test_shell.py::test_the_failure_banner_touches_no_markup_sink
+        - tests/test_pages/test_failure_banner_invariants.py::test_the_banner_script_reads_only_state_signals_from_the_response
+      sites:
+        - tests/test_pages/test_shell.py:3125
+        - tests/test_pages/test_shell.py:3092
+        - tests/test_pages/test_failure_banner_invariants.py:602
+      coverage_note: >-
+        Всесценарное ограничение «только код» больше не утверждается буквально из-за detail.successful. Правило
+        наличия 422 само по себе не исполняет ранний выход.
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-19-PLAN.md
+    index: 3
+    statement_digest: b70fa491b38e
+    quote: 'предмет теста панели повтора не расширяется: правка режет окно, а не добавляет утверждений о FORM-06,
+      принадлежащем Фазе 10'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-19-PLAN.md#L253-L283
+    rationale: >-
+      Три прежних утверждения method, action и submit привязываются к форме самой панели. Добавление FORM-06 изменило
+      бы предмет правила, принадлежащий следующей фазе.
+    class: gate-integrity
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-19-PLAN.md
+    index: 4
+    statement_digest: c1f547c5958f
+    quote: правки плана 09-17 в components/modal.html и правки плана 09-18 в account_groups не пересматриваются
+      и не ослабляются
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-19-PLAN.md#L122-L129
+    rationale: >-
+      CR-01 и CR-02 уже адресованы 09-17 и 09-18. Поздний план ограничивает работу окном теста и регистрацией общего
+      канала, используя результаты этих исправлений.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-19-PLAN.md
+    index: 5
+    statement_digest: 9d177f6ac795
+    quote: 'ни одно из четырёх имён, объявленных планом 09-17 в test_components.py, не исчезает молча: NODE_BIN
+      переезжает в conftest, MODAL_LIFECYCLE_HARNESS, SCROLL_LOCK_CLASS и MODAL_XDATA_RE остаются на месте, и оба
+      числа утверждаются критериями'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-19-PLAN.md#L433-L445
+    rationale: >-
+      После выноса NODE_BIN остаётся одно объявление в conftest и три оговорённых имени в test_components.py. Счётчики
+      обнаруживают исчезновение имён, которое общий зелёный прогон мог бы пропустить.
+    class: gate-integrity
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-19-PLAN.md
+    index: 6
+    statement_digest: f9fe259e4496
+    quote: состояния требований и флажки .planning/REQUIREMENTS.md этим планом не переводятся вовсе
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-19-PLAN.md#L454-L530
+    rationale: >-
+      Маршрутизация остаточных пунктов в deferred-items и полный прогон не являются переводом требований. Клетки
+      и флажки обслуживает отдельная приёмка.
+    class: requirement-flag
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-19-PLAN.md
+    index: 7
+    statement_digest: d07803ebe8ab
+    quote: 09-UAT.md и 09-VERIFICATION.md этим планом не правятся
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-19-PLAN.md#L122-L129
+    rationale: >-
+      План исправляет два предупреждения ревизии и назначает фазы отложенным пунктам. Наблюдения в 09-UAT и перегенерация
+      отчёта вынесены за его файловую границу.
+    class: plan-file-scope
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-19-PLAN.md
+    index: 8
+    statement_digest: 9be83cb21da3
+    quote: планы 09-01 … 09-18 и их сводки не правятся, не перенумеровываются и не отменяются
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-19-PLAN.md#L454-L530
+    rationale: >-
+      Новые маршруты непоглощённых пунктов записываются отдельно. Исполненные планы 09-01…09-18 и их сводки сохраняют
+      нумерацию и исходные свидетельства.
+    class: record-immutability
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-19-PLAN.md
+    index: 9
+    statement_digest: 68d59e44626d
+    quote: долговых маркеров в артефактах не появляется
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-19-PLAN.md#L471-L530
+    rationale: >-
+      Пункты, которые не поглощает круг, получают именованную фазу и запись летописи. Оставленный маркер без маршрута
+      скрывал бы статус, который задача требует подтвердить.
+    class: gate-integrity
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-20-PLAN.md
+    index: 0
+    statement_digest: 2300277b5013
+    quote: 'столбец Status пяти требований Фазы 9 этим планом не переводится ни одним символом: условие перевода
+      — вердикт passed повторной верификации'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-20-PLAN.md#L416-L449
+    rationale: >-
+      Пять клеток четвёртого круга сверяются с текущим Gaps Found. Перевод возможен после passed повторной верификации,
+      а этот план снимает наблюдения.
+    class: requirement-flag
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-20-PLAN.md
+    index: 1
+    statement_digest: 250b870bce8c
+    quote: 'флажки в теле файла требований не трогаются: их снимает не план, а закрытие фазы'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-20-PLAN.md#L444-L494
+    rationale: >-
+      При записи списка свидетельств флажки сохраняются до закрытия фазы. Отдельная проверка diff отделяет заполнение
+      свидетельств от изменения тела требований.
+    class: requirement-flag
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-20-PLAN.md
+    index: 2
+    statement_digest: 1fe0baca511b
+    quote: 'отметки первого, второго и третьего кругов обхода не переписываются: отметка, снятая с прежнего механизма,
+      называется обесцененной, а не исправляется задним числом'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-20-PLAN.md#L214-L254
+    rationale: >-
+      Прежние отметки остаются в старых кругах. Предупреждение объясняет, что абсолютное смещение заменено keyset,
+      и направляет к новому браузерному наблюдению.
+    class: superseded-text-kept
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-20-PLAN.md
+    index: 3
+    statement_digest: 92bf95b0a149
+    quote: '09-VERIFICATION.md этим планом не правится вовсе: отчёт перегенерируется прогоном верификации'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-20-PLAN.md#L111-L124
+    rationale: >-
+      Браузерные отметки и список свидетельств записываются в свои файлы. Отчёт 09-VERIFICATION подлежит перегенерации
+      следующим прогоном, поэтому в этой задаче он исключён из правок.
+    class: plan-file-scope
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-20-PLAN.md
+    index: 4
+    statement_digest: 978d21541031
+    quote: 'ни одного файла app/ и tests/ план не трогает: git diff --stat по обоим каталогам пуст'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-20-PLAN.md#L454-L494
+    rationale: >-
+      Четвёртый круг наблюдает уже отгруженное дерево. Пустой diff по app/ и tests/ фиксирует границу работы с документацией
+      и летописью.
+    class: plan-file-scope
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-20-PLAN.md
+    index: 5
+    statement_digest: fbfb308a7f56
+    quote: 'расхождение, найденное на обходе, записывается и работа останавливается — на ходу оно не чинится: формулировки
+      правок круга уже приняты, и правка под находку есть предмет следующего решения'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-20-PLAN.md#L306-L388
+    rationale: >-
+      Расхождение браузерного обхода документируется в своей колонке, после чего исполнитель останавливается. Способ
+      новой правки требуется выбрать отдельно от утверждённых исправлений круга.
+    class: owner-decision-reserved
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-20-PLAN.md
+    index: 6
+    statement_digest: 48d05b09a89c
+    quote: 'перевод состояний не опирается на блок рекомендаций отчёта верификации: ссылка на него не набирается
+      ни в одном виде'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-20-PLAN.md#L434-L453
+    rationale: >-
+      Ссылка на рекомендации не даёт права менять состояние. Свидетельства названы отдельно, а условие перевода
+      пяти клеток закреплено за вердиктом повторной верификации.
+    class: requirement-flag
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-20-PLAN.md
+    index: 7
+    statement_digest: 2d650405395b
+    quote: планы 09-01 … 09-19 и их сводки не правятся, не перенумеровываются и не отменяются
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-20-PLAN.md#L415-L494
+    rationale: >-
+      Четвёртая запись и актуальная летопись добавляются поверх исторических документов. Планы 09-01…09-19 и сводки
+      сохраняют изначальные ссылки и нумерацию.
+    class: record-immutability
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-20-PLAN.md
+    index: 8
+    statement_digest: 68d59e44626d
+    quote: долговых маркеров в артефактах не появляется
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-20-PLAN.md#L454-L494
+    rationale: >-
+      Летопись и свидетельства должны содержать наблюдённые результаты и действующие статусы окон. Незавершённый
+      маркер вместо этих записей не удовлетворил бы проверкам четвёртого круга.
+    class: gate-integrity
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-01-PLAN.md
+    index: 0
+    statement_digest: 22ab23a6c026
+    quote: 'перевод не меняет того, ЧТО делает правка расписания: новых проверок ввода и ошибок поля редактор не
+      получает, негодные значения по-прежнему тихо отбрасываются (D-06)'
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-01-PLAN.md#L296-L326
+    rationale: >-
+      Правка расписания переносится на два транспорта с прежним разбором полей. Негодные значения должны тихо отбрасываться
+      без добавления ошибки поля у редактора.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Негодные значения при правке расписания в редакторе тихо отбрасываются без ошибки поля на обоих транспортах.
+      search: >-
+        rg -n 'malformed_time_on_update|non_numeric_group_and_day|out_of_range_day|schedule_edit_over_htmx|schedule_values_out_of_domain'
+        tests/test_pages/test_editor_schedules.py tests/test_pages/test_htmx_post_pairs.py. Случаи создания и чтения
+        сохранённых плохих значений проверены отдельно от правки.
+      finding: >-
+        Обычный POST с негодным временем утверждает пустой times_of_day и выключенное расписание, но принимает любой
+        код ниже 500. Тест htmx-правки утверждает успешный фрагмент на годном вводе.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_editor_schedules.py::test_malformed_time_on_update_does_not_crash
+        - tests/test_pages/test_editor_schedules.py::test_schedule_edit_over_htmx_swaps_only_its_card
+      sites:
+        - tests/test_pages/test_editor_schedules.py:1243
+        - tests/test_pages/test_editor_schedules.py:390
+      coverage_note: >-
+        Нет прямой проверки отсутствия ошибки поля и тихого отбрасывания всех перечисленных некорректных значений
+        при правке на обоих транспортах.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-01-PLAN.md
+    index: 1
+    statement_digest: 627bc9370c46
+    quote: плашка на успешное сохранение расписания не выдаётся — исход виден подменённой карточкой (REQUIREMENTS
+      Out of Scope, D-03 Фазы 10)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-01-PLAN.md#L296-L326
+    rationale: >-
+      Успешное сохранение расписания показывает результат раскрытой карточкой. Для её успешного фрагмента запрещена
+      дополнительная плашка в общем канале.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Успех сохранения расписания виден обновлённой карточкой без плашки.
+      search: >-
+        rg -n 'schedule_edit_over_htmx|no_notice_is_shown|notice.*sched|sched.*notice|ad-summary' tests/test_pages/test_editor_schedules.py
+        tests/test_pages/test_htmx_post_pairs.py. Сопоставлены обе формы ответа 11-01.
+      finding: >-
+        При сохранении строки с прежней неверной зоной обычный POST даёт 302 без notice. Успех htmx проверяет 200
+        и первую раскрытую карточку, но в этих утверждениях допустима неожиданная отдельная плашка.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_editor_schedules.py::test_unrecognised_zone_hint_is_gone_after_the_save_and_no_notice_is_shown
+        - tests/test_pages/test_editor_schedules.py::test_schedule_edit_over_htmx_swaps_only_its_card
+      sites:
+        - tests/test_pages/test_editor_schedules.py:5240
+        - tests/test_pages/test_editor_schedules.py:390
+      coverage_note: >-
+        В успешном htmx-ответе нет утверждения об отсутствии OOB-узла уведомления. Без htmx это непосредственно
+        проверено только на сценарии старой зоны.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-01-PLAN.md
+    index: 2
+    statement_digest: 4ab61c93fdfb
+    quote: корень панели подтверждения (узел с состоянием Alpine) не становится ни целью подмены, ни внеполосной
+      целью подмены узла
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-01-PLAN.md#L427-L449
+    rationale: >-
+      Текст панели обновляется отдельным внеполосным узлом с id абзаца. Корень панели с состоянием Alpine остаётся
+      вне подменяемой карточки и сам никогда не подменяется.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        При правке расписания подмена касается карточки и текста панели, но не корня подтверждения с Alpine-состоянием.
+      search: >-
+        rg -n 'schedule_edit_over_htmx|sched-del-|confirmation_panel_lives_outside|client_state_node_is_a_swap_target'
+        tests/test_pages/test_editor_schedules.py tests/test_templates. Прочитана проверка побочных областей из
+        задачи 2.
+      finding: >-
+        Оба запроса правки требуют отсутствие корня панели в ответе. Второй дополнительно утверждает innerHTML абзаца
+        и равенство его текста после перезагрузки. Обход шаблонов проверяет размещение панели вне целей, а G-12
+        ловит совпадение id состояния с читаемыми целями.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_editor_schedules.py::test_schedule_edit_over_htmx_swaps_only_its_card
+        - tests/test_pages/test_editor_schedules.py::test_schedule_edit_over_htmx_refreshes_the_summary_and_the_panel_text
+        - tests/test_templates/test_confirmation_panel_invariants.py::test_every_confirmation_panel_lives_outside_every_swap_target
+        - tests/test_templates/test_htmx_markup_gates.py::test_no_client_state_node_is_a_swap_target
+      sites:
+        - tests/test_pages/test_editor_schedules.py:390
+        - tests/test_pages/test_editor_schedules.py:435
+        - tests/test_templates/test_confirmation_panel_invariants.py:920
+        - tests/test_templates/test_htmx_markup_gates.py:6426
+      coverage_note: >-
+        Тест ответа требует нужный OOB-узел и отсутствие id корня в теле, но отдельно не запрещает добавочный динамический
+        OOB-селектор на этот корень.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-01-PLAN.md
+    index: 3
+    statement_digest: 156ad190d287
+    quote: существующие утверждения 302 суиты не удаляются, не переписываются и не размножаются в функции-двойники
+      — пары живут одним параметризованным модулем (D-14)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-01-PLAN.md#L335-L360
+    rationale: >-
+      Существующие 302 остаются исходным набором утверждений. Новый модуль параметров связывает оба транспорта на
+      свежем состоянии, сохраняя исходные утверждения и исключая ручные двойники.
+    class: gate-integrity
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-01-PLAN.md
+    index: 4
+    statement_digest: c61b6052d7f2
+    quote: порядок карточек редактора не меняется на «новые сверху» (Deferred Ideas, D-05)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-01-PLAN.md#L69-L83
+    rationale: >-
+      Как product-invariant это сохранение порядка карточек после правки с проверкой на нескольких расписаниях.
+      Как work-owned-elsewhere это отложенная смена сортировки «новые сверху» в Deferred Ideas, а текущий план переводит
+      сохранение. Указание на отложенный объём делает второй класс предпочтительным.
+    candidates:
+      - product-invariant
+      - work-owned-elsewhere
+    recommendation: work-owned-elsewhere
+    evidence:
+      behavior: >-
+        Правка расписания не меняет порядок существующих карточек редактора на «новые сверху».
+      search: >-
+        rg -n 'schedule.*order|sched.*position|order.*sched|sorted.*sched|beforeend|keeps_the_expanded_neighbour'
+        tests/test_pages/test_editor_schedules.py tests/test_pages/test_schedules_list.py tests/test_pages/test_ads_editor.py
+        tests/test_templates. Прочитаны тесты порядка сводного списка, создания и правки в редакторе.
+      finding: >-
+        Сортировка в сводном списке относится к другому экрану. beforeend относится к созданию, а тест редактирования
+        проверяет форму и первую карточку одиночного ответа. Сравнения порядка нескольких существующих карточек
+        после правки редактора не найдено.
+      disposition: unresolved
+      unresolved_reason: правила нет
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-02-PLAN.md
+    index: 0
+    statement_digest: b9f30dee6dc1
+    quote: общие псевдонимы IdPath, IdForm, OptionalIdForm не меняются — у них GET-потребители вне D-07
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-02-PLAN.md#L88-L94
+    rationale: >-
+      Работа переносит проверку значения в страничные POST и создаёт отдельные Post-псевдонимы. Общие IdPath, IdForm
+      и OptionalIdForm сохраняются для потребителей GET за границей плана.
+    class: plan-file-scope
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-02-PLAN.md
+    index: 1
+    statement_digest: e997a5a0a35b
+    quote: именованное изъятие из D-01 для входов окна 51 не чеканится — расхождение снимается работой (D-07)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-02-PLAN.md#L232-L255
+    rationale: >-
+      Счёт исключений окна 51 уменьшается после переноса границ внутрь семи входов. Именованная запись скрыла бы
+      прежнее расхождение, которое гейт должен перестать находить самой работой.
+    class: gate-integrity
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-02-PLAN.md
+    index: 2
+    statement_digest: 1399439314c7
+    quote: контракт 422 JSON-API app/routes/ не трогается (D-07)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-02-PLAN.md#L50-L63
+    rationale: >-
+      Как product-invariant это сохранение 422 у JSON-API независимо от переноса проверок в POST страниц, и нужны
+      тесты этого транспорта. Как plan-file-scope это граница пакета app/routes/ у локальной правки расписаний.
+      Содержательная сверка JSON-API выделена поздней задаче 11-07, поэтому здесь ближе файловая граница.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: plan-file-scope
+    evidence:
+      behavior: >-
+        Проверка идентификаторов внутри страничных POST расписаний не меняет ответы 422 публичного JSON-API.
+      search: >-
+        rg -n 'json_api_keeps_its_validation_contract|the_page_branch_is_chosen_only|status_code == 422|out_of_range'
+        tests/test_pages/test_htmx_validation_sink.py tests/test_routes/test_schedules_api_identifier_bounds.py
+        tests/test_routes/test_schedules.py. Открыта более поздняя проверка границы слоёв.
+      finding: >-
+        Обход API сравнивает статус и байты с/без HX-Request для неверных целочисленных параметров пути и одного
+        тела POST /api/schedules. Второй тест обходом APIRoute ограничивает признак страницы пакетом app.pages.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_htmx_validation_sink.py::test_the_json_api_keeps_its_validation_contract
+        - tests/test_pages/test_htmx_validation_sink.py::test_the_page_branch_is_chosen_only_for_page_endpoints
+      sites:
+        - tests/test_pages/test_htmx_validation_sink.py:381
+        - tests/test_pages/test_htmx_validation_sink.py:444
+      coverage_note: >-
+        Прогоны не сравнивают весь исторический контракт публичного API, в частности прочие поля тела и query. Они
+        доказывают выбранные классы ошибочных запросов и отделение слоёв.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-03-PLAN.md
+    index: 0
+    statement_digest: 7884b4126b00
+    quote: атрибут записи адреса в историю на форму тумблера не ставится (D-13)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-03-PLAN.md#L195-L230
+    rationale: >-
+      Тумблер карточки отправляет change и подменяет карточку с серверным состоянием. Добавление истории отложено
+      общим D-13 до разбора каждой формы отдельно в QUAL-04.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-03-PLAN.md
+    index: 1
+    statement_digest: d22fc167e591
+    quote: внутри целей свопа — только голый x-data; панели подтверждения остаются снаружи карточек (D-12(б), D-08
+      Фазы 9)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-03-PLAN.md#L195-L230
+    rationale: >-
+      Подмена карточки редактора не должна перезапускать хранящее состояние Alpine. Голый x-data внутри допустим,
+      а подтверждение удаления остаётся за пределами карточки.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        В редакторе подменяемая карточка тумблера несёт только пустой x-data, а панель остаётся снаружи.
+      search: >-
+        rg -n 'schedule_toggle_over_htmx_keeps|sched_card.html|client_state.*swap|confirmation_panel_lives_outside'
+        tests/test_pages/test_editor_schedules.py tests/test_templates. Проверены адресность ответа и цепочки целей.
+      finding: >-
+        С двумя расписаниями тест тумблера требует тело только второй карточки, прежнюю развёрнутую соседнюю карточку
+        на базовом адресе и верное серверное состояние. Статические гейты проверяют выражения в шаблонах вызывающих
+        и вынос панелей. Ищут также совпадения id узлов состояния и целей.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_editor_schedules.py::test_schedule_toggle_over_htmx_keeps_the_expanded_neighbour
+        - tests/test_templates/test_confirmation_panel_invariants.py::test_every_confirmation_panel_lives_outside_every_swap_target
+        - tests/test_templates/test_htmx_markup_gates.py::test_no_client_state_expression_lives_inside_a_swap_declaring_template
+        - tests/test_templates/test_htmx_markup_gates.py::test_no_client_state_node_is_a_swap_target
+      sites:
+        - tests/test_pages/test_editor_schedules.py:676
+        - tests/test_templates/test_confirmation_panel_invariants.py:920
+        - tests/test_templates/test_htmx_markup_gates.py:6447
+        - tests/test_templates/test_htmx_markup_gates.py:6426
+      coverage_note: >-
+        Для реально собранного htmx-фрагмента нет полного обхода потомков на stateful x-data после подстановок,
+        в том числе в ветви отказа возобновления.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-04-PLAN.md
+    index: 0
+    statement_digest: ca043e88cbd9
+    quote: при активном фильтре состояния переключённая строка не исчезает из-под руки переходом — отвергнуто D-11
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-04-PLAN.md#L207-L233
+    rationale: >-
+      При активном фильтре пауза строки обновляет эту строку фрагментом на текущем экране. D-11 сохраняет её под
+      рукой и оставляет следующую порцию за ключевым курсором.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Пауза строки при активном фильтре подменяет свою строку без перехода и сохраняет непрерывность порций.
+      search: >-
+        rg -n 'toggle_under_the_state_filter|list_toggle_answers_with_its_own_row|paused.*filter|HX-Location' tests/test_pages/test_schedules_list.py
+        tests/test_pages/test_htmx_post_pairs.py. Проверены задачи курсора и ответа строки.
+      finding: >-
+        При active-фильтре тест берёт сентинел до паузы, проверяет запись паузы и точный состав продолжения. Он
+        принимает и 200, и 204. Второй тест требует 200 и строку с серверным флажком, но не воспроизводит экран
+        под фильтром.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_schedules_list.py::test_the_next_portion_does_not_skip_a_row_after_a_toggle_under_the_state_filter
+        - tests/test_pages/test_schedules_list.py::test_the_list_toggle_answers_with_its_own_row_over_htmx
+      sites:
+        - tests/test_pages/test_schedules_list.py:928
+        - tests/test_pages/test_schedules_list.py:1016
+      coverage_note: >-
+        Нет проверки, одновременно требующей активный фильтр и отсутствие самого перехода. Сохранение строки под
+        рукой в реальном DOM остаётся браузерным наблюдением.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-04-PLAN.md
+    index: 1
+    statement_digest: 7884b4126b00
+    quote: атрибут записи адреса в историю на форму тумблера не ставится (D-13)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-04-PLAN.md#L207-L245
+    rationale: >-
+      POST тумблера строки подменяет строку сводного списка с сохранением фильтра. D-13 выносит добавление записи
+      истории за пределы перевода формы на обёртку.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-04-PLAN.md
+    index: 2
+    statement_digest: 5a2c0b8c49fc
+    quote: внутри целей свопа — только голый x-data (D-12(б), D-08 Фазы 9)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-04-PLAN.md#L207-L245
+    rationale: >-
+      Подменяемая строка сводного списка не должна содержать узел с клиентским состоянием Alpine. Допустимая внутри
+      кнопка деградации использует пустой x-data.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Внутри подменяемой строки сводного списка допустим пустой x-data без клиентского состояния.
+      search: >-
+        rg -n 'schedule_row.html|client_state.*swap|expression.*swap|list_toggle_answers_with_its_own_row' tests/test_templates/test_htmx_markup_gates.py
+        tests/test_pages/test_schedules_list.py. Сверена область строки, отдельной от карточки редактора.
+      finding: >-
+        Выполненный POST тумблера возвращает единственную статью своего экрана. Гейты читают шаблоны с объявленной
+        целью, в том числе вызовы обёртки строки, и отклоняют выражения и конфликтующие цели.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_schedules_list.py::test_the_list_toggle_answers_with_its_own_row_over_htmx
+        - tests/test_templates/test_htmx_markup_gates.py::test_no_client_state_expression_lives_inside_a_swap_declaring_template
+        - tests/test_templates/test_htmx_markup_gates.py::test_no_client_state_node_is_a_swap_target
+      sites:
+        - tests/test_pages/test_schedules_list.py:1016
+        - tests/test_templates/test_htmx_markup_gates.py:6447
+        - tests/test_templates/test_htmx_markup_gates.py:6426
+      coverage_note: >-
+        Тест ответа не разбирает фактических потомков строки на x-data. Статический гейт не разрешает все динамические
+        цели и вызовы макросов.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-05-PLAN.md
+    index: 0
+    statement_digest: 6da1703e049d
+    quote: буквальный `afterbegin` не применяется, порядок редактора «новые сверху» не вводится (D-05, Deferred
+      Ideas)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-05-PLAN.md#L209-L230
+    rationale: >-
+      Создание вставляет карточку в конец непустого редактора, согласуя beforeend с возрастанием Schedule.id при
+      перезагрузке. Отложенная сортировка не меняет этот текущий пользовательский порядок.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Создание помещает новую карточку в конец непустого редактора, согласованно с порядком сервера после обновления.
+      search: >-
+        rg -n 'beforeend|schedule_create_over_htmx_appends|create_form_targets_the_list|order.*sched' tests/test_pages/test_editor_schedules.py
+        tests/test_pages/test_schedules_list.py tests/test_templates. Проверены оба транспорта создания и шаблон
+        формы.
+      finding: >-
+        Рендер пустого и наполненного редактора требует beforeend и #sched-list только при наличии списка. Тест
+        htmx создаёт вторую запись и требует новый id первой статьёй ответа, а после GET сравнивает линейку. Но
+        последнее сравнение утверждает число, а не место карточки.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_editor_schedules.py::test_the_create_form_targets_the_list_only_when_the_list_exists
+        - tests/test_pages/test_editor_schedules.py::test_schedule_create_over_htmx_appends_the_card_to_the_list
+      sites:
+        - tests/test_pages/test_editor_schedules.py:1696
+        - tests/test_pages/test_editor_schedules.py:245
+      coverage_note: >-
+        Нет утверждения о совпадении порядка карточек после вставки и повторного GET. Позиция карточки в браузере
+        остаётся ручным наблюдением.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-05-PLAN.md
+    index: 1
+    statement_digest: 093bc40f9e09
+    quote: атрибут записи адреса в историю на форму создания не ставится (D-13)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-05-PLAN.md#L209-L230
+    rationale: >-
+      Форма создания получает цель sched-list и способ beforeend. Переход на запись адреса в историю остаётся предметом
+      D-13 и последующего рассмотрения формы.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-06-PLAN.md
+    index: 0
+    statement_digest: afe4c49aea28
+    quote: атрибут записи адреса в историю не ставится ни на одну форму фазы (D-13; решение по каждой форме — QUAL-04,
+      Фаза 15)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-06-PLAN.md#L128-L175
+    rationale: >-
+      Как product-invariant это запрет клиентским формам самим менять историю при сохранении серверного HX-Push-Url
+      для черновика, что требует контроля разметки и транспорта. Как work-owned-elsewhere это отказ решать историю
+      каждой формы раньше QUAL-04. Явная передача Фазе 15 делает второй класс предпочтительным.
+    candidates:
+      - product-invariant
+      - work-owned-elsewhere
+    recommendation: work-owned-elsewhere
+    evidence:
+      behavior: >-
+        Формы фазы не получают hx-push-url, а серверный HX-Push-Url ограничен первым сохранением черновика объявления.
+      search: >-
+        rg -n 'push_url_zero_in_markup|push_url_forbidden|created_draft_keeps_the_push_url_header' tests/test_pages/test_htmx_gates.py
+        tests/test_pages/test_ads_editor.py. Проверены антивакуум инвентаря и утверждения на возвращённом ответе.
+      finding: >-
+        Живой обход учитывает шаблоны всех мест письма, требует ноль атрибутов и сопоставляет каждое место с записью
+        решения. Тест черновика требует заголовок на первом ответе и его отсутствие на повторе, а обычные пути проверяет
+        по 302. Совместное поведение при наличии атрибута за пределами запрета, который требует его отсутствия.
+      disposition: enforced
+      rules:
+        - tests/test_pages/test_htmx_gates.py::test_push_url_zero_in_markup_is_a_decision_not_a_gap
+        - tests/test_pages/test_ads_editor.py::test_created_draft_keeps_the_push_url_header_after_the_move_to_the_response_layer
+      sites:
+        - tests/test_pages/test_htmx_gates.py:7833
+        - tests/test_pages/test_ads_editor.py:624
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-06-PLAN.md
+    index: 1
+    statement_digest: 1314c8bf1902
+    quote: удаление объявления из списка фрагментом не делается, изъятие D-08 Фазы 10 остаётся в силе (D-04)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-06-PLAN.md#L209-L233
+    rationale: >-
+      Для удаления объявления план снимает только окно 51 и сохраняет ветку «объявления нет». Фрагментное удаление
+      из списка остаётся за рамкой, заданной изъятием D-08 Фазы 10.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-07-PLAN.md
+    index: 0
+    statement_digest: 0e5aec2586c8
+    quote: 'нового JS не заводится: ни слушателя htmx:beforeSwap, ни расширения response-targets, ни седьмого ключа
+      конфигурации (Находка B, D-03 Фазы 7)'
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-07-PLAN.md#L108-L118
+    rationale: >-
+      Подготовка ответа страничной валидации использует существующую конфигурацию htmx. Новый слушатель, расширение
+      и дополнительный ключ были исключены из решения Находки B.
+    class: vendored-runtime-and-dependencies
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-07-PLAN.md
+    index: 1
+    statement_digest: 2ab7c6acf294
+    quote: контракт 422 JSON-API app/routes/ не меняется ни на одном транспорте, файлы app/routes/ не трогаются
+      (D-07)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-07-PLAN.md#L204-L267
+    rationale: >-
+      Общий обработчик RequestValidationError обязан сохранять стандартный JSON 422 для API и при заголовке htmx,
+      и без него. Выбор изменённой ветви ограничивается endpoint страничного пакета.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        После регистрации общего обработчика валидации JSON-API отвечает своим JSON 422 при любом наличии HX-Request.
+      search: >-
+        rg -n 'json_api_keeps_its_validation_contract|the_page_branch_is_chosen_only|_traversed_pairs|JSON_API_BOUNDARY'
+        tests/test_pages/test_htmx_validation_sink.py tests/test_routes. Прочитаны выбор маршрутов и сравнения по
+        D-07.
+      finding: >-
+        Тест находит маршруты app.routes с целочисленными параметрами пути, шлёт ошибочный путь с заголовком и без
+        и сличает 422 и байты. POST /api/schedules дополнительно проверяет ошибку тела. Обход таблицы подтверждает,
+        что серверный признак страниц ложен у всех API endpoints.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_htmx_validation_sink.py::test_the_json_api_keeps_its_validation_contract
+        - tests/test_pages/test_htmx_validation_sink.py::test_the_page_branch_is_chosen_only_for_page_endpoints
+      sites:
+        - tests/test_pages/test_htmx_validation_sink.py:381
+        - tests/test_pages/test_htmx_validation_sink.py:444
+      coverage_note: >-
+        Пары измеряют статус и тело, но не Content-Type, прежний эталонный JSON, все ошибки тела и query. Неизменность
+        файлов прошлой правки проверялась границей diff.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-07-PLAN.md
+    index: 2
+    statement_digest: d184cf68ee08
+    quote: правило 422 блока конфигурации в этом плане не трогается — своп возвращает план 11-09
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-07-PLAN.md#L57-L71
+    rationale: >-
+      На этой ступени меняется только ответ страничной валидации. Возврат свопа 422 уже назначен 11-09 вместе с
+      первым авторским ответом, поэтому состояние прежнего правила временное.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-07-PLAN.md
+    index: 3
+    statement_digest: eb995edbcd4e
+    quote: исключение 422 в обработчике плашки отказа (`htmx_error_banner.html`) не трогается
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-07-PLAN.md#L161-L183
+    rationale: >-
+      Как product-invariant это постоянное различение 422 поля и общего отказа в канале плашек, для которого нужен
+      тест слушателя. Как plan-file-scope это временная защита шаблона плашки в задаче серверного смягчения. План
+      меняет серверный выход и оставляет шаблон за этой границей, поэтому предпочтителен второй класс.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: plan-file-scope
+    evidence:
+      behavior: >-
+        Плашка отказа продолжает отличать 422 ошибки поля от общего отказа при смене server-side ответа.
+      search: >-
+        rg -n '422|VALIDATION_STATUS|failure_banner_tells_a_validation|server_error_event' tests/test_pages/test_shell.py
+        tests/test_pages/test_failure_banner_invariants.py. Прочитан названный планом сценарий и тест присутствия
+        признака.
+      finding: >-
+        Тест читает сценарий и требует присутствие 422. Исполняемый тест серверного отказа подаёт событие с отличным
+        статусом и видит серверную плашку. Точное прежнее тело ветви с 422 оба теста не сравнивают.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_shell.py::test_the_failure_banner_tells_a_validation_answer_from_a_crash
+        - tests/test_pages/test_shell.py::test_a_second_failure_of_the_same_kind_shows_one_banner
+      sites:
+        - tests/test_pages/test_shell.py:3125
+        - tests/test_pages/test_shell.py:4784
+      coverage_note: >-
+        Нет исполнения события с 422 и утверждения, что канал действительно оставляет плашку скрытой.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-08-PLAN.md
+    index: 0
+    statement_digest: 0e5aec2586c8
+    quote: 'нового JS не заводится: ни слушателя htmx:beforeSwap, ни расширения response-targets, ни седьмого ключа
+      конфигурации (Находка B, D-03 Фазы 7)'
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-08-PLAN.md#L124-L148
+    rationale: >-
+      Новый выход 422 выбирает сборщик страницы либо фрагмента в Python, сохраняя ограничения на вендоренный рантайм.
+      Выбор ответа не вводит слушатель, расширение или новый ключ.
+    class: vendored-runtime-and-dependencies
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-08-PLAN.md
+    index: 1
+    statement_digest: d184cf68ee08
+    quote: правило 422 блока конфигурации в этом плане не трогается — своп возвращает план 11-09
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-08-PLAN.md#L124-L153
+    rationale: >-
+      Созданный выход ещё не имеет вызывающего маршрута. Возврат свопа отложен в 11-09 до атомарного подключения
+      авторского ответа профиля.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-08-PLAN.md
+    index: 2
+    statement_digest: f068779ff908
+    quote: новых проверок ввода, кроме существующей проверки часового пояса, не заводится (D-06)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-08-PLAN.md#L178-L202
+    rationale: >-
+      Как product-invariant это сохранение объёма проверки настроек профиля, для чего нужны валидный пояс и отрицательные
+      входы. Как plan-file-scope это ограничение подготовительной задачи, выносящей существующую форму и её ошибку.
+      Маршрут ещё не переводится, поэтому ближе второй класс.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: plan-file-scope
+    evidence:
+      behavior: >-
+        При выносе шаблона профиля сохраняется прежний объём проверок часового пояса.
+      search: >-
+        rg -n 'profile_post_invalid_timezone|profile_post_updates_timezone|answers_422_with_the_echo|profile_settings'
+        tests/test_pages/test_profile.py tests/test_pages/test_htmx_response_layer.py tests/test_templates. В плане
+        прямо назван тест текста ошибки.
+      finding: >-
+        Обычный POST с негодным поясом возвращает 422 с текстом и оставляет UTC. Отдельная проверка успешно сохраняет
+        допустимый пояс, а рендер GET показывает текущий выбор. Они доказывают поведение известного поля перед выносом
+        и после него.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_profile.py::test_profile_post_invalid_timezone_does_not_update
+        - tests/test_pages/test_profile.py::test_profile_post_updates_timezone
+        - tests/test_pages/test_profile.py::test_profile_get_renders_form_for_authenticated_user
+      sites:
+        - tests/test_pages/test_profile.py:103
+        - tests/test_pages/test_profile.py:72
+        - tests/test_pages/test_profile.py:44
+      coverage_note: >-
+        Нет проверки отсутствия новых требований к остальным данным формы или навязанных полей на всей поверхности
+        профиля.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-09-PLAN.md
+    index: 0
+    statement_digest: 0e5aec2586c8
+    quote: 'нового JS не заводится: ни слушателя htmx:beforeSwap, ни расширения response-targets, ни седьмого ключа
+      конфигурации (Находка B, D-03 Фазы 7)'
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-09-PLAN.md#L191-L201
+    rationale: >-
+      Первый авторский 422 активирует только существующее значение swap в конфигурации htmx. Запрет перечисляет
+      исключённые дополнения к рантайму и конфигурации.
+    class: vendored-runtime-and-dependencies
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-09-PLAN.md
+    index: 1
+    statement_digest: 0abc9172b7df
+    quote: перенацеливание и пересвоп заголовками не применяются как умолчание для 422 (D-16)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-09-PLAN.md#L107-L123
+    rationale: >-
+      Ответ поля 422 пользуется обычной целью успешного запроса. Для профиля это значение существующего правила,
+      а ретаргет и пересвоп допустимы только как поимённые случаи D-16.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        422 профиля подменяет обычную область формы без заголовков смены цели и свопа по умолчанию.
+      search: >-
+        rg -n 'RETARGET_RESWAP_USES|retarget_or_reswap|answers_422_with_the_echo|profile-settings' tests/test_pages/test_htmx_gates.py
+        tests/test_pages/test_profile.py tests/test_templates. Прочитан гейт, который вырос до поимённого исключения.
+      finding: >-
+        Гейт перебирает константы приложения, сравнивает их с поимёнными записями и запрещает имена в шаблонной
+        разметке. Запрос /profile с негодным полем подтверждает 422 и форму вместо страницы, но не утверждает содержимое
+        нужных заголовков.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_htmx_gates.py::test_every_retarget_or_reswap_use_is_declared
+        - tests/test_pages/test_profile.py::test_an_invalid_timezone_answers_422_with_the_echo_on_both_transports
+      sites:
+        - tests/test_pages/test_htmx_gates.py:6453
+        - tests/test_pages/test_profile.py:222
+      coverage_note: >-
+        Нет прямой проверки отсутствия обоих заголовков на возвращённом 422 профиля и программно собранных имён,
+        которых не видит AST.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-09-PLAN.md
+    index: 2
+    statement_digest: f068779ff908
+    quote: новых проверок ввода, кроме существующей проверки часового пояса, не заводится (D-06)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-09-PLAN.md#L166-L190
+    rationale: >-
+      Перевод проведения проверки пояса на авторский выход сохраняет предмет проверки профиля. Неверный и отсутствующий
+      пояс идут к одной ошибке поля, годный сохраняется.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Профиль после подключения авторского ответа по-прежнему проверяет только часовой пояс.
+      search: >-
+        rg -n 'profile_save_over_htmx|answers_422_with_the_echo|profile_post_invalid_timezone|timezone' tests/test_pages/test_profile.py
+        tests/test_pages/test_htmx_post_pairs.py. Сверены входы и утверждения теста задачи 1.
+      finding: >-
+        Годный пояс сохраняется и возвращает отмеченный option. Негодный пояс даёт 422 в виде фрагмента или страницы,
+        а пропущенный пояс попадает в ту же авторскую ошибку на базовом POST. В базе при ошибках сохраняется прежний
+        пояс.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_profile.py::test_profile_save_over_htmx_returns_the_form_and_the_notice
+        - tests/test_pages/test_profile.py::test_an_invalid_timezone_answers_422_with_the_echo_on_both_transports
+      sites:
+        - tests/test_pages/test_profile.py:134
+        - tests/test_pages/test_profile.py:222
+      coverage_note: >-
+        Отсутствие других правил валидации не утверждается отдельным обходом. Пропуск поля не исполняется на обоих
+        транспортах.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-09-PLAN.md
+    index: 3
+    statement_digest: 152dfaab1c13
+    quote: история записи 07-SECURITY.md выше не переписывается — дописывается датированное добавление
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-09-PLAN.md#L191-L201
+    rationale: >-
+      Запись об устранении стока дополняется датированным добавлением с новым смягчением. Ранее записанная история
+      07-SECURITY остаётся основанием для сравнения этапов.
+    class: record-immutability
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-09-PLAN.md
+    index: 4
+    statement_digest: eb995edbcd4e
+    quote: исключение 422 в обработчике плашки отказа (`htmx_error_banner.html`) не трогается
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-09-PLAN.md#L181-L237
+    rationale: >-
+      Как product-invariant это гарантия, что новый авторский 422 профиля покажет ошибку у формы без общей плашки
+      отказа. Как plan-file-scope это сохранение отдельного шаблона при включении swap. Поскольку после этого плана
+      422 становится рабочим исходом, предпочтителен первый класс и проверка канала плашки.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Авторский 422 профиля обновляет ошибку у формы без общей плашки аварии.
+      search: >-
+        rg -n 'failure_banner_tells_a_validation|answers_422_with_the_echo|server_error_event|VALIDATION_STATUS'
+        tests/test_pages/test_shell.py tests/test_pages/test_failure_banner_invariants.py tests/test_pages/test_profile.py.
+        Проверены отдельно HTTP-форма и канал плашки.
+      finding: >-
+        HTTP-тест доказывает авторский 422 с формой и текстом ошибки. Исходный гейт ищет признак 422 в теле сценария,
+        а тест исполнения подаёт серверный отказ другого статуса. Вместе они поддерживают контракт без полного соединения
+        двух половин.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_profile.py::test_an_invalid_timezone_answers_422_with_the_echo_on_both_transports
+        - tests/test_pages/test_shell.py::test_the_failure_banner_tells_a_validation_answer_from_a_crash
+        - tests/test_pages/test_shell.py::test_a_second_failure_of_the_same_kind_shows_one_banner
+      sites:
+        - tests/test_pages/test_profile.py:222
+        - tests/test_pages/test_shell.py:3125
+        - tests/test_pages/test_shell.py:4784
+      coverage_note: >-
+        Нет теста, который подаст именно 422 слушателю и проверит скрытость плашки после события.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-10-PLAN.md
+    index: 0
+    statement_digest: 0abc9172b7df
+    quote: перенацеливание и пересвоп заголовками не применяются как умолчание для 422 (D-16)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-10-PLAN.md#L166-L193
+    rationale: >-
+      Успех и ошибка поля подменяют содержимое одной области профиля. Общий FORM-10 допускает заголовки только поимённо
+      и охраняет отсутствие их применения по умолчанию.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        FORM-10 оставляет заголовки HX-Retarget и HX-Reswap поимёнными исключениями, а ошибка поля пользуется обычной
+        целью.
+      search: >-
+        rg -n 'every_retarget_or_reswap_use_is_declared|RETARGET_RESWAP_USES_DECLARED|undeclared_retarget|profile.settings'
+        tests/test_pages/test_htmx_gates.py tests/test_pages/test_profile.py tests/test_templates. Прочитаны правила
+        обеих задач и измерен текущий перечень.
+      finding: >-
+        Обход Python сравнивает места записи литералов с реестром, требует обоснование и отсутствие имён в шаблонах.
+        Счёт теперь допускает одно объявленное исключение, отрицательный контроль добавляет незаявленное место во
+        временной копии. Проверка 422 отдаёт форму профиля.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_htmx_gates.py::test_every_retarget_or_reswap_use_is_declared
+        - tests/test_pages/test_htmx_gates.py::test_the_number_of_retarget_or_reswap_uses_is_the_declared_one
+        - tests/test_pages/test_htmx_gates.py::test_control_an_undeclared_retarget_header_reddens_the_registry
+        - tests/test_pages/test_profile.py::test_an_invalid_timezone_answers_422_with_the_echo_on_both_transports
+      sites:
+        - tests/test_pages/test_htmx_gates.py:6453
+        - tests/test_pages/test_htmx_gates.py:6492
+        - tests/test_pages/test_htmx_gates.py:6512
+        - tests/test_pages/test_profile.py:222
+      coverage_note: >-
+        Нет сравнения обоих заголовков в HTTP-ответах успеха и 422 и исполнения подмены общей области; AST ищет
+        именованные константы, а не собранные выражениями заголовки.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-10-PLAN.md
+    index: 1
+    statement_digest: 9879b365fb06
+    quote: атрибут записи адреса в историю на форму профиля не ставится (D-13)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-10-PLAN.md#L114-L137
+    rationale: >-
+      Форма профиля отправляется на постоянную область настроек для успеха и ошибки. Добавление адреса в историю
+      остаётся за общим решением D-13 в последующей работе.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-11-PLAN.md
+    index: 0
+    statement_digest: 40f97a718a2b
+    quote: admin/includes/worker_row.html и queue_row.html не получают id и макросов; перезапуск воркера и снятие
+      задачи не становятся фрагментными (D-03, Deferred Ideas)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-11-PLAN.md#L115-L138
+    rationale: >-
+      Разрез карточки пользователя под будущие фрагменты ограничен блокировкой и доступом. Строки очереди и воркеров
+      оставлены отложенному переводу со своими потребителями.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-11-PLAN.md
+    index: 1
+    statement_digest: 4f132d5d7225
+    quote: подтверждение для тумблеров админки не заводится (UI-контракт E5)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-11-PLAN.md#L115-L138
+    rationale: >-
+      Как product-invariant это прямое действие тумблера без подтверждения по E5, которому нужен тест разметки и
+      пути отправки. Как plan-file-scope это рамка подготовительного выноса шаблонов без смены транспорта. В этой
+      задаче форма остаётся в прежнем виде, поэтому предпочтителен второй класс.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: plan-file-scope
+    evidence:
+      behavior: >-
+        Тумблеры блокировки и бесплатного доступа в админке не требуют подтверждения.
+      search: >-
+        rg -n 'no_template_carries_hx_confirm|block_toggle_over_htmx|free_access_toggle_over_htmx|modal-open|E5'
+        tests/test_templates/test_confirmation_panel_invariants.py tests/test_templates/test_form_inventory.py tests/test_pages/test_admin_panel.py.
+        Различены два тумблера и соседние панели.
+      finding: >-
+        Проверки фрагментов обоих POST требуют соответствующие формы и отсутствие панелей в ответе блока. Статический
+        гейт запрещает hx-confirm и data-hx-confirm. Пара настоящих POST доказывает серверный эффект на обоих транспортах.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_admin_panel.py::test_block_toggle_over_htmx_refreshes_every_place_of_the_state
+        - tests/test_pages/test_admin_panel.py::test_free_access_toggle_over_htmx_refreshes_the_access_tile
+        - tests/test_templates/test_confirmation_panel_invariants.py::test_no_template_carries_hx_confirm
+      sites:
+        - tests/test_pages/test_admin_panel.py:3081
+        - tests/test_pages/test_admin_panel.py:3174
+        - tests/test_templates/test_confirmation_panel_invariants.py:563
+      coverage_note: >-
+        Не проверяется клик на начальной странице, который может вызывать отдельную Alpine-панель до прямой отправки.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-11-PLAN.md
+    index: 2
+    statement_digest: e997a5a0a35b
+    quote: именованное изъятие из D-01 для входов окна 51 не чеканится — расхождение снимается работой (D-07)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-11-PLAN.md#L171-L193
+    rationale: >-
+      Счёт окна 51 уменьшается с 14 до 8 благодаря проверке идентификатора до первой выборки на шести входах. Исключение
+      из D-01 скрывало бы оставшееся расхождение вместо исправления.
+    class: gate-integrity
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-12-PLAN.md
+    index: 0
+    statement_digest: d32398a3fd72
+    quote: отказ по источнику не переводится на слой ответа с новым кодом уведомления и переходом — отвергнуто владельцем
+      (D-08)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-12-PLAN.md#L158-L196
+    rationale: >-
+      Как product-invariant это сохранение голого 403 при отказе сверки источника у admin_toggle_block на двух транспортах.
+      Как owner-decision-reserved это запрет заменять владельческое исключение D-08 уведомлением и переходом. Прямая
+      ссылка на отвергнутую владельцем ветвь делает второй класс предпочтительным.
+    candidates:
+      - product-invariant
+      - owner-decision-reserved
+    recommendation: owner-decision-reserved
+    evidence:
+      behavior: >-
+        Межсайтовый запрос на блокировку пользователя получает голый 403 без нового кода уведомления и перехода.
+      search: >-
+        rg -n 'destructive_admin_actions_refuse_a_foreign_origin|admin_toggle_block|OWN_RESPONSE_EXITS|bare_403'
+        tests/test_pages/test_admin_panel.py tests/test_pages/test_htmx_gates.py tests/test_pages/test_htmx_post_pairs.py.
+        Отказ соседнего маршрута имперсонации проверен как отдельный предмет.
+      finding: >-
+        Запрос от администратора с чужим происхождением без HX-Request получает 403, состояние пользователя не меняется.
+        Статический гейт сверяет собственные выходы конвертированных обработчиков по списку и не подменяет проверку
+        ответа. Успешный POST со своим источником блокирует отдельно.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_admin_panel.py::test_the_destructive_admin_actions_refuse_a_foreign_origin
+        - tests/test_pages/test_htmx_gates.py::test_every_own_response_exit_of_a_converted_handler_is_declared
+        - tests/test_pages/test_admin_panel.py::test_the_destructive_admin_actions_still_work_from_the_own_page
+      sites:
+        - tests/test_pages/test_admin_panel.py:3009
+        - tests/test_pages/test_htmx_gates.py:6083
+        - tests/test_pages/test_admin_panel.py:3049
+      coverage_note: >-
+        Нет пары запросов к admin_toggle_block с HX-Request и без, которая утверждает пустое тело и отсутствие Location,
+        HX-Location и кода уведомления именно в отказе.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-12-PLAN.md
+    index: 1
+    statement_digest: 40f97a718a2b
+    quote: admin/includes/worker_row.html и queue_row.html не получают id и макросов; перезапуск воркера и снятие
+      задачи не становятся фрагментными (D-03, Deferred Ideas)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-12-PLAN.md#L92-L103
+    rationale: >-
+      Постоянные id получают три области карточки, имеющие потребителя подмены. Перезапуск воркера и снятие задачи
+      остаются отложенным переводом без таких потребителей в этом плане.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-12-PLAN.md
+    index: 2
+    statement_digest: 4f132d5d7225
+    quote: подтверждение для тумблеров админки не заводится (UI-контракт E5)
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-12-PLAN.md#L218-L255
+    rationale: >-
+      Тумблер блокировки отправляет форму блока действий прямо. Прежние подтверждения соседних действий входят в
+      отдельные панели, и E5 требует сохранить прямой путь именно для тумблеров.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Форма блокировки в блоке действий отправляется без панели подтверждения, соседние панели остаются отдельными.
+      search: >-
+        rg -n 'block_toggle_over_htmx|no_template_carries_hx_confirm|action.*block|modal-open' tests/test_pages/test_admin_panel.py
+        tests/test_templates/test_confirmation_panel_invariants.py tests/test_templates/test_form_inventory.py.
+        Проверен срез ответа тумблера 11-12.
+      finding: >-
+        Тест POST блокировки берёт блок до первого OOB-узла, утверждает form action блокировки, новое состояние
+        и отсутствие role=dialog в ответе. Гейт запрещает прямые атрибуты hx-confirm в шаблонах. Форма ответа и
+        исходные панели разных действий не смешиваются.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_admin_panel.py::test_block_toggle_over_htmx_refreshes_every_place_of_the_state
+        - tests/test_templates/test_confirmation_panel_invariants.py::test_no_template_carries_hx_confirm
+      sites:
+        - tests/test_pages/test_admin_panel.py:3081
+        - tests/test_templates/test_confirmation_panel_invariants.py:563
+      coverage_note: >-
+        Не проверено отсутствие обработчика, открывающего существующий внешний диалог при клике на форму блокировки
+        в браузере.
