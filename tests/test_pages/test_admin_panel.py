@@ -22,7 +22,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
 from httpx import AsyncClient
@@ -701,51 +701,76 @@ def test_no_docker_client_reaches_the_partial_handler_either():
 # где разрешён, и не происходит нигде больше.
 
 
+# ⚠️ ФАЗА 22, D-07: ТРАНСПОРТ ПЕРЕЗАПУСКА — ОЧЕРЕДЬ CELERY, А НЕ СОКЕТ. Кнопка ставит
+# тонкую задачу СВОЕГО канала на `celery-worker-default` и ждёт её результата со сроком
+# (`worker_control.restart_worker_container`); Docker из `web` не зовётся. Правила ниже
+# сохранили имена и четыре сравнения кода ответа, а подмена переехала с менеджера
+# контейнеров на шов очереди (`_restart_queue`).
+
+
 def _restart_url(account_id: int) -> str:
     return f"/admin/workers/{account_id}/restart"
+
+
+def _restart_queue(result="http://x", *, get_side_effect=None):
+    """Подделка очереди воркеров для кнопки перезапуска: `(контекст, подделка)`.
+
+    `send_task` отдаёт результат, чей `get` возвращает `result` (адрес воркера) либо
+    поднимает `get_side_effect` — так в суите выглядит задача, упавшая в воркере
+    (Celery пробрасывает её исключение результатом). Подменяется шов
+    `app.services.worker_control._task_queue`: настоящее приложение Celery читает
+    брокер из `.env`, и суита его не ввозит.
+    """
+    queue = MagicMock()
+    async_result = MagicMock()
+    if get_side_effect is not None:
+        async_result.get.side_effect = get_side_effect
+    else:
+        async_result.get.return_value = result
+    queue.send_task.return_value = async_result
+    return patch("app.services.worker_control._task_queue", return_value=queue), queue
 
 
 @pytest.mark.asyncio
 async def test_restart_starts_the_container_of_the_accounts_own_channel(
     admin_client: AsyncClient, db_session: AsyncSession
 ):
-    """Тест 1: форма зовёт запуск контейнера НУЖНОГО канала ровно один раз.
+    """Тест 1: форма ставит задачу запуска воркера НУЖНОГО канала ровно один раз.
 
     Канал берётся из САМОГО аккаунта, а не из поля формы: поле подделывается
     вместе с запросом, колонка в базе — нет.
+
+    Фаза 22, D-07: транспорт — очередь Celery (`worker_control`), а не вызов
+    менеджера контейнеров из `web`.
     """
     account = await _seed_account(db_session, account_type="wa")
 
-    with patch(
-        "app.services.wa_container_manager.start_container", return_value="http://x"
-    ) as wa_start, patch(
-        "app.services.max_container_manager.start_container", return_value="http://x"
-    ) as max_start:
+    queue_patch, queue = _restart_queue()
+    with queue_patch:
         response = await admin_client.post(
             _restart_url(account.id), follow_redirects=False
         )
 
     assert response.status_code == 302
-    wa_start.assert_called_once_with(account.id)
-    max_start.assert_not_called()
+    assert queue.send_task.call_args_list == [
+        call("app.worker.tasks.start_wa_worker", args=[account.id])
+    ], "перезапуск не ушёл в очередь"
 
 
 @pytest.mark.asyncio
 async def test_restart_of_a_max_account_goes_to_the_max_manager(
     admin_client: AsyncClient, db_session: AsyncSession
 ):
-    """Второй канал ходит к СВОЕМУ менеджеру: один на два канала перепутал бы их."""
+    """Второй канал ставит СВОЮ задачу: одна на два канала перепутала бы их."""
     account = await _seed_account(db_session, account_type="max")
 
-    with patch(
-        "app.services.wa_container_manager.start_container", return_value="http://x"
-    ) as wa_start, patch(
-        "app.services.max_container_manager.start_container", return_value="http://x"
-    ) as max_start:
+    queue_patch, queue = _restart_queue()
+    with queue_patch:
         await admin_client.post(_restart_url(account.id), follow_redirects=False)
 
-    max_start.assert_called_once_with(account.id)
-    wa_start.assert_not_called()
+    assert queue.send_task.call_args_list == [
+        call("app.worker.tasks.start_max_worker", args=[account.id])
+    ], "перезапуск MAX не ушёл в очередь своего канала"
 
 
 @pytest.mark.asyncio
@@ -759,16 +784,14 @@ async def test_restart_is_refused_for_a_channel_without_a_container(
     """
     account = await _seed_account(db_session, account_type="tg_user")
 
-    with patch("app.services.wa_container_manager.start_container") as wa_start, patch(
-        "app.services.max_container_manager.start_container"
-    ) as max_start:
+    queue_patch, queue = _restart_queue()
+    with queue_patch:
         response = await admin_client.post(
             _restart_url(account.id), follow_redirects=False
         )
 
     assert response.status_code == 302
-    wa_start.assert_not_called()
-    max_start.assert_not_called()
+    queue.send_task.assert_not_called()
     # Отказ назван КОДОМ ЗАКРЫТОГО РЕЕСТРА, а не «каким-нибудь признаком»:
     # прежняя проверка соглашалась на любое написание, лишь бы оно было, и
     # переезд канала прошёл бы под ней незамеченным.
@@ -784,11 +807,12 @@ async def test_restart_is_denied_for_a_regular_user(
     """Тест 2: посторонний отвергается по правам и контейнера не трогает."""
     account = await _seed_account(db_session, account_type="wa")
 
-    with patch("app.services.wa_container_manager.start_container") as wa_start:
+    queue_patch, queue = _restart_queue()
+    with queue_patch:
         response = await authed_client.post(_restart_url(account.id))
 
     assert response.status_code == 403
-    wa_start.assert_not_called()
+    queue.send_task.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -805,7 +829,8 @@ async def test_restart_is_refused_for_a_foreign_origin_before_touching_anything(
     """
     account = await _seed_account(db_session, account_type="wa")
 
-    with patch("app.services.wa_container_manager.start_container") as wa_start:
+    queue_patch, queue = _restart_queue()
+    with queue_patch:
         response = await admin_client.post(
             _restart_url(account.id),
             headers={"Sec-Fetch-Site": "cross-site"},
@@ -813,7 +838,7 @@ async def test_restart_is_refused_for_a_foreign_origin_before_touching_anything(
         )
 
     assert response.status_code == 403
-    wa_start.assert_not_called()
+    queue.send_task.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -821,11 +846,12 @@ async def test_restart_of_an_unknown_account_never_reaches_the_container(
     admin_client: AsyncClient,
 ):
     """Тест 6: неизвестный аккаунт отвергается до обращения к контейнеру."""
-    with patch("app.services.wa_container_manager.start_container") as wa_start:
+    queue_patch, queue = _restart_queue()
+    with queue_patch:
         response = await admin_client.post(_restart_url(999999), follow_redirects=False)
 
     assert response.status_code == 302
-    wa_start.assert_not_called()
+    queue.send_task.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -847,12 +873,14 @@ async def test_unreachable_daemon_gives_named_words_and_a_log_line_not_a_500(
     """
     account = await _seed_account(db_session, account_type="wa")
 
-    with patch(
-        "app.services.wa_container_manager.start_container",
-        side_effect=RuntimeError(
+    # Фаза 22: демон теперь за очередью — «задача упала в воркере» (Celery
+    # пробрасывает её исключение результатом `get`).
+    queue_patch, _ = _restart_queue(
+        get_side_effect=RuntimeError(
             "Error while fetching server API version: /var/run/whale.sock"
-        ),
-    ), patch("app.pages.admin.logger") as log:
+        )
+    )
+    with queue_patch, patch("app.pages.admin.logger") as log:
         response = await admin_client.post(
             _restart_url(account.id), follow_redirects=False
         )
@@ -873,6 +901,9 @@ async def test_unreachable_daemon_gives_named_words_and_a_log_line_not_a_500(
     assert fields["account_id"] == account.id
     assert fields["channel"] == "wa"
     assert "admin_user_id" in fields
+    assert fields["reason"] == "start_failed", (
+        "причина отказа не названа в журнале — демон и исполнитель неразличимы"
+    )
 
     with patch("app.services.ops_state._get_redis", return_value=None):
         page = (await admin_client.get(response.headers["location"])).text
@@ -893,9 +924,8 @@ async def test_successful_restart_leaves_a_named_trace(
     """
     account = await _seed_account(db_session, account_type="wa")
 
-    with patch(
-        "app.services.wa_container_manager.start_container", return_value="http://x"
-    ), patch("app.pages.admin.logger") as log:
+    queue_patch, _ = _restart_queue()
+    with queue_patch, patch("app.pages.admin.logger") as log:
         await admin_client.post(_restart_url(account.id), follow_redirects=False)
 
     (event,), fields = log.info.call_args
@@ -904,6 +934,99 @@ async def test_successful_restart_leaves_a_named_trace(
     assert fields["channel"] == "wa"
     assert "admin_user_id" in fields
     log.warning.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_a_dead_executor_gives_the_same_words_and_its_own_reason(
+    admin_client: AsyncClient, db_session: AsyncSession
+):
+    """Лежащий `celery-worker-default`: те же слова, срок вышел, причина — в журнале.
+
+    Open Question 2 (решено в пределах дискреции): нового кода реестра нет, отказ
+    исполнителя говорит прежними словами `WORKER_RESTART_FAILED`, а различает его
+    поле `reason` записи `worker_restart_failed` (`executor_timeout`). Название
+    «демон не отвечает» при молчащем исполнителе — названная цена решения.
+
+    ⚠️ ОЧЕРЕДЬ ЗДЕСЬ НАСТОЯЩАЯ, А НЕ МОК: приложение Celery с брокером `memory://` и
+    бэкендом `cache+memory://` (никогда не `app.worker.celery_app` — тот читает брокер
+    владельца из `.env`). Задачу никто не разбирает, поэтому `get(timeout=…)` обязан
+    выйти по сроку, а не повиснуть, и запрос обязан ответить быстро — иначе кнопка
+    вешала бы вкладку администратора при каждой аварии исполнителя (T-22-23).
+    """
+    from celery import Celery
+
+    from app.services import worker_control
+
+    account = await _seed_account(db_session, account_type="wa")
+    probe = Celery("probe", broker="memory://", backend="cache+memory://")
+
+    started = time.monotonic()
+    with patch(
+        "app.services.worker_control._task_queue", return_value=probe
+    ), patch.object(
+        worker_control, "WORKER_RESTART_RESULT_TIMEOUT_SECONDS", 0.3
+    ), patch("app.pages.admin.logger") as log:
+        response = await admin_client.post(
+            _restart_url(account.id), follow_redirects=False
+        )
+    elapsed = time.monotonic() - started
+
+    assert elapsed < 3, f"кнопка висела {elapsed:.1f} с при молчащем исполнителе"
+    assert f"notice={notices.WORKER_RESTART_FAILED}" in response.headers["location"], (
+        "отказ исполнителя вернулся молча — кода исхода в адресе нет"
+    )
+    (event,), fields = log.warning.call_args
+    assert event == "worker_restart_failed"
+    assert fields["reason"] == "executor_timeout"
+    assert fields["account_id"] == account.id
+    assert fields["channel"] == "wa"
+    assert "admin_user_id" in fields
+
+
+@pytest.mark.asyncio
+async def test_a_start_that_returned_nothing_is_a_refusal(
+    admin_client: AsyncClient, db_session: AsyncSession
+):
+    """Задача вернула пустой адрес (менеджер не смог создать контейнер) — это отказ.
+
+    До Фазы 22 обработчик игнорировал возврат `start_container`: `None` при отказе
+    создания проходил успехом, и администратор считал воркер поднятым. Теперь пустой
+    результат — тот же отказ, причина `start_failed`.
+    """
+    account = await _seed_account(db_session, account_type="wa")
+
+    queue_patch, _ = _restart_queue(result=None)
+    with queue_patch, patch("app.pages.admin.logger") as log:
+        response = await admin_client.post(
+            _restart_url(account.id), follow_redirects=False
+        )
+
+    assert f"notice={notices.WORKER_RESTART_FAILED}" in response.headers["location"], (
+        "пустой результат запуска принят за успех"
+    )
+    (event,), fields = log.warning.call_args
+    assert event == "worker_restart_failed"
+    assert fields["reason"] == "start_failed"
+    log.info.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_the_workers_section_renders_without_the_queue_or_docker(
+    admin_client: AsyncClient, db_session: AsyncSession
+):
+    """`GET /admin/workers` рисует состояние из Redis: ни очереди, ни Docker.
+
+    Живое состояние админка не теряет при лежащем исполнителе или демоне (D-08);
+    очередь и Docker живут только за нажатием кнопки.
+    """
+    await _seed_account(db_session, account_type="wa")
+
+    queue_patch, queue = _restart_queue()
+    with queue_patch, patch("app.services.ops_state._get_redis", return_value=None):
+        response = await admin_client.get("/admin/workers")
+
+    assert response.status_code == 200
+    queue.send_task.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -974,6 +1097,10 @@ def test_the_container_api_lives_only_in_the_restart_handler():
     выполнялся бы и пустым модулем; одностороннее разрешение («в перезапуске
     есть») не заметило бы второго вызова, уехавшего на путь отрисовки. Вместе
     они и есть граница D-07/D-11.
+
+    Фаза 22, D-07: контейнерное API обработчика — шов
+    `worker_control.restart_worker_container` (очередь Celery); граница D-07/D-11
+    прежняя, утверждения ниже не менялись.
     """
     tree = ast.parse(ADMIN_PAGES_SOURCE.read_text(encoding="utf-8"))
 

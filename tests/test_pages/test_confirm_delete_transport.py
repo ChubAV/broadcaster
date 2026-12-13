@@ -95,7 +95,7 @@ import itertools
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from typing import Awaitable, Callable
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from httpx import AsyncClient
@@ -507,7 +507,19 @@ async def _arrange_missing_log(client, db, settings, identity) -> _Arranged:
 # Посев: перезапуск контейнера воркера
 # =============================================================================
 
-WA_CONTAINER = "app.services.wa_container_manager.start_container"
+# Фаза 22, D-07: перезапуск воркера идёт очередью Celery, а не вызовом менеджера
+# контейнеров из `web` — подменяется шов очереди `worker_control`.
+WORKER_QUEUE = "app.services.worker_control._task_queue"
+
+
+def _fake_worker_queue(*, get_side_effect=None):
+    """Подделка очереди воркеров: `get` результата отдаёт адрес либо поднимает исключение."""
+    queue = MagicMock()
+    if get_side_effect is not None:
+        queue.send_task.return_value.get.side_effect = get_side_effect
+    else:
+        queue.send_task.return_value.get.return_value = "http://x"
+    return queue
 
 
 async def _arrange_restart_success(client, db, settings, identity) -> _Arranged:
@@ -515,7 +527,7 @@ async def _arrange_restart_success(client, db, settings, identity) -> _Arranged:
     account = await _seed_account(db, user.id, account_type="wa")
     return _Arranged(
         url=f"/admin/workers/{account.id}/restart",
-        context=lambda: patch(WA_CONTAINER, return_value="http://x"),
+        context=lambda: patch(WORKER_QUEUE, return_value=_fake_worker_queue()),
     )
 
 
@@ -532,7 +544,10 @@ async def _arrange_restart_failed(client, db, settings, identity) -> _Arranged:
     account = await _seed_account(db, user.id, account_type="wa")
     return _Arranged(
         url=f"/admin/workers/{account.id}/restart",
-        context=lambda: patch(WA_CONTAINER, side_effect=RuntimeError("демон молчит")),
+        context=lambda: patch(
+            WORKER_QUEUE,
+            return_value=_fake_worker_queue(get_side_effect=RuntimeError("демон молчит")),
+        ),
     )
 
 
