@@ -27,12 +27,13 @@
 исключения — только в журнал (T-22-19).
 
 ⚠️ `web` ВВОЗИТ ЭТОТ МОДУЛЬ ЦЕЛИКОМ (`from app.services import worker_control`), чтобы
-суита подменяла функции в нём (идиома `app/pages/admin.py`, `WORKER_RESTART_MANAGERS`).
+суита подменяла функции в нём (идиома `app/pages/admin.py` и `app/pages/accounts.py`).
 """
 
 import asyncio
 
 import structlog
+from celery.exceptions import TimeoutError as CeleryTimeoutError
 from starlette.concurrency import run_in_threadpool
 
 # Каналы целиком, а не имена функций: клиент канала берётся В МОМЕНТ вызова, поэтому
@@ -67,9 +68,17 @@ WORKER_READY_POLL_SECONDS = 1.0
 # Срок одного запроса `/health`.
 WORKER_PROBE_TIMEOUT_SECONDS = 2.0
 
+# Сколько администратор ждёт подъёма воркера после нажатия «Перезапустить»: срок
+# `result.get` задачи старта. Читается из модуля в момент вызова (суита сокращает его).
+WORKER_RESTART_RESULT_TIMEOUT_SECONDS = 20.0
+
 # Причины отказа — для журнала (на экран не выходят).
 REASON_QUEUE_UNREACHABLE = "queue_unreachable"
 REASON_NOT_READY = "not_ready"
+# Перезапуск: исполнитель (`celery-worker-default`) не ответил за срок.
+REASON_EXECUTOR_TIMEOUT = "executor_timeout"
+# Перезапуск: задача упала в воркере либо вернула пустой адрес (контейнер не создан).
+REASON_START_FAILED = "start_failed"
 
 
 class WorkerUnavailable(Exception):
@@ -160,3 +169,50 @@ async def ensure_worker(channel: str, account_id: int) -> str:
         waited_seconds=round(loop.time() - started, 1),
     )
     raise WorkerUnavailable(channel, account_id, REASON_NOT_READY)
+
+
+async def restart_worker_container(channel: str, account_id: int) -> str:
+    """Перезапустить воркер аккаунта через очередь и вернуть его адрес (кнопка админки, D-07, D-08).
+
+    Ставит ту же тонкую задачу, что и `ensure_worker`, но ждёт её РЕЗУЛЬТАТА:
+    администратор нажал кнопку ради ответа «поднялся или нет». Docker не трогается.
+
+    ЖДАТЬ В ПУЛЕ ПОТОКОВ И СО СРОКОМ (RESEARCH Pitfall 8, A6): `AsyncResult.get` —
+    блокирующий вызов, в цикле событий он остановил бы весь веб-процесс; без срока
+    лежащий `celery-worker-default` повесил бы запрос навсегда. Замер планировщика:
+    приложение Celery с брокером `memory://` и бэкендом `cache+memory://`, `get(timeout=…)`
+    из обычного потока выходит `celery.exceptions.TimeoutError` по сроку и запрета
+    синхронного ожидания не поднимает.
+
+    ОТКАЗЫ — `WorkerUnavailable` с причиной: `queue_unreachable` (постановка не
+    удалась), `executor_timeout` (результат не пришёл за срок), `start_failed` (задача
+    упала в воркере — Celery пробрасывает её исключение результатом — либо вернула
+    пустой адрес). Журнал пишет вызывающий; текст чужого исключения наружу не выходит.
+
+    ИМЯ СОДЕРЖИТ `container` НАМЕРЕННО: разбор дерева админки
+    (`test_the_container_api_lives_only_in_the_restart_handler`) требует, чтобы
+    множество функций, касающихся имён с `container`, было РОВНО обработчиком
+    перезапуска; шов называется так и зовётся только оттуда.
+    """
+    if channel not in WORKER_START_TASKS:
+        raise ValueError(f"неизвестный канал воркера: {channel!r}")
+
+    try:
+        result = await run_in_threadpool(
+            _task_queue().send_task, WORKER_START_TASKS[channel], args=[account_id]
+        )
+    except Exception as exc:
+        raise WorkerUnavailable(channel, account_id, REASON_QUEUE_UNREACHABLE) from exc
+
+    try:
+        endpoint = await run_in_threadpool(
+            result.get, timeout=WORKER_RESTART_RESULT_TIMEOUT_SECONDS
+        )
+    except CeleryTimeoutError as exc:
+        raise WorkerUnavailable(channel, account_id, REASON_EXECUTOR_TIMEOUT) from exc
+    except Exception as exc:
+        raise WorkerUnavailable(channel, account_id, REASON_START_FAILED) from exc
+
+    if not endpoint:
+        raise WorkerUnavailable(channel, account_id, REASON_START_FAILED)
+    return endpoint

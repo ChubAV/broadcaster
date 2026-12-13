@@ -5,7 +5,6 @@ from urllib.parse import urlencode
 import structlog
 from fastapi import APIRouter, Depends, Form, Query, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
-from starlette.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -118,7 +117,13 @@ from app.pages.identifiers import IdPath, PostIdPath, id_in_column
 # `respond` объявлен ОБЯЗАТЕЛЬНЫМ ключевым аргументом: обработчик, забывший путь
 # без JavaScript, не собирается как вызов.
 from app.pages.htmx import respond
-from app.services import max_container_manager, wa_container_manager
+# ⚠️ МОДУЛЬ ИМПОРТИРУЕТСЯ ЦЕЛИКОМ, А НЕ ИМЕНАМИ ФУНКЦИЙ. Связывание имени при
+# импорте сделало бы вызов неподменяемым в суите: тест подменяет функцию в её
+# СОБСТВЕННОМ модуле, и локальная копия имени продолжала бы звать настоящую
+# очередь.
+# Фаза 22, D-07: процесс web не ввозит SDK Docker — замер
+# `tests/test_infra/test_web_has_no_docker_access.py`.
+from app.services import worker_control
 from app.services.auth_service import (
     IMPERSONATION_EXPIRE_MINUTES,
     create_access_token,
@@ -260,23 +265,6 @@ WORKER_CHANNELS: tuple[dict[str, str], ...] = (
     {"key": "wa", "label": "WhatsApp"},
     {"key": "max", "label": "MAX"},
 )
-
-# КАКОЙ МЕНЕДЖЕР ПОДНИМАЕТ ВОРКЕР КАКОГО КАНАЛА (D-11).
-#
-# ⚠️ ОТСУТСТВИЕ КАНАЛА В ЭТОМ СЛОВАРЕ — ОТВЕТ, А НЕ ПРОБЕЛ. У telegram-канала
-# своего контейнера нет вовсе, поэтому перезапускать нечего, и обработчик
-# отказывает СЛОВАМИ вместо того, чтобы притвориться успешным. Ветка «если
-# канал неизвестен — попробуем WhatsApp» отсутствует намеренно: она подняла бы
-# контейнер чужого типа под идентификатором этого аккаунта.
-#
-# ⚠️ МОДУЛИ ИМПОРТИРУЮТСЯ ЦЕЛИКОМ, А НЕ ИМЕНАМИ ФУНКЦИЙ. Связывание имени при
-# импорте сделало бы вызов неподменяемым в суите: тест подменяет функцию в её
-# СОБСТВЕННОМ модуле, и локальная копия имени продолжала бы звать настоящий
-# демон — то есть проверка «контейнер поднят» ходила бы на живой сокет.
-WORKER_RESTART_MANAGERS = {
-    "wa": wa_container_manager,
-    "max": max_container_manager,
-}
 
 
 # ПОДРАЗДЕЛ «ОЧЕРЕДЬ» (ADMIN-08, D-13 … D-18).
@@ -892,6 +880,9 @@ async def admin_restart_worker(
 ):
     """Перезапустить воркер аккаунта — ЕДИНСТВЕННОЕ обращение фазы к демону.
 
+    Фаза 22 (D-07): обращение идёт очередью Celery, а не сокетом Docker из `web`
+    (`worker_control.restart_worker_container`); сама граница ниже прежняя.
+
     ⚠️ ГРАНИЦА D-07 НЕ НАРУШЕНА, А ПРОЙДЕНА ТАМ, ГДЕ ОНА ПРОВЕДЕНА. Контракт
     запрещает контейнерное API на пути ОТРИСОВКИ, а не в приложении вообще
     (D-11): недоступный демон обязан не мешать открыть подраздел, но обязан
@@ -939,8 +930,12 @@ async def admin_restart_worker(
         )
         return await respond(request, redirect=location)
 
-    manager = WORKER_RESTART_MANAGERS.get(account.type)
-    if manager is None:
+    # ⚠️ ОТСУТСТВИЕ КАНАЛА СРЕДИ КАНАЛОВ С ЗАДАЧЕЙ СТАРТА — ОТВЕТ, А НЕ ПРОБЕЛ. У
+    # telegram-канала своего контейнера нет вовсе, поэтому перезапускать нечего, и
+    # обработчик отказывает СЛОВАМИ вместо того, чтобы притвориться успешным. Ветка
+    # «если канал неизвестен — попробуем WhatsApp» отсутствует намеренно: она подняла
+    # бы контейнер чужого типа под идентификатором этого аккаунта.
+    if account.type not in worker_control.WORKER_START_TASKS:
         # Молчаливый успех здесь был бы ХУЖЕ отказа: администратор решил бы,
         # что починил, и перестал бы искать настоящую причину.
         logger.warning(
@@ -954,11 +949,13 @@ async def admin_restart_worker(
         )
 
     try:
-        # ⚠️ В ОТДЕЛЬНОМ ПОТОКЕ, А НЕ ПРЯМО В ЦИКЛЕ СОБЫТИЙ. Менеджер синхронен и
-        # ходит по сети к демону: вызванный здесь напрямую, он заблокировал бы
-        # весь веб-процесс на время подъёма контейнера — включая опрос этого же
-        # подраздела у всех открытых вкладок.
-        await run_in_threadpool(manager.start_container, account.id)
+        # ⚠️ ТРАНСПОРТ — ОЧЕРЕДЬ CELERY НА `celery-worker-default` (Фаза 22, D-07): `web`
+        # к демону Docker не обращается. Ожидание результата идёт в пуле потоков и со
+        # сроком (внутри шва), а не в цикле событий: иначе лежащий исполнитель завесил бы
+        # весь веб-процесс. Отказ исполнителя говорит ТЕМИ ЖЕ СЛОВАМИ, что и отказ демона
+        # (Open Question 2, решено в пределах дискреции: нового кода реестра нет), а
+        # причину различает поле `reason` записи журнала.
+        await worker_control.restart_worker_container(account.type, account.id)
     except Exception as e:
         # Причина в журнал, слова — на экран из ЗАКРЫТОГО множества. Текст
         # исключения на экран не выходит: он несёт внутренние пути и ничего не
@@ -968,6 +965,7 @@ async def admin_restart_worker(
             admin_user_id=admin.id,
             account_id=account.id,
             channel=account.type,
+            reason=getattr(e, "reason", "unexpected"),
             error=str(e),
         )
         return await respond(
