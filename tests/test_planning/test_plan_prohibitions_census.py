@@ -4079,3 +4079,61 @@ def test_control_a_new_direct_yaml_importer_is_named(yaml_scan_sources):
         "app/synthetic_from_import.py",
     }, sorted(found)
     assert YAML_DIRECT_IMPORTERS <= found
+
+
+def _write_cens_plan(root, number, *statements, archived_dir=tool.LIVE_PHASES_DIR):
+    phase = number.split("-", 1)[0]
+    path = root / archived_dir / f"{phase}-example" / f"{number}-PLAN.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    frontmatter = {
+        "must_haves": {"prohibitions": [
+            {"statement": statement} for statement in statements
+        ]},
+    }
+    path.write_text(
+        "---\n" + tool.yaml.safe_dump(frontmatter, allow_unicode=True) + "---\n"
+        "\n<tasks>\n\n<task type=\"auto\">\n  <name>Проверка</name>\n</task>\n\n</tasks>\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+def _seed_cens_registry(tmp_path):
+    registry_path = tmp_path / tool.REGISTRY_RELATIVE_PATH
+    registry_path.parent.mkdir(parents=True, exist_ok=True)
+    assert tool.main(["--seed-registry"]) == 0
+    return registry_path
+
+
+def test_cens_agreement(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(tool, "TREE_ROOT", tmp_path)
+    plan = _write_cens_plan(tmp_path, "23-01", "Исходный запрет.")
+    identity = f"{plan.relative_to(tmp_path).as_posix()}#0"
+
+    registry_path = _seed_cens_registry(tmp_path)
+    seeded = registry_path.read_bytes()
+    assert tool.main(["--check"]) == 0
+    assert "биекция с переписью — согласие" in capsys.readouterr().out
+
+    archived = tmp_path / tool.ARCHIVED_PHASES_DIRS[-1] / plan.relative_to(
+        tmp_path / tool.LIVE_PHASES_DIR
+    )
+    archived.parent.mkdir(parents=True)
+    archived.write_bytes(plan.read_bytes())
+    assert tool.main(["--check"]) == 1
+    assert "найден дважды" in capsys.readouterr().err
+    plan.unlink()
+    assert str(tool.census(tool._plan_sources(tmp_path))[0].identity) == identity
+    assert tool.main(["--check"]) == 0
+    capsys.readouterr()
+
+    archived.write_text(
+        archived.read_text(encoding="utf-8").replace("Исходный запрет", "Изменённый запрет"),
+        encoding="utf-8",
+    )
+    # Повторный засев сохраняет прежний отпечаток и не прикрепляет его класс к новому тексту.
+    assert tool.main(["--seed-registry"]) == 0
+    assert registry_path.read_bytes() == seeded
+    assert tool.main(["--check"]) == 1
+    output = capsys.readouterr().out
+    assert identity in output and "statement_digest" in output
