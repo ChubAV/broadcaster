@@ -5212,3 +5212,96 @@ def test_cens_decision_matrix(cens_review_union, tmp_path, capsys):
     ):
         entries = [{**entry, field: value} if entry is permitted else entry for entry in decisions]
         assert diagnostic in "\n".join(problems({**candidate, "class_decisions": entries}))
+
+
+def _live_decision_offences(root, records, document):
+    registry = tool._registry_rows(document)
+    return tool._agreement_problems(records, document, registry) or tool._decision_problems(
+        root, records, document, registry
+    )
+
+
+def test_cens_live(live_census, registry_document):
+    problems = _live_decision_offences(tool.TREE_ROOT, live_census, registry_document)
+    assert not problems, "\n".join(problems)
+
+
+def test_cens_apply(cens_review_union, tmp_path, monkeypatch, capsys):
+    phase_dir, _, registry_path = cens_review_union
+    owner = _cens_approved_packet(phase_dir)
+    _write_cens_review_document(phase_dir / "23-ADDITIONS.yaml", {
+        "owner_version": owner["version"], "reviewed_on": "2026-12-13",
+        "rows": [], "groups": [],
+    })
+    sources = tool._plan_sources(tmp_path)
+    records = tool.census(sources)
+    document = tool.load_registry(registry_path)
+    [historical_row] = _decision_scope_rows(document["rows"])
+    historical_row.update({"class": "gate-integrity", "disposition": "permitted", "permit_scope": "gate-integrity"})
+    document["class_decisions"] = _cens_scope_answer([historical_row])
+    document["row_decisions"] = []
+
+    candidate = tool._review_preview(tmp_path, records, document)
+    old_contract = after_fixed_set_offences(sources, tool._registry_rows(candidate))
+    assert not old_contract, "\n".join(old_contract)
+
+    prepared = tool.dump_registry(candidate).encode()
+    initial = tool.dump_registry(document).encode()
+    registry_path.write_bytes(initial)
+    assert tool.main(["--check"]) == 1
+    assert "class" in capsys.readouterr().out
+    assert tool.main(["--review", "applied"]) == 1
+    assert "applied" in capsys.readouterr().err
+    assert registry_path.read_bytes() == initial
+
+    damaged = copy.deepcopy(document)
+    last = next(row for row in reversed(damaged["rows"]) if row["phase"] != "10")
+    last["permit_scope"] = "product-invariant"
+    invalid_bytes = tool.dump_registry(damaged).encode()
+    registry_path.write_bytes(invalid_bytes)
+    assert tool.main(["--apply-review"]) == 1
+    assert _row_name(last) in capsys.readouterr().err
+    assert registry_path.read_bytes() == invalid_bytes
+    registry_path.write_bytes(initial)
+
+    owner_path = phase_dir / "23-OWNER.yaml"
+    owner_bytes = owner_path.read_bytes()
+    preview = tool._review_preview
+
+    def preview_with_changed_input(*args):
+        result = preview(*args)
+        owner_path.write_bytes(owner_bytes + b"\n")
+        return result
+
+    with monkeypatch.context() as patch:
+        patch.setattr(tool, "_review_preview", preview_with_changed_input)
+        assert tool.main(["--apply-review"]) == 1
+        assert owner_path.name in capsys.readouterr().err
+        assert registry_path.read_bytes() == initial
+    owner_path.write_bytes(owner_bytes)
+
+    replace = tool.os.replace
+    replacements = []
+
+    def record_replace(source, destination):
+        replacements.append(destination)
+        return replace(source, destination)
+
+    monkeypatch.setattr(tool.os, "replace", record_replace)
+    assert tool.main(["--apply-review"]) == 0, capsys.readouterr().err
+    assert registry_path.read_bytes() == prepared
+    after = tool.load_registry(registry_path)
+    assert _decision_scope_rows(after["rows"]) == [historical_row]
+    assert after["class_decisions"][:len(PROHIBITION_CLASSES)] == document["class_decisions"]
+    assert after["row_decisions"] == document["row_decisions"]
+    assert tool.main(["--apply-review"]) == 0
+    assert tool.main(["--seed-registry"]) == 0
+    assert replacements == [registry_path]
+    assert registry_path.read_bytes() == prepared
+    assert tool.main(["--review", "applied"]) == 0
+    assert "СВЕРЕНО --review applied" in capsys.readouterr().out
+    assert tool.main(["--check"]) == 0
+    assert "биекция с переписью — согласие" in capsys.readouterr().out
+    registry_path.write_bytes(prepared + b"\n")
+    assert tool.main(["--review", "applied"]) == 1
+    assert "applied" in capsys.readouterr().err
