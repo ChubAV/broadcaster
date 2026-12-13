@@ -79,8 +79,10 @@ import os
 import re
 import sys
 from collections import Counter
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import date, datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Iterable, Mapping
 
@@ -895,15 +897,24 @@ def _resolve_identity(
 def _definition_line(path: Path, name: str) -> int | None:
     """Строка первого определения функции `name` в файле — по дереву `ast`, а не по тексту."""
     try:
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        source = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as error:
+        raise CensusError(f"`{path.name}` не читается: {error}") from error
+    return _definition_lines(path, source).get(name)
+
+
+@lru_cache(maxsize=64)
+def _definition_lines(path: Path, source: str) -> dict[str, int]:
+    """Повторные ссылки из карточек используют разбор того же содержимого файла."""
+    try:
+        tree = ast.parse(source, filename=str(path))
     except SyntaxError as error:
         raise CensusError(f"`{path.name}` не разбирается `ast`: {error}") from error
-    lines = [
-        node.lineno
-        for node in ast.walk(tree)
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name
-    ]
-    return min(lines) if lines else None
+    lines: dict[str, int] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            lines[node.name] = min(lines.get(node.name, node.lineno), node.lineno)
+    return lines
 
 
 def _rule_pairs(row: Mapping) -> list[tuple[str, str]]:
@@ -961,6 +972,41 @@ def _measured_rules(
     return pairs
 
 
+def _coverage_fields(
+    identity: ProhibitionIdentity,
+    disposition: str,
+    rules: list[str],
+    coverage_note: str | None,
+    recorded: list[tuple[str, str]],
+    suite_root: Path,
+) -> dict:
+    if disposition not in COVERAGE_DISPOSITIONS:
+        raise CensusError(
+            f"диспозиция `{disposition}` не есть мера покрытия: режим записи пишет только "
+            f"{', '.join(f'`{value}`' for value in COVERAGE_DISPOSITIONS)}"
+        )
+    note = coverage_note.strip() if isinstance(coverage_note, str) else ""
+    if disposition == PARTIALLY_ENFORCED and not note:
+        raise CensusError(
+            f"`{identity}`: частичная диспозиция без `{COVERAGE_NOTE_FIELD}` — непокрытая "
+            f"часть называется, а не подразумевается"
+        )
+    if disposition == ENFORCED and note:
+        raise CensusError(
+            f"`{identity}`: `{COVERAGE_NOTE_FIELD}` при полной диспозиции — непокрытой "
+            f"части у неё нет"
+        )
+    pairs = _measured_rules(rules, recorded, suite_root)
+    fields = {
+        "disposition": disposition,
+        RULE_NAME_FIELD: RULE_SEPARATOR.join(name for name, _ in pairs),
+        RULE_SITE_FIELD: RULE_SEPARATOR.join(site for _, site in pairs),
+    }
+    if disposition == PARTIALLY_ENFORCED:
+        fields[COVERAGE_NOTE_FIELD] = note
+    return fields
+
+
 def record_coverage(
     document: dict,
     records: list[ProhibitionRecord],
@@ -1006,23 +1052,9 @@ def record_coverage(
             f"`{record.identity}` вне области решений (D-02, фаза {DECISION_SCOPE_PHASE}): "
             f"мера покрытия там не пишется"
         )
-    if disposition not in COVERAGE_DISPOSITIONS:
-        raise CensusError(
-            f"диспозиция `{disposition}` не есть мера покрытия: режим записи пишет только "
-            f"{', '.join(f'`{value}`' for value in COVERAGE_DISPOSITIONS)}"
-        )
-    note = coverage_note.strip() if isinstance(coverage_note, str) else ""
-    if disposition == PARTIALLY_ENFORCED and not note:
-        raise CensusError(
-            f"`{record.identity}`: частичная диспозиция без `{COVERAGE_NOTE_FIELD}` — непокрытая "
-            f"часть называется, а не подразумевается"
-        )
-    if disposition == ENFORCED and note:
-        raise CensusError(
-            f"`{record.identity}`: `{COVERAGE_NOTE_FIELD}` при полной диспозиции — непокрытой "
-            f"части у неё нет"
-        )
-    pairs = _measured_rules(rules, _rule_pairs(row), suite_root)
+    coverage = _coverage_fields(
+        record.identity, disposition, rules, coverage_note, _rule_pairs(row), suite_root,
+    )
     permit_fields = _permit_uncovered_fields(document, row, disposition, permit_uncovered)
     successors = _successors(records, record, list(superseded_by), known_plans)
 
@@ -1033,11 +1065,7 @@ def record_coverage(
         not in (UNRESOLVED_REASON_FIELD, PERMIT_SCOPE_FIELD, COVERAGE_NOTE_FIELD, SUPERSEDED_BY_FIELD)
         and field not in permit_fields
     }
-    updated["disposition"] = disposition
-    updated[RULE_NAME_FIELD] = RULE_SEPARATOR.join(name for name, _ in pairs)
-    updated[RULE_SITE_FIELD] = RULE_SEPARATOR.join(site for _, site in pairs)
-    if disposition == PARTIALLY_ENFORCED:
-        updated[COVERAGE_NOTE_FIELD] = coverage_note.strip()
+    updated.update(coverage)
     if successors:
         updated[SUPERSEDED_BY_FIELD] = RULE_SEPARATOR.join(successors)
     updated.update({field: value for field, value in permit_fields.items() if value is not None})
@@ -1570,6 +1598,22 @@ def _review_text(fields: Mapping, field: str) -> str:
     return value
 
 
+def _read_review_owner(path: Path) -> dict:
+    owner = _read_review_yaml(path)
+    response = owner.get("response")
+    if isinstance(response, dict) and {"proposal_commit", "proposal_sha256"} & response.keys():
+        proposal_commit = _review_text(response, "proposal_commit")
+        if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", proposal_commit):
+            raise CensusError(f"{path.name}: неверный `proposal_commit`")
+        try:
+            proposal, heading, _ = path.read_bytes().partition(b"\nresponse:")
+        except OSError as error:
+            raise CensusError(f"{path.name}: {error}") from error
+        if not heading or hashlib.sha256(proposal + b"\n").hexdigest() != response.get("proposal_sha256"):
+            raise CensusError(f"{path.name}: `proposal_sha256` расходится с байтами исходного предложения")
+    return owner
+
+
 def _review_context(root: Path, logical_path: str, context: str) -> None:
     path, _, section = context.partition("#")
     suffix = Path(logical_path).relative_to(LIVE_PHASES_DIR).as_posix()
@@ -1904,8 +1948,9 @@ def _scoped_decisions(
                 and phases == sorted(set(phases))
             ):
                 raise CensusError(f"{scope}: недопустимые `scope_phases`: {phases!r}")
-            if _review_text(decision, "scope_digest").strip() != decision["scope_digest"]:
-                raise CensusError(f"{scope}: пробелы в `scope_digest`")
+            digest = _review_text(decision, "scope_digest")
+            if not re.fullmatch(r"[0-9a-f]{64}", digest):
+                raise CensusError(f"{scope}: неверный `scope_digest`")
             if phases_by_scope.setdefault(scope, tuple(phases)) != tuple(phases):
                 raise CensusError(f"{scope}: разные `scope_phases` внутри области")
             for phase in phases:
@@ -2121,7 +2166,9 @@ def _review_approved(
     cards = _review_union(root, _review_snapshot(records, owner), registry)
     disputes = _read_review_yaml(root / REVIEW_PHASE_DIR / DISPUTES_FILENAME)
     classes = _review_cases(root, cards, disputes, resolved=True)
-    return cards, classes, _review_owner(root, cards, classes, owner, approved=True)
+    decisions = _review_owner(root, cards, classes, owner, approved=True)
+    _review_confirmation(owner, decisions)
+    return cards, classes, decisions
 
 
 def _review_additions(
@@ -2183,6 +2230,180 @@ def _review_additions(
             f"{identity}: {name} ({branch}) требует уточнения области или исключения по 23-14"
         )
     return cards, classes
+
+
+def _review_confirmation(owner: Mapping, decisions: Mapping[str, dict]) -> None:
+    """Сличить дословный ответ с вариантом confirm, когда вариант есть в вопросе."""
+    question = owner["question"]
+    response = owner["response"]
+    for exception in response["exceptions"]:
+        name = exception["class"]
+        if "keys" in exception and set(exception["keys"]) != decisions[name]["rows"].keys():
+            raise CensusError(f"{name}: исключение охватывает часть класса, требуется уточнение по 23-14")
+    confirmation = re.search(r"^\s*- `confirm` — «([^»]+)»", question, re.MULTILINE)
+    if confirmation is None:
+        return
+    quote = response["quote"]
+    if quote != confirmation[1]:
+        for exception in response["exceptions"]:
+            name, branch = exception["class"], exception["branch"]
+            if name not in quote or branch not in quote:
+                raise CensusError(f"{name}: исключение {branch} расходится с response.quote (23-14)")
+        if not response["exceptions"]:
+            raise CensusError("response.quote не совпадает с вариантом confirm (23-14)")
+        return
+    if response["exceptions"]:
+        raise CensusError("response.quote подтверждает все предложения, записаны исключения (23-14)")
+    addressee = re.search(r"Предлагаемый адресат этой работы — ([^.]+)\.", question)
+    if addressee and decisions[PRODUCT_INVARIANT].get("work_addressee") != addressee[1]:
+        raise CensusError("product-invariant: work_addressee расходится с вопросом владельцу (23-14)")
+
+
+def _preview_row(
+    root: Path, record: ProhibitionRecord, name: str, card: Mapping, decision: Mapping,
+) -> dict:
+    row = registry_row(record)
+    row["class"] = name
+    if decision["branch"] == PERMIT_CLASS_BRANCH:
+        row.update({"disposition": PERMITTED, PERMIT_SCOPE_FIELD: name})
+        return _ordered(row)
+
+    evidence = decision.get("rows", {}).get(str(record.identity))
+    if name == PRODUCT_INVARIANT:
+        evidence = card["evidence"] if evidence is None else evidence
+    if not evidence or (name != PRODUCT_INVARIANT and evidence["disposition"] != ENFORCED):
+        raise CensusError("требуется подтверждённое полное покрытие или уточнение ответа по 23-14")
+    disposition = evidence["disposition"]
+    if disposition == SEED_DISPOSITION:
+        row[UNRESOLVED_REASON_FIELD] = RULE_MISSING_REASON
+        return _ordered(row)
+    if name == PRODUCT_INVARIANT and any(
+        rule.startswith("tests/test_planning/test_plan_prohibitions_census.py::")
+        for rule in evidence["rules"]
+    ):
+        raise CensusError("тест переписи не подтверждает поведение продукта (D-08)")
+    row.update(_coverage_fields(
+        record.identity, disposition, evidence["rules"], evidence.get(COVERAGE_NOTE_FIELD),
+        [], root / SUITE_PREFIX.rstrip("/"),
+    ))
+    if row[RULE_SITE_FIELD] != RULE_SEPARATOR.join(evidence["sites"]):
+        raise CensusError("измеренные координаты правил изменились")
+    return _ordered(row)
+
+
+def _preview_decisions(
+    owner: Mapping,
+    decisions: Mapping[str, dict],
+    original_classes: Mapping[ProhibitionIdentity, str],
+    rows: list[dict],
+) -> list[dict]:
+    scope = {
+        "scope_id": REVIEW_SCOPE_ID,
+        "scope_phases": sorted({row["phase"] for row in rows}),
+        "scope_digest": _decision_digest(rows),
+    }
+    initial = Counter(original_classes.values())
+    counts = Counter(row["class"] for row in rows)
+    response = owner["response"]
+    by = response["by"]
+    on = datetime.fromisoformat(response["at"]).date().isoformat()
+    result = []
+    for name, decision in sorted(decisions.items()):
+        branch = decision["branch"]
+        basis = (
+            f"{decision['basis']} Ответ {owner['version']} в {OWNER_FILENAME}#response. "
+            f"Исключения зафиксированы в {OWNER_FILENAME}#response.exceptions."
+        )
+        if added := counts[name] - initial[name]:
+            basis += (
+                f" D-03. На день ответа {initial[name]}, дополнений {added} "
+                f"по {ADDITIONS_FILENAME}, текущий охват {counts[name]}."
+            )
+        if branch == PERMIT_CLASS_BRANCH:
+            result.append({
+                **scope, "permit_branch": branch, "permitted_by": by, "permitted_on": on,
+                "permit_basis": basis, PERMIT_SCOPE_FIELD: name, "permit_covers_prohibitions": counts[name],
+                **dict.fromkeys(PERMIT_SPREAD_FLAGS, False),
+            })
+        else:
+            result.append({
+                **scope, DECISION_BRANCH_FIELD: branch, "decided_by": by, "decided_on": on,
+                "decision_basis": basis, DECISION_SCOPE_FIELD: name,
+                "decision_covers_prohibitions": counts[name], "work_addressee": decision["work_addressee"],
+            })
+    return result
+
+
+def _review_preview(root: Path, records: list[ProhibitionRecord], document: Mapping) -> dict:
+    """Рассчитать полный документ, сохранив переданный реестр и исходные решения."""
+    registry = _registry_rows(document)
+    if problems := _agreement_problems(records, document, registry):
+        raise CensusError("расхождение переписи с реестром:\n" + "\n".join(problems))
+    owner = _read_review_owner(root / REVIEW_PHASE_DIR / OWNER_FILENAME)
+    original, original_classes, decisions = _review_approved(root, records, registry, owner)
+    additions, new_classes = _review_additions(root, records, registry, owner, original, decisions)
+    cards = original | additions
+    classes = original_classes | new_classes
+
+    candidate = deepcopy(dict(document))
+    expected = {record.identity for record in records if record.phase != HISTORIC_PHASE}
+    if changed := (
+        (expected ^ classes.keys()) | (expected ^ cards.keys()) | (original.keys() & additions.keys())
+    ):
+        raise CensusError("неоднозначный состав кандидата:\n" + "\n".join(map(str, sorted(changed))))
+    updated = {}
+    for record in records:
+        identity = record.identity
+        if identity not in expected:
+            continue
+        name = classes[identity]
+        try:
+            row = _preview_row(root, record, name, cards[identity], decisions[name])
+            previous = registry[identity]
+            if previous != registry_row(record) and previous != row:
+                fields = previous.keys() | row.keys()
+                changed = sorted(field for field in fields if (
+                    (field in previous, previous.get(field)) != (field in row, row.get(field))
+                ))
+                raise CensusError(f"записанные поля расходятся с подтверждённой диспозицией: {changed}")
+        except CensusError as error:
+            raise CensusError(f"{identity}: {error}") from error
+        updated[identity] = row
+
+    for index, row in enumerate(candidate["rows"]):
+        key = ProhibitionIdentity(row["plan"], row["index"])
+        if key in updated:
+            candidate["rows"][index] = updated[key]
+    saved = _class_decisions(candidate)
+    historical = [decision for decision in saved if not decision.keys() & DECISION_SCOPE_FIELDS]
+    scoped = _preview_decisions(owner, decisions, original_classes, list(updated.values()))
+    if len(historical) != len(saved):
+        _, table = _scoped_decisions(document)
+        expected_decisions = {
+            (REVIEW_SCOPE_ID, entry.get(PERMIT_SCOPE_FIELD, entry.get(DECISION_SCOPE_FIELD))): entry
+            for entry in scoped
+        }
+        if {key: entry for key, entry in table.items() if key[0] != HISTORIC_PHASE} != expected_decisions:
+            raise CensusError("class_decisions расходится с подтверждённым ответом или дополнениями")
+    _row_decisions(candidate)
+    candidate[CLASS_DECISIONS_KEY] = historical + scoped
+    _scoped_decisions(candidate)
+    return candidate
+
+
+def _print_review_preview(candidate: Mapping, snapshot_size: int) -> None:
+    phase_to_scope, _ = _scoped_decisions(candidate)
+    counts = Counter(
+        (phase_to_scope[row["phase"]], row["class"], row["disposition"])
+        for row in candidate["rows"]
+    )
+    reviewed = sum(count for (scope, _, _), count in counts.items() if scope != HISTORIC_PHASE)
+    print(
+        f"СВЕРЕНО --review preview: строк {len(candidate['rows'])}, "
+        f"вне Фазы 10: {reviewed}, снимок: {snapshot_size}, дополнений: {reviewed - snapshot_size}"
+    )
+    for (scope, name, disposition), count in sorted(counts.items()):
+        print(f"  область {scope}, {name}, {disposition}: {count}")
 
 
 # --- режимы ------------------------------------------------------------------------
@@ -2276,11 +2497,18 @@ def _check(root: Path) -> int:
 def _review(root: Path, batch_id: str, *, require_evidence: bool = False) -> int:
     records = census(_plan_sources(root))
     document = load_registry(root / REGISTRY_RELATIVE_PATH)
+    if batch_id == "preview":
+        candidate = _review_preview(root, records, document)
+        if dump_registry(candidate) != dump_registry(_review_preview(root, records, document)):
+            raise CensusError("повторный расчёт preview дал другой документ")
+        owner = _read_review_owner(root / REVIEW_PHASE_DIR / OWNER_FILENAME)
+        _print_review_preview(candidate, len(owner["snapshot"]))
+        return 0
     registry = _registry_rows(document)
     if problems := _agreement_problems(records, document, registry):
         raise CensusError("расхождение переписи с реестром:\n" + "\n".join(problems))
     owner_path = root / REVIEW_PHASE_DIR / OWNER_FILENAME
-    owner = _read_review_yaml(owner_path) if owner_path.is_file() else None
+    owner = _read_review_owner(owner_path) if owner_path.is_file() else None
     if batch_id == "additions":
         if owner is None:
             raise CensusError(f"{OWNER_FILENAME}: отсутствует исходный ответ")
@@ -2303,8 +2531,10 @@ def _review(root: Path, batch_id: str, *, require_evidence: bool = False) -> int
             classes = _review_cases(root, cards, disputes, resolved=batch_id != "cases")
         if batch_id in {"offer", "approved"}:
             if owner is None:
-                owner = _read_review_yaml(owner_path)
+                owner = _read_review_owner(owner_path)
             table = _review_owner(root, cards, classes, owner, approved=batch_id == "approved")
+            if batch_id == "approved":
+                _review_confirmation(owner, table)
             print(f"СВЕРЕНО --review {batch_id}: записей {len(cards)}, классов {len(table)}")
             return 0
         print(f"СВЕРЕНО --review {batch_id}: записей {len(cards)}, спорных {disputed}")
@@ -2620,7 +2850,7 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--seed-registry", action="store_true", help="засев скелета реестра")
     mode.add_argument(
         "--review", metavar="РЕЖИМ",
-        help="сверка партии 01…11, all, cases, resolved, offer, approved или additions",
+        help="сверка партии 01…11, all, cases, resolved, offer, approved, additions или preview",
     )
     mode.add_argument(
         "--draft-classes", action="store_true", help="черновая разбивка: ВСЕ кандидаты"

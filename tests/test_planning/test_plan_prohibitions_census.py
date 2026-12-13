@@ -5007,6 +5007,16 @@ def test_cens_preview(cens_review_union, tmp_path, capsys):
         "rows": {exception_key: evidence},
         "work_addressee": "Адресат исключения.",
     }})
+    owner_path = phase_dir / "23-OWNER.yaml"
+    confirmation = "Подтверждаю все предложения fixture-v1"
+    owner["question"] += f"\n- `confirm` — «{confirmation}»."
+    owner["response"]["quote"] = "Подтверждаю кроме plan-file-scope: require-enforcement."
+    _write_cens_review_document(owner_path, owner)
+    proposal = owner_path.read_bytes().partition(b"\nresponse:")[0] + b"\n"
+    owner["response"].update(
+        proposal_commit="a" * 40, proposal_sha256=hashlib.sha256(proposal).hexdigest(),
+    )
+    _write_cens_review_document(owner_path, owner)
     _write_cens_plan(tmp_path, "23-02", "Новый разрешённый запрет.", "Новый инвариант без правила.")
     records = tool.census(tool._plan_sources(tmp_path))
     added, missing_rule = [
@@ -5077,5 +5087,16 @@ def test_cens_preview(cens_review_union, tmp_path, capsys):
     with pytest.raises(tool.CensusError) as error:
         tool._review_preview(tmp_path, records, document)
     assert str(missing_rule.identity) in str(error.value)
+    assert document == original_document
+    assert registry_path.read_bytes() == file_bytes
+
+    _write_cens_review_document(path, additions)
+    conflicting = {**owner["response"], "quote": confirmation}
+    _write_cens_review_document(owner_path, {**owner, "response": conflicting})
+    with pytest.raises(tool.CensusError, match="response.quote"):
+        tool._review_preview(tmp_path, records, document)
+    _write_cens_review_document(owner_path, {**owner, "question": owner["question"] + "\nПодмена."})
+    with pytest.raises(tool.CensusError, match="proposal_sha256"):
+        tool._review_preview(tmp_path, records, document)
     assert document == original_document
     assert registry_path.read_bytes() == file_bytes
