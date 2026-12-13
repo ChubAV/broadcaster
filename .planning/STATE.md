@@ -5,17 +5,17 @@ milestone_name: Долги записей и безопасности
 current_phase: 23
 current_phase_name: Разбор реестра запретов
 status: executing
-stopped_at: Phase 23 wave 1 passed, 23-01 complete, 6608 passed and 2 skipped
-last_updated: "2026-12-13T17:59:20.453Z"
+stopped_at: Phase 23 wave 2 passed, 23-02 through 23-11 complete, 6608 passed and 2 skipped
+last_updated: "2026-12-13T18:58:47.391Z"
 last_activity: 2026-12-13
 last_activity_desc: Phase 23 execution started
-state_head: c46944cab1be3a0ea2c23e64b6f587581e87b236
+state_head: ff059fce2fdfb511225918170ecce2fe6324144a
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 27
-  completed_plans: 11
-  percent: 41
+  completed_plans: 21
+  percent: 67
 ---
 
 # Project State
@@ -43,7 +43,7 @@ See: .planning/PROJECT.md (updated 2026-12-13)
 ## Current Position
 
 Phase: 23 (Разбор реестра запретов) — EXECUTING
-Plan: 2 of 17
+Plan: 12 of 17
 Status: Ready to execute
 Last activity: 2026-12-13 — Phase 23 execution started
 (предыдущая запись) 2026-12-13 — Phase 22 complete, transitioned to Phase 23
@@ -57,7 +57,7 @@ Last activity: 2026-12-13 — Phase 23 execution started
 (устарело, предмет — планирование фазы 21) 2026-11-24 — Фаза 21 спланирована (`/gsd-plan-phase 21`): разведка `21-RESEARCH.md`, карта проверок `21-VALIDATION.md`, карта шаблонов `21-PATTERNS.md`; 4 плана, все `type: tdd`: волна 1 — 21-01 (RESET-01/02: отпечаток пароля в токене, тот же токен на коротком пароле, правило Фазы 14 на двух токенах) ‖ 21-02 (ORIG-02: три POST расписаний, состояние решения `DECISION_OWNER_D01_F21`, новый гейт `test_origin_guard_on_form_routes.py`); волна 2 — 21-03 (ORIG-01: вход и четыре шага регистрации); волна 3 — 21-04 (ORIG-01: четыре шага восстановления, вселенная гейта 10 POST `auth.py`); проверка планов пройдена после одной ревизии (0 блокеров, 0 предупреждений; ревизия сузила истину 6 плана 21-01 до проверяемой по дереву блокировки строки); решения владельца прогона — разведка перед планированием; реестр запретов пересеян
 (устарело, предмет — создание роадмапа v2.3) 2026-11-24 — Роадмап вехи v2.3 создан: 3 фазы (21…23), 11/11 требований отображено
 
-Progress: [████░░░░░░] 41%
+Progress: [███████░░░] 67%
 
 **Порядок исполнения:** 21 → 22 → 23, строго последовательно. Фазы 21 и 22 по коду независимы; Фаза 23 идёт последней по реестру — биекция переписи засевает строки запретов каждого нового плана, и разбор с закрытием гейта на всех фазах (CENS-04) делается один раз, после планов фаз 21–22.
 
@@ -872,8 +872,8 @@ GRP-04…GRP-06, то есть тройной повторный счёт одн
 
 ## Session Continuity
 
-Last session: 2026-12-13T17:59:20.176Z
-Stopped at: Phase 23 wave 1 passed, 23-01 complete, 6608 passed and 2 skipped
+Last session: 2026-12-13T18:58:47.090Z
+Stopped at: Phase 23 wave 2 passed, 23-02 through 23-11 complete, 6608 passed and 2 skipped
 Resume file: .planning/phases/23-razbor-reestra-zapretov/23-01-PLAN.md
 
 **Поправка к handoff, установленная проверкой на входе 2026-09-02:** субагент `a217c9b7b59eb5230` НЕ жив — он умер вместе с прошлой сессией. Его worktree цел: 2 коммита (`2f9875f` = RED_SHA, `c237d00` = сводка-останов) и НЕЗАКОММИЧЕННАЯ правка `modal.html` (+68) по ветви `destroy-guard`. `app/static/css/app.css` пункта 2 задачи 3 НЕ тронут. Устаревший `.planning/milestone.lock` (pid 941133 мёртв) снят.
