@@ -2368,7 +2368,9 @@ def _preview_decisions(
     return result
 
 
-def _review_preview(root: Path, records: list[ProhibitionRecord], document: Mapping) -> dict:
+def _review_preview_with_cards(
+    root: Path, records: list[ProhibitionRecord], document: Mapping,
+) -> tuple[dict, dict, dict[ProhibitionIdentity, dict]]:
     """Рассчитать полный документ, сохранив переданный реестр и исходные решения."""
     registry = _registry_rows(document)
     if problems := _agreement_problems(records, document, registry):
@@ -2423,6 +2425,11 @@ def _review_preview(root: Path, records: list[ProhibitionRecord], document: Mapp
     candidate[CLASS_DECISIONS_KEY] = historical + scoped
     if problems := _decision_problems(root, records, candidate, _registry_rows(candidate)):
         raise CensusError("нарушения решений реестра:\n" + "\n".join(problems))
+    return candidate, owner, cards
+
+
+def _review_preview(root: Path, records: list[ProhibitionRecord], document: Mapping) -> dict:
+    candidate, _, _ = _review_preview_with_cards(root, records, document)
     return candidate
 
 
@@ -2808,18 +2815,235 @@ def _apply_review(root: Path) -> int:
     return 0
 
 
+GAPS_FILENAME = "23-GAPS.md"
+VERIFICATION_FILENAME = "23-VERIFICATION.md"
+GAPS_COUNTS = {SEED_DISPOSITION: "Отсутствуют", PARTIALLY_ENFORCED: "Частичные"}
+GAPS_LINK = f"[Находки для следующей вехи]({GAPS_FILENAME})"
+CENS_HANDOFF_MARKERS = ("<!-- CENS-03-POST-WAVE BEGIN -->", "<!-- CENS-03-POST-WAVE END -->")
+CENS_TODO_FILENAME = "classify-420-prohibitions-outside-phase-10.md"
+CENS_TODO_BLOB = "618e9761e457c9b066e68f4af3c09bb94962e9c6"
+
+_GAP_ROW = re.compile(
+    r"- `([^`]+)` — `([^`]+)` — `([^`]+)` — "
+    r"\[Реестр\]\(([^()]+)\) · \[План\]\(([^()]+)\)"
+)
+_MD_HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+([^\n]+)", re.MULTILINE)
+_MD_HIDDEN = re.compile(
+    r"^ {0,3}(?P<fence>(?P<backtick>`{3,})|~{3,})[^\n]*\n.*?"
+    r"(?:^ {0,3}(?P=fence)(?(backtick)`*|~*)[ \t]*$|\Z)"
+    r"|<!--.*?(?:-->|\Z)"
+    r"|<(?P<html>pre|script|style|textarea|div|details|table)\b.*?(?:</(?P=html)\s*>|\Z)",
+    re.MULTILINE | re.DOTALL | re.IGNORECASE,
+)
+
+
+def _review_file(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as error:
+        raise CensusError(f"{path}: {error}") from error
+
+
+def _markdown_body(text: str) -> str:
+    _, lines = _split_frontmatter(text)
+    return _MD_HIDDEN.sub(lambda match: "\n" * match[0].count("\n"), "\n".join(lines))
+
+
+def _review_fields(section: str, expected: Mapping, *, prefix: str = "") -> None:
+    """Проверить поля по одному; None требует непустого значения без заданного текста."""
+    for label, value in expected.items():
+        pattern = rf"^{prefix}- {re.escape(label)}:[ \t]*(.*)$"
+        found = [field.strip() for field in re.findall(pattern, section, re.MULTILINE)]
+        if len(found) != 1 or not found[0] or (value is not None and found[0] != str(value)):
+            expectation = "одно непустое значение" if value is None else f"`{value}`"
+            raise CensusError(f"`{label}`: ожидается {expectation}")
+
+
+def _yaml_child(node: yaml.MappingNode, field: str):
+    return next(value for key, value in node.value if key.value == field)
+
+
+def _review_anchor(
+    phase_dir: Path, link: str, path: Path, line: int, root: Path,
+) -> None:
+    target, _, anchor = link.partition("#")
+    relative = Path(target)
+    if not target or relative.is_absolute() or anchor != f"L{line}":
+        raise CensusError(f"`{link}`: ожидается относительная ссылка на {path.name}#L{line}")
+    try:
+        resolved = (phase_dir / relative).resolve(strict=True)
+        expected = path.resolve(strict=True)
+    except (OSError, RuntimeError) as error:
+        raise CensusError(f"`{link}`: ссылка не разрешается") from error
+    if resolved != expected or not resolved.is_relative_to(root.resolve()) or not resolved.is_file():
+        raise CensusError(f"`{link}`: ссылка должна вести к {path}#L{line}")
+
+
+def _review_gap_details(details: str, row: Mapping, evidence: Mapping) -> None:
+    if row["disposition"] == SEED_DISPOSITION:
+        fields = {"Причина": row[UNRESOLVED_REASON_FIELD], "Поиск": evidence["search"]}
+    else:
+        fields = {
+            "Проверяется": evidence["finding"],
+            "Правило": row[RULE_NAME_FIELD],
+            "Место": row[RULE_SITE_FIELD],
+            "Остаток": row[COVERAGE_NOTE_FIELD],
+        }
+    _review_fields(details, fields, prefix="  ")
+
+
+def _review_gaps(
+    root: Path, plans: Mapping[str, Path], sources: Mapping[str, str],
+    registry: Mapping[ProhibitionIdentity, dict], cards: Mapping[ProhibitionIdentity, dict],
+) -> dict[str, int]:
+    """Сверить множество находок и доказательства с применённым разбором."""
+    phase_dir = root / REVIEW_PHASE_DIR
+    report_path = phase_dir / GAPS_FILENAME
+    expected = {
+        str(identity): (identity, row) for identity, row in registry.items()
+        if row["phase"] != HISTORIC_PHASE and row["class"] == PRODUCT_INVARIANT
+        and (
+            row["disposition"] == PARTIALLY_ENFORCED
+            or (row["disposition"] == SEED_DISPOSITION
+                and row.get(UNRESOLVED_REASON_FIELD) == RULE_MISSING_REASON)
+        )
+    }
+    counts = Counter(row["disposition"] for _, row in expected.values())
+    report = _markdown_body(_review_file(report_path))
+    registry_path = root / REGISTRY_RELATIVE_PATH
+    registry_tree = yaml.compose(_review_file(registry_path), Loader=yaml.SafeLoader)
+    coordinates = {
+        str(identity): node.start_mark.line + 1
+        for identity, node in zip(registry, _yaml_child(registry_tree, "rows").value, strict=True)
+    }
+    plan_coordinates = {}
+    seen = set()
+    intro, *groups = re.split(r"^##[ \t]+", report, flags=re.MULTILINE)
+    try:
+        if re.search(r"^- `", intro, re.MULTILINE):
+            raise CensusError("маркированная строка вне раздела поведения")
+        for group in groups:
+            title, _, body = group.partition("\n")
+            if not title.strip().strip("#").strip():
+                raise CensusError("раздел без названия поведения")
+            explanation, *entries = re.split(r"(?=^- `)", body, flags=re.MULTILINE)
+            _review_fields(explanation, dict.fromkeys(("Серьёзность", "Последствия", "Обоснование")))
+            if not entries:
+                raise CensusError(f"{title}: раздел без находок")
+            for entry in entries:
+                heading, _, details = entry.partition("\n")
+                match = _GAP_ROW.fullmatch(heading)
+                if not match:
+                    raise CensusError(f"неверная форма строки находки: {heading}")
+                key, disposition, digest, registry_link, plan_link = match.groups()
+                if key not in expected or key in seen:
+                    raise CensusError(f"{key}: лишняя или повторная находка")
+                identity, row = expected[key]
+                try:
+                    if disposition != row["disposition"] or digest != row["statement_digest"]:
+                        raise CensusError("диспозиция или digest расходится с реестром")
+                    _review_anchor(phase_dir, registry_link, registry_path, coordinates[key], root)
+                    plan = identity.plan_path
+                    if plan not in plan_coordinates:
+                        frontmatter, _ = _split_frontmatter(sources[plan])
+                        tree = yaml.compose("\n".join(frontmatter[1:-1]), Loader=yaml.SafeLoader)
+                        nodes = _yaml_child(_yaml_child(tree, MUST_HAVES), PROHIBITIONS_BLOCK)
+                        plan_coordinates[plan] = [node.start_mark.line + 2 for node in nodes.value]
+                    _review_anchor(
+                        phase_dir, plan_link, plans[plan], plan_coordinates[plan][identity.index], root,
+                    )
+                    _review_gap_details(details, row, cards[identity]["evidence"])
+                except CensusError as error:
+                    raise CensusError(f"{key}: {error}") from error
+                seen.add(key)
+        if missing := sorted(expected.keys() - seen):
+            raise CensusError("отсутствуют находки:\n" + "\n".join(missing))
+        fields = {label: counts[disposition] for disposition, label in GAPS_COUNTS.items()}
+        _review_fields(intro, fields)
+        return fields
+    except CensusError as error:
+        raise CensusError(f"{report_path}: {error}") from error
+
+
+def _review_handoff(path: Path) -> bytes:
+    try:
+        contents = path.read_bytes()
+    except OSError as error:
+        raise CensusError(f"{path}: {error}") from error
+    begin, end = (marker.encode() for marker in CENS_HANDOFF_MARKERS)
+    if contents.count(begin) != 1 or contents.count(end) != 1:
+        raise CensusError(f"{path}: ожидается один блок CENS-03-POST-WAVE")
+    pattern = rb"^" + re.escape(begin) + rb"\r?\n(.+?)\r?\n" + re.escape(end) + rb"\r?$"
+    block = re.search(pattern, contents, re.MULTILINE | re.DOTALL)
+    if block is None or not block[1].strip():
+        raise CensusError(f"{path}: неверные границы блока CENS-03-POST-WAVE")
+    return block[0].removesuffix(b"\r")
+
+
+def _review_final(root: Path, counts: Mapping[str, int]) -> None:
+    phase_dir = root / REVIEW_PHASE_DIR
+    verification = phase_dir / VERIFICATION_FILENAME
+    body = _markdown_body(_review_file(verification))
+    headings = list(_MD_HEADING.finditer(body))
+    sections = [heading for heading in headings if re.match(r"CENS-03(?:$|[ \t:—])", heading[2])]
+    try:
+        if len(sections) != 1:
+            raise CensusError("ожидается один раздел CENS-03")
+        [heading] = sections
+        end = next((
+            item.start() for item in headings
+            if item.start() > heading.start() and len(item[1]) <= len(heading[1])
+        ), len(body))
+        section = body[heading.end():end]
+        pattern = rf"^ {{0,3}}(?:- )?{re.escape(GAPS_LINK)}[ \t]*$"
+        # Принимаем ссылку в самом разделе, до вложенных заголовков и примеров.
+        main_section = _MD_HEADING.split(section, maxsplit=1)[0]
+        if len(re.findall(pattern, main_section, re.MULTILINE)) != 1:
+            raise CensusError(f"CENS-03: требуется рабочая ссылка {GAPS_LINK}")
+        report = phase_dir / GAPS_FILENAME
+        if report.resolve(strict=True) != report.absolute() or not report.is_file():
+            raise CensusError(f"CENS-03: {GAPS_LINK} должна вести к файлу фазы")
+        _review_fields(main_section, counts)
+    except (CensusError, OSError, RuntimeError) as error:
+        raise CensusError(f"{verification}, CENS-03: {error}") from error
+    summary = phase_dir / "23-17-SUMMARY.md"
+    if _review_handoff(summary) != _review_handoff(phase_dir / "23-17-PLAN.md"):
+        raise CensusError(f"{summary}: блок CENS-03-POST-WAVE расходится с 23-17-PLAN.md")
+
+    todo = root / ".planning/todos"
+    pending = todo / "pending" / CENS_TODO_FILENAME
+    completed = todo / "completed" / CENS_TODO_FILENAME
+    if pending.exists() or pending.is_symlink() or completed.is_symlink():
+        raise CensusError(f"{completed}: ожидается единственная архивная копия без ссылки")
+    try:
+        contents = completed.read_bytes()
+    except OSError as error:
+        raise CensusError(f"{completed}: {error}") from error
+    blob = b"blob " + str(len(contents)).encode() + b"\0" + contents
+    if hashlib.sha1(blob).hexdigest() != CENS_TODO_BLOB:  # noqa: S324 — формат Git blob
+        raise CensusError(f"{completed}: Git blob отличается от исходного todo")
+
+
 def _review(root: Path, batch_id: str, *, require_evidence: bool = False) -> int:
-    records = census(_plan_sources(root))
+    plans = _plan_files(root)
+    sources = {identity: _review_file(path) for identity, path in plans.items()}
+    records = census(sources)
     document = load_registry(root / REGISTRY_RELATIVE_PATH)
-    if batch_id in {"preview", "applied"}:
-        candidate = _review_preview(root, records, document)
+    if batch_id in {"preview", "applied", "gaps", "final"}:
+        candidate, owner, cards = _review_preview_with_cards(root, records, document)
         if dump_registry(candidate) != dump_registry(_review_preview(root, records, document)):
             raise CensusError("повторный расчёт preview дал другой документ")
-        if batch_id == "applied":
+        if batch_id != "preview":
             candidate, payload = _seed_review_candidate(records, document, candidate)
             if (root / REGISTRY_RELATIVE_PATH).read_bytes() != payload:
                 raise CensusError("--review applied: реестр на диске расходится с расчётом")
-        owner = _read_review_owner(root / REVIEW_PHASE_DIR / OWNER_FILENAME)
+        if batch_id in {"gaps", "final"}:
+            counts = _review_gaps(root, plans, sources, _registry_rows(candidate), cards)
+            if batch_id == "final":
+                _review_final(root, counts)
+            totals = ", ".join(f"{label}: {count}" for label, count in counts.items())
+            print(f"СВЕРЕНО {batch_id}: {totals}")
+            return 0
         _print_review_preview(candidate, len(owner["snapshot"]), batch_id)
         return 0
     registry = _registry_rows(document)
@@ -3186,7 +3410,7 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--apply-review", action="store_true", help="применить подтверждённый разбор Фазы 23")
     mode.add_argument(
         "--review", metavar="РЕЖИМ",
-        help="сверка партии 01…11, all, cases, resolved, offer, approved, additions, preview или applied",
+        help="сверка партии 01…11, all, cases, resolved, offer, approved, additions, preview, applied, gaps или final",
     )
     mode.add_argument(
         "--draft-classes", action="store_true", help="черновая разбивка: ВСЕ кандидаты"
