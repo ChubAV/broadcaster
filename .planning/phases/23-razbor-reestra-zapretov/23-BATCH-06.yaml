@@ -1,0 +1,871 @@
+# plan хранит логическое тождество, context указывает на физический план и строки.
+# evidence содержит меру покрытия условия для product-invariant и спорных карточек.
+rows:
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-01-PLAN.md
+    index: 0
+    statement_digest: 2919f3ab7ee5
+    quote: "MUST NOT приводить объявленный ноль или объявленное число к зелени сужением сети, поднятием объявленного\
+      \ потолка или исключением каталога из прогона — число двигается ЗАМЕРОМ, а не переопределением прибора"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-01-PLAN.md#L158-L211
+    rationale: Для переписи выбран разбор всего блока YAML. Сужение входной сети, исключение каталога или смена
+      потолка меняют способ измерения и позволяют объявленному числу совпасть без биекции.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-01-PLAN.md
+    index: 1
+    statement_digest: 31b062ca64ea
+    quote: "MUST NOT записывать диспозицию `permitted`, поле `permit_*` или любое удостоверение владельца, которого\
+      \ владелец не давал — исполнитель записывает ПРЕДМЕТ решения, но никогда само решение"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-01-PLAN.md#L227-L243
+    rationale: План заводит реестр тождеств до решений по диспозициям. Поля permitted и permit_* означали бы
+      полученное решение, которого на этапе подготовки предмета ещё нет.
+    class: owner-decision-reserved
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-01-PLAN.md
+    index: 2
+    statement_digest: 52a1cdb72c81
+    quote: "MUST NOT удалять и не вычёркивать пережитое число, прогноз или текст запрета — поправка пишется\
+      \ РЯДОМ с исходным, называя чем и когда заменено и почему исходное не было ошибкой"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-01-PLAN.md#L179-L190
+    rationale: Расхождение между старым подсчётом по строкам и подсчётом по блоку исправляется записью летописи
+      возле исходной формулировки D-01. Требуется сохранить её и объяснить, чем она уточнена.
+    class: superseded-text-kept
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-02-PLAN.md
+    index: 0
+    statement_digest: daab5b5618f5
+    quote: "MUST NOT приводить объявленное число к зелени сужением сети, поднятием объявленного литерала или\
+      \ исключением каталога шаблонов — число двигается ЗАМЕРОМ, а не переопределением прибора"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-02-PLAN.md#L118-L193
+    rationale: Гейт считает формы по исходникам шаблонов. Правка объявленного счёта должна следовать изменению
+      измеряемых мест. Исключение части каталога или ослабление сети меняет саму меру FORM-01.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-02-PLAN.md
+    index: 1
+    statement_digest: c9b27f20db4d
+    quote: "MUST NOT удалять и не вычёркивать пережитое число или прогноз — поправка пишется РЯДОМ, называя\
+      \ чем и когда заменено и почему исходное не было ошибкой; и MUST NOT записывать летопись расхождения,\
+      \ которого замер не показал"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-02-PLAN.md#L159-L174
+    rationale: Прежние прогнозы FORM-01 остаются при новой сверке чисел. Летопись допустима при измерённой разнице
+      и должна объяснить появление нового числа при сохранённом исходном.
+    class: superseded-text-kept
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-03-PLAN.md
+    index: 0
+    statement_digest: 43c8d3bbfb1c
+    quote: "MUST NOT переименовывать, удалять или заменять предметом ни один существующий тест деградации —\
+      \ ни пять `*_degrades_without_alpine`, ни три `*_degrades_without_htmx`, ни `test_no_client_state_node_is_a_swap_target`\
+      \ (GATE-06); файл, чьё имя врёт про предмет, появиться не должен"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-03-PLAN.md#L296-L326
+    rationale: Задача добавляет пять именованных htmx-тестов к прежним Alpine-проверкам. Сохранение старых тестов
+      с их предметом предотвращает ложное выполнение критерия парности путём переименования.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-03-PLAN.md
+    index: 1
+    statement_digest: f2bf0d770e00
+    quote: "MUST NOT засчитывать парой два теста, чьи объявленные ключи предмета различны, и MUST NOT молча\
+      \ изымать из вселенной пар имя формы `_degrades_without_*` — изъятие требует записанной причины"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-03-PLAN.md#L145-L202
+    rationale: Совпадение ключа экрана и действия при разных механизмах определяет пару. Исключённое из вселенной
+      имя обязано иметь основание, иначе счёт можно улучшить подменой предмета либо выборки.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-03-PLAN.md
+    index: 2
+    statement_digest: 2d8e9fb5cf19
+    quote: "MUST NOT удалять и не вычёркивать пережитое число — «не хватает 2 пар» правится летописью рядом,\
+      \ с названием того, чем и когда заменено и почему исходное не было ошибкой"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-03-PLAN.md#L199-L208
+    rationale: Старое «не хватает 2» получено вычитанием длин списков. Рядом сохраняется новый замер точных
+      пар и вывод о пяти недостающих, чтобы различие мер оставалось проверяемым.
+    class: superseded-text-kept
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-04-PLAN.md
+    index: 0
+    statement_digest: 5cb5ef1a774b
+    quote: "MUST NOT приводить объявленный ноль к зелени сужением сети, поднятием объявленного потолка `MANUAL_FETCH_CEILING_AT_PHASE_08`\
+      \ или исключением каталога шаблонов из обхода — число двигается ЗАМЕРОМ, а не переопределением прибора"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-04-PLAN.md#L123-L145
+    rationale: Группа FETCH-03 проверяет отсутствие ручной сборки запроса рядом с историческим счётчиком G-22.
+      Запрет охраняет полноту обхода и значение объявленного потолка при этой проверке.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-04-PLAN.md
+    index: 1
+    statement_digest: 3cdc941fd605
+    quote: "MUST NOT вычёркивать имя `test_no_manual_fetch_remains` из `REQUIREMENTS.md` §GATE-08 и MUST NOT\
+      \ снимать отметку `[x]` у GATE-08 — расхождение правится летописью РЯДОМ, а отметка требования следует\
+      \ вердикту отчёта своей фазы, а не решению исполнителя"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-04-PLAN.md#L146-L164
+    rationale: Отметка GATE-08 определяется вердиктом отчёта своей фазы. Отсутствие названного там теста фиксируется
+      рядом с сохранённым именем и не даёт исполнителю повода снять отметку.
+    class: requirement-flag
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-05-PLAN.md
+    index: 0
+    statement_digest: e2961c2af846
+    quote: "MUST NOT объявлять пункт 9 ручного UAT закрытым по зелени гейта условного `hx-post` — его буквальный\
+      \ предмет пуст замером, и зелень пустого правила есть ровно «зелено вакуумом»; человеку подаются 12 измеренных\
+      \ мест, и отметку ставит он"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-05-PLAN.md#L153-L165
+    rationale: Пустой предмет сети условного hx-post даёт машинную улику. Закрытие пункта 9 требует отметки
+      человека по двенадцати измеренным местам слепой зоны.
+    class: self-certification
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-05-PLAN.md
+    index: 1
+    statement_digest: 8be532da9428
+    quote: "MUST NOT приводить объявленный ноль или объявленное число слепой зоны к зелени сужением сети, сужением\
+      \ перечня имён атрибутов или исключением каталога шаблонов — число двигается ЗАМЕРОМ"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-05-PLAN.md#L254-L315
+    rationale: Числа слепой зоны получаются обходом атрибутов и сравнением множества мест. Сужение атрибутов
+      или шаблонов изменило бы измеритель и могло скрыть исчезновение места.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-05-PLAN.md
+    index: 2
+    statement_digest: 64bc532d46c1
+    quote: "MUST NOT удалять и не вычёркивать пережитые числа «четыре класса» и «8 ветвей» — обе поправки пишутся\
+      \ летописью РЯДОМ, с указанием, чем и когда заменены и почему исходные замеры не были ошибками"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-05-PLAN.md#L279-L292
+    rationale: Уточнение до трёх классов вне макроса и шести раздающих ветвей сопровождается двумя летописями.
+      Исходные «четыре класса» и «8 ветвей» нужны для воспроизведения прежнего счёта.
+    class: superseded-text-kept
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-06-PLAN.md
+    index: 0
+    statement_digest: a56deaa6e84b
+    quote: "MUST NOT заполнять таблицы отметок `14-UAT.md`, не проводив обхода, и MUST NOT писать `result` от\
+      \ имени человека, который не наблюдал — отметка без наблюдённого признака закрытием не считается"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-06-PLAN.md#L100-L137
+    rationale: Входное условие чинится возвратом 14-UAT в human_needed. Заполнение отметок или result требует
+      наблюдения человека, которому принадлежит результат обхода.
+    class: self-certification
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-06-PLAN.md
+    index: 1
+    statement_digest: 0297aaae0d45
+    quote: "MUST NOT снимать отметку `[x]` у GATE-08 и MUST NOT править текст ни одной формулировки требования\
+      \ — отметка следует вердикту отчёта своей фазы, а текст требования закрыт прежним решением владельца `accept-override`"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-06-PLAN.md#L288-L325
+    rationale: По GATE-08 план фиксирует расхождение имени проверки с деревом. Отметка остаётся привязана к
+      прежнему вердикту фазы, а замороженный текст требований служит основанием для летописи.
+    class: requirement-flag
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-06-PLAN.md
+    index: 2
+    statement_digest: b9004e99e565
+    quote: "MUST NOT удалять и не вычёркивать отставшее утверждение или пережитое имя — поправка пишется РЯДОМ,\
+      \ называя чем и когда заменено и почему прежнее утверждение не было ошибкой"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-06-PLAN.md#L211-L235
+    rationale: Летопись после отставшей строки REQUIREMENTS описывает закрытие долга 09-13. Старое утверждение
+      и прежнее имя GATE-08 остаются проверяемыми точками истории.
+    class: superseded-text-kept
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-07-PLAN.md
+    index: 0
+    statement_digest: 5710aa32a9df
+    quote: "MUST NOT объявлять отрисовку, видимость обвода фокуса, работу пробела или отсутствие нарисованного\
+      \ перекрытия пройденными по зелени правил таблицы стилей — движка раскладки в суите нет, браузерного привода\
+      \ нет ни одного, и отрисовка остаётся глазам человека"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-07-PLAN.md#L361-L397
+    rationale: Правила читают шаблоны и CSS. Пункты о видимости фокуса, пробеле и реальном перекрытии подтверждаются
+      человеческим наблюдением при отрисовке.
+    class: self-certification
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-07-PLAN.md
+    index: 1
+    statement_digest: abf50e705f5f
+    quote: "MUST NOT заводить блок, объявляющий `--failure-banner-top`, и MUST NOT регистрировать ни одного\
+      \ нового обработчика в файле заготовок — первое покраснило бы правила стопки за форму правки, второе отменило\
+      \ бы ветвь `A` решения владельца, и оба требуют НОВОГО решения владельца"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-07-PLAN.md#L256-L397
+    rationale: Предпочтительно owner-decision-reserved. Две формы правки названы поводом вновь получить решение
+      о ветви A и починке отложенного смещения. Буквальное product-invariant закрепило бы измеримый запрет на
+      новый блок с переменной и регистрацию обработчиков и потребовало бы доказать оба условия.
+    candidates:
+      - owner-decision-reserved
+      - product-invariant
+    recommendation: owner-decision-reserved
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-07-PLAN.md
+    index: 2
+    statement_digest: 094a27869e06
+    quote: "MUST NOT удалять и не вычёркивать пережитое число «шесть правил `failure-stack`» — поправка пишется\
+      \ летописью РЯДОМ, называя чем и когда заменена и почему прежний замер не был ошибкой"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-07-PLAN.md#L256-L334
+    rationale: План добавляет компенсацию перекрытия и ведёт ряд 6 → 4 → 5. Первое число остаётся исторической
+      записью о прежнем составе правил стопки.
+    class: superseded-text-kept
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-08-PLAN.md
+    index: 0
+    statement_digest: 2bb8225c5ed9
+    quote: "MUST NOT заводить огульный перехват исключений в `app/services/schedule_rules.py` и MUST NOT расширять\
+      \ перечень `UNRUNNABLE_STORED_VALUE_ERRORS` — он закрыт пятью именами ЗАМЕРА, и расширение проглотило\
+      \ бы отказ СУБД, отказ сети и ошибку программиста, превратив пятисотку с объяснением в четырёхсотку без\
+      \ него"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-08-PLAN.md#L273-L309
+    rationale: Граница перехвата отличает пять видов ошибок испорченных значений от инфраструктурных и программных
+      ошибок. Она влияет на то, какие отказы обработчик преобразует в предметный отказ.
+    class: product-invariant
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-08-PLAN.md
+    index: 1
+    statement_digest: d88c286d6ce0
+    quote: "MUST NOT вносить `try` внутрь `compute_next_run_at` — там `None` означает «моментов нет», и этот\
+      \ смысл утверждают правила `tests/test_services/test_schedule_service.py`; внесённая внутрь защита отняла\
+      \ бы у планировщика `app/worker/` возможность отличить пустое расписание от испорченного"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-08-PLAN.md#L273-L309
+    rationale: Отдельная защита у вызывающей стороны сохраняет семантику вычислителя. Пустое расписание даёт
+      None, а испорченное способно дать исключение, которое планировщик должен отличать от отсутствия моментов.
+    class: product-invariant
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-08-PLAN.md
+    index: 2
+    statement_digest: 6ae2c3a78fc4
+    quote: "MUST NOT писать правило, УТВЕРЖДАЮЩЕЕ правильность предсуществующего дефекта WR-03 или сегодняшнего\
+      \ обрыва партии рассылки — правило о непочиненном ставится только под маркером `characterisation`, иначе\
+      \ день починки покраснит его и поломка чужой работы будет выглядеть поломкой этой фазы"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-08-PLAN.md#L418-L438
+    rationale: Открытые WR-03 и обрыв партии могут иметь снимки под characterisation. Запрет не даёт обычному
+      регрессионному тесту сделать предсуществующее неверное поведение приёмочным контрактом.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-08-PLAN.md
+    index: 3
+    statement_digest: c4e6a267e9e9
+    quote: "MUST NOT править уже испорченные строки в БД ни миграцией, ни скриптом, ни разовым запросом — владелец\
+      \ постановил «только код», и путь восстановления отдан человеку через редактор"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-08-PLAN.md#L143-L191
+    rationale: План возвращает путь ремонта через редактор и использует испорченные строки только как тестовые
+      данные. Запрет ограничивает миграции, скрипты и разовые операции над сохранёнными данными.
+    class: live-environment-safety
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-09-PLAN.md
+    index: 0
+    statement_digest: 6e6693a7cfd2
+    quote: "MUST NOT закрывать `DEF-09-03` правилом, сверяющим ОТРЕНДЕРЕННЫЙ адрес: замер показал, что такое\
+      \ правило остаётся зелёным и при вернувшемся литерале — предмет есть ОТСУТСТВИЕ литерала в исходнике шаблона"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-09-PLAN.md#L136-L190
+    rationale: Долг DEF-09-03 закрывается сетью по исходникам, поскольку одинаковый отрисованный адрес получается
+      и из литерала, и из контекста. Предмет запрета — сила доказательства закрытия.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-09-PLAN.md
+    index: 1
+    statement_digest: f7c2e0e5c0a5
+    quote: "MUST NOT заводить второй носитель размера страницы — ни литералом в шаблоне, ни новой константой\
+      \ рядом с `PAGE_SIZE`, ни значением по умолчанию в фильтре Jinja: число живёт в одном месте, и его второй\
+      \ носитель немедленно разошёлся бы с первым"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-09-PLAN.md#L136-L190
+    rationale: У страницы и порции должен быть общий источник размера, чтобы адрес подгрузки совпадал с порцией
+      при смене числа. Дублирование в шаблоне, Python и умолчании Jinja относится к устройству действующего
+      продукта.
+    class: product-invariant
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-09-PLAN.md
+    index: 2
+    statement_digest: bd4120bb6de5
+    quote: "MUST NOT снимать записи `OOB_TARGET_EXCEPTIONS` молча и MUST NOT перенаправлять их назначение в\
+      \ другую фазу без свежего замера и названного адресата — назначенная фаза обязана увидеть, ЧТО именно\
+      \ ей назначалось и почему это перестало существовать, иначе закрытие неотличимо от тихой отмены"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-09-PLAN.md#L272-L317
+    rationale: Назначение двух исключений OOB учитывается поимённо. Снятие или передача назначения требует результата
+      замера и следа для фазы, которой предстоит принять работу.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-09-PLAN.md
+    index: 3
+    statement_digest: 153ef9e8ccb2
+    quote: "MUST NOT вводить продуктовое снятие двух внеполосных отступлений в область по решению исполнителя\
+      \ — сведений о достижимости такого снятия нет ни в одном артефакте фазы, и решение принадлежит владельцу\
+      \ по замеру задачи 3"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-09-PLAN.md#L375-L434
+    rationale: Задача замеряет достижимость снятия внеполосных отступлений и записывает цену вариантов. Ввод
+      продуктовой правки до решения превратил бы замер в выбор исполнителя.
+    class: owner-decision-reserved
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-10-PLAN.md
+    index: 0
+    statement_digest: 97ee3078216b
+    quote: "MUST NOT переименовывать, переписывать или заменять предметом `MODAL_IMPORTERS`, `MODAL_EVENT_NAMES`,\
+      \ `MODAL_PLACES` и `test_modal_site_inventory` — они сходятся четырьмя счётами, и четвёртый прибавлен\
+      \ чужим планом ради свойства, которого до него не существовало"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-10-PLAN.md#L124-L174
+    rationale: План добавляет группу связи триггера с модалкой в test_htmx_markup_gates. Отдельный инвентарь
+      в test_components со своим четвёртым счётом находится за границей этой правки.
+    class: plan-file-scope
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-10-PLAN.md
+    index: 1
+    statement_digest: 2dab3e3bb8e5
+    quote: "MUST NOT сливать 18 форм-триггеров и форму модалки в одно учтённое место инвентаря — это переопределило\
+      \ бы вселенную FORM-01 задним числом и уронило бы объявленное число мест письма без всякого изменения\
+      \ дерева"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-10-PLAN.md#L128-L166
+    rationale: Триггеры и форма модалки представляют разные узлы связи. Их слияние уменьшило бы учёт FORM-01
+      при том же дереве и разрушило сверку отдельных измерений.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-10-PLAN.md
+    index: 2
+    statement_digest: b88694b9a346
+    quote: "MUST NOT доказывать связку ОДНИМ обходом — одиночный обход может ослепнуть, и его ноль неотличим\
+      \ от исполненной работы; связка доказывается несколькими независимыми счётами"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-10-PLAN.md#L138-L168
+    rationale: Улики о связи собираются раздельными обходами триггеров, формы модалки, ключей и соответствий.
+      Требование независимого счёта защищает проверку от слепоты одного измерителя.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-11-PLAN.md
+    index: 0
+    statement_digest: a103ae5a9276
+    quote: "MUST NOT выводить случай конвенции ПО ОБРАБОТЧИКУ как таковому — один обработчик уходит в обе ветки\
+      \ по исходу, и статический атрибут по ветке не меняется; классификация обязана читать ДУАЛЬНОСТЬ, а не\
+      \ факт наличия фрагмента хоть в какой-то ветке"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-11-PLAN.md#L144-L176
+    rationale: Классификатор формы ответа должен видеть у дуального POST и фрагмент, и ветвь перехода. Вывод
+      случая по одному признаку обработчика неверно строит реестр гейта.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-11-PLAN.md
+    index: 1
+    statement_digest: 6fdfeca05119
+    quote: "MUST NOT расширять вселенную гейта G-2 на GET-маршруты — собственная запись долга `DEF-09-04` объявляет\
+      \ расширение области обхода решением ВЕХИ, а не плана, и план, расширивший её, нарушит запись самого долга"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-11-PLAN.md#L296-L326
+    rationale: Задача называет слепую зону G-2 и проверяет его прежнюю границу POST. Включение GET означает
+      решение вехи по DEF-09-04, а не правку HTML или маршрутов.
+    class: owner-decision-reserved
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-11-PLAN.md
+    index: 2
+    statement_digest: 8314d6cfd5f1
+    quote: "MUST NOT подписывать решения по неспорным формам у владельца и MUST NOT принимать решение по СПОРНЫМ\
+      \ за него — владелец прямо отверг подпись таблицы целиком и оставил себе только спорные случаи"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-11-PLAN.md#L427-L464
+    rationale: Случаи для недуальных форм выводятся по принятой конвенции. Выбор варианта для дуальных форм
+      требует решения владельца, поэтому согласование всей таблицы и самостоятельное решение споров одинаково
+      нарушают распределение полномочий.
+    class: owner-decision-reserved
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-11-PLAN.md
+    index: 3
+    statement_digest: 2b09adcec00c
+    quote: "MUST NOT удалять и не вычёркивать пережитое число «`HX-Push-Url` в `app/` — 2» — поправка пишется\
+      \ летописью РЯДОМ, называя, что сеть посчитала докстринг, и почему прежний замер не был ошибкой"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-11-PLAN.md#L176-L216
+    rationale: Исторический счёт двух совпадений HX-Push-Url сохранён рядом с уточнением сети. Попадание докстринга
+      объясняет разницу со счётом фактических заголовков.
+    class: superseded-text-kept
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-12-PLAN.md
+    index: 0
+    statement_digest: 0bc59fbffd1b
+    quote: "MUST NOT выводить класс запрета регулярным выражением в момент прогона гейта — 43 % запретов попадают\
+      \ в два и более класса, 20 % ни в один, и «первое совпадение выигрывает» делает класс функцией ПОРЯДКА\
+      \ правил, то есть воспроизводит дефект «четыре сети — четыре числа» на слой выше"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-12-PLAN.md#L208-L232
+    rationale: Гейт читает класс, уже записанный после разбора, поскольку регулярные выражения дают пересекающиеся
+      категории. Вычисление класса при прогоне сделало бы область ранее полученных решений зависимой от порядка
+      шаблонов.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-12-PLAN.md
+    index: 1
+    statement_digest: 7a5528168d54
+    quote: "MUST NOT группировать запреты по совпадению ТЕКСТА формулировки — уникальных формулировок Фазы 10\
+      \ 314 из 321, повторы покрывают 12, и классов из этого не выходит"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-12-PLAN.md#L208-L232
+    rationale: Классы определяются по предмету каждой строки и сохраняют тождества. Группировка по совпадению
+      формулировок измеряет повторы и теряет различие задач, в которых они употреблены.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-12-PLAN.md
+    index: 2
+    statement_digest: c2874211499d
+    quote: "MUST NOT принимать решение по классу за владельца и MUST NOT записывать ни одного поля `permit_*`\
+      \ — исполнитель записывает ПРЕДМЕТ решения (класс), но никогда само разрешение"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-12-PLAN.md#L373-L415
+    rationale: Перечень классов готовит предмет вопроса с примерами и ценой вариантов. Поля permit_* выражают
+      ответ владельца и требуют полученного решения.
+    class: owner-decision-reserved
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-12-PLAN.md
+    index: 3
+    statement_digest: de204e9c34c8
+    quote: "MUST NOT утверждать число неразобранных запретов и MUST NOT вносить литерал сегодняшнего незакрытого\
+      \ состояния ни в одно утверждение — правило, знающее это число, зеленело бы ровно при условии, что фаза\
+      \ не достигла цели"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-12-PLAN.md#L109-L156
+    rationale: Правила перечня допускают отсутствие решения как состояние строки. Утверждение текущего числа
+      таких строк закрепило бы незавершённость и падало бы при успешном разборе.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-13-PLAN.md
+    index: 0
+    statement_digest: 261a07d3e5a9
+    quote: "MUST NOT ставить диспозицию «разрешено» ни одному запросу, класс которого не получил ответа владельца\
+      \ — молчаливое разрешение есть вердикт вместо владельца, и он необратим по последствиям, даже будучи обратимым\
+      \ по файлу"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-13-PLAN.md#L199-L224
+    rationale: Задача применяет разрешение только к классу с полученным ответом. При отсутствии ответа сохраняется
+      причина ожидания, чтобы читатель мог отличить молчание от согласия.
+    class: owner-decision-reserved
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-13-PLAN.md
+    index: 1
+    statement_digest: df2e4f1181bc
+    quote: "MUST NOT утверждать число неразобранных запретов и MUST NOT вносить литерал сегодняшнего незакрытого\
+      \ состояния ни в одно утверждение — распределение докладывается в сообщении об отказе, а не утверждается"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-13-PLAN.md#L199-L241
+    rationale: Закрывающее правило требует диспозицию по каждой строке области. Текущее распределение выводится
+      в диагностике, поскольку положительный тест на число нерешённых закрепил бы открытый критерий.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-13-PLAN.md
+    index: 2
+    statement_digest: d352d8974fa4
+    quote: "MUST NOT записывать в артефакт поле вердикта о соблюдении и MUST NOT набирать его имя даже комментарием\
+      \ — `status: subject` означает предмет решения, а разрешение не есть соблюдение"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-13-PLAN.md#L295-L306
+    rationale: Человеческий артефакт имеет статус subject и показывает замеры с полученными решениями. Поле
+      вердикта превратило бы сведения об основании диспозиции в заявление исполнителя о соблюдении.
+    class: self-certification
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-13-PLAN.md
+    index: 3
+    statement_digest: ac8ae21b2f24
+    quote: "MUST NOT засчитывать объявление `verification: test` за предъявленное принуждение без разбора `ast`,\
+      \ подтверждающего существование правила — объявление о правиле, которого нет, есть ровно тот класс «зелено\
+      \ вакуумом», против которого написана вся фаза"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-13-PLAN.md#L106-L129
+    rationale: 'Метка verification: test лишь предъявляет имя. Гейт переписи требует существование определения
+      по AST перед оценкой его утверждений, исключая зачёт имени из прозы либо отсутствующего правила.'
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-14-PLAN.md
+    index: 0
+    statement_digest: 0a62ae89276e
+    quote: "MUST NOT заполнять ни одну клетку таблиц отметок `15-UAT.md` и MUST NOT писать `result` — правило\
+      \ считает строку заполненной при ЛЮБОМ непробельном, поэтому даже прочерк или дата были бы самозаверением;\
+      \ отметку ставит только человек, действительно проведший обход"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-14-PLAN.md#L117-L155
+    rationale: UAT готовится с пустыми отметками и наблюдательскими полями. Даже прочерк имитирует заполнение
+      по правилу, поэтому result и таблицы принадлежат человеку, выполнившему наблюдение.
+    class: self-certification
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-14-PLAN.md
+    index: 1
+    statement_digest: 19602499a577
+    quote: "MUST NOT ставить шапке `15-UAT.md` терминальное состояние, пока отметки пусты, и MUST NOT снимать\
+      \ таблицы отметок или поле `checks_declared` — первое есть самозаверение, второе есть побег из-под правила\
+      \ через удаление"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-14-PLAN.md#L117-L142
+    rationale: Нетерминальная шапка сообщает о незавершённом обходе. checks_declared и таблицы отметок удерживают
+      документ в области контроля, который запрещает принять его без наблюдений.
+    class: self-certification
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-14-PLAN.md
+    index: 2
+    statement_digest: 84739be90019
+    quote: "MUST NOT заводить десятый пункт ручного обхода и MUST NOT править формулировку критерия 5 вехи —\
+      \ приземление фокуса вписывается ДОСЛОВНО в один из девяти, и число пунктов не меняется"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-14-PLAN.md#L127-L151
+    rationale: Формулировка критерия и девять именованных пунктов уже приняты. Предмет о приземлении фокуса
+      добавляется к пункту 3, сохраняя исходную область приёмки.
+    class: record-immutability
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-14-PLAN.md
+    index: 3
+    statement_digest: 18e93b4dfd01
+    quote: "MUST NOT править текст ни одной формулировки требования и MUST NOT записывать летопись расхождения\
+      \ «27 → 29», которого замер не показал — первое запрещено прежним решением владельца `accept-override`,\
+      \ второе превратило бы верный прогноз в ошибку"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-14-PLAN.md#L247-L284
+    rationale: Правка ROADMAP и REQUIREMENTS состоит из добавления подтверждённой летописи 47 → 49. Замороженные
+      формулировки и верный счёт 27 файлов сохраняют запись исходного решения и замера.
+    class: record-immutability
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-14-PLAN.md
+    index: 4
+    statement_digest: acac2cc17793
+    quote: "MUST NOT объявлять пункт ручного обхода закрытым по зелени гейта — буквальный предмет пункта 9 пуст\
+      \ замером, и зелень пустого правила есть ровно «зелено вакуумом»"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-14-PLAN.md#L347-L382
+    rationale: Результаты полного прогона и правило условного hx-post записываются как машинная улика. Ни зелёный
+      прогон, ни пустое множество шаблонов не удостоверяют человеческий пункт.
+    class: self-certification
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-15-PLAN.md
+    index: 0
+    statement_digest: c9a5c2cdefde
+    quote: "MUST NOT поднимать литерал, чьё имя утверждает число «в Фазе 15» (`PROHIBITIONS_DECLARED_AT_PHASE_15`,\
+      \ `TRUTHS_AT_PHASE_15`, `NAIVE_LINE_NET_AT_PHASE_15`, разбивку по фазам) — модуль сам называет это ложью\
+      \ в опознаваемом месте; двигается объявленная вселенная, а не число"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-15-PLAN.md#L131-L172
+    rationale: Литералы именуют зафиксированный срез через 15-14. Перенос значений на растущую выборку придал
+      бы старым именам другой смысл, поэтому гейт меняет объявленную выборку для этих мер.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-15-PLAN.md
+    index: 1
+    statement_digest: cb6a78e8d93c
+    quote: "MUST NOT заводить литерал числа запретов или истин планов, ещё не исполненных (15-15 и далее): растущая\
+      \ половина держится биекцией и принадлежностью, а не числом, иначе каждый следующий план снова краснил\
+      \ бы прогон"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-15-PLAN.md#L131-L172
+    rationale: После 15-14 гейт проверяет биекцию и принадлежность строк без потолка. Литерал текущей длины
+      растущей половины краснел бы на добавлении плана независимо от качества засева.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-15-PLAN.md
+    index: 2
+    statement_digest: 7e056fce6aab
+    quote: "MUST NOT объявлять PyYAML в `pyproject.toml` и MUST NOT запускать установку пакетов: решение этой\
+      \ партии — записать отступление, а не завести объявленную зависимость"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-15-PLAN.md#L215-L245
+    rationale: План фиксирует происхождение транзитивного PyYAML и круг прямых импортёров. Запрет объявлять
+      пакет или запускать установку соблюдает рамку вехи о зависимостях.
+    class: vendored-runtime-and-dependencies
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-16-PLAN.md
+    index: 0
+    statement_digest: 5abbaaea058e
+    quote: "MUST NOT заводить новый код уведомления: отказ едет СУЩЕСТВУЮЩИМ `notices.SCHEDULE_VALUES_OUT_OF_DOMAIN`\
+      \ (запреты Фазы 10 `10-01#3`, `10-24#2`, `10-31#1`)"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-16-PLAN.md#L128-L145
+    rationale: HTML-редактор и создание отказывают на второй линии с тем же известным кодом, что принят для
+      неисполнимых расписаний. Смена кода изменила бы наблюдаемый путь восстановления.
+    class: product-invariant
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-16-PLAN.md
+    index: 1
+    statement_digest: b5e9c61ca830
+    quote: "MUST NOT править `compute_next_run_at` и MUST NOT добавлять `except Exception` — защита стоит помощником\
+      \ рядом с вычислителем (запреты `10-55#0`, `10-55#4`)"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-16-PLAN.md#L128-L205
+    rationale: Предпочтительно product-invariant. Буквальная граница сохраняет реализацию вычислителя и исключает
+      общий перехват при вынесении защиты к вызывающей стороне, поэтому нужны проверки обоих условий. Plan-file-scope
+      возможен как граница правки WR-01 и WR-02, оставляющая изменение только обработчикам и их тестам.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: product-invariant
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-16-PLAN.md
+    index: 2
+    statement_digest: c7d748755909
+    quote: "MUST NOT сохранять расписание выключенным без слов: владелец выбрал ОТКАЗ, а не «сохранить паузой\
+      \ с уведомлением»"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-16-PLAN.md#L128-L205
+    rationale: При отказе второй линии форма обновления оставляет строку как была, а форма создания не добавляет
+      строку. Это наблюдаемая политика отказа, которую надо отличать от сохранения выключенного расписания.
+    class: product-invariant
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-17-PLAN.md
+    index: 0
+    statement_digest: 30d66ee92974
+    quote: "MUST NOT переименовывать существующие пары и MUST NOT двигать `DEGRADATION_PAIRS_DECLARED` — пары\
+      \ усиливаются, а не заменяются"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-17-PLAN.md#L86-L110
+    rationale: У четырёх тестовых пар усиливаются утверждения об удалении и перенаправлении. Сохранение имён
+      и числа держит прежние пары в инвентаре, чтобы улучшение доказательства не зачли добавлением предметов.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-17-PLAN.md
+    index: 1
+    statement_digest: cfac963b1487
+    quote: "MUST NOT утверждать адрес, вычитанный из ответа (`location == response.headers[...]`): ожидаемый\
+      \ адрес — литерал ветки успеха, снятый чтением обработчика"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-17-PLAN.md#L138-L151
+    rationale: Самосравнение Location оставило бы тест зелёным при неверном адресе. Запрет требует независимого
+      ожидаемого значения из ветви успеха и относится к силе тестовой пары.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-18-PLAN.md
+    index: 0
+    statement_digest: 22deb34d319f
+    quote: "MUST NOT менять ожидания правил-потребителей ради зелени единого разборщика: если единый разборщик\
+      \ меняет исход хоть одного потребителя, это находка, и она записывается, а не подгоняется"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-18-PLAN.md#L125-L133
+    rationale: После объединения split_top_level прогоняются прежние потребители. Изменённый исход записывается
+      с примером выражения, чтобы корректировка ожидаемых значений не скрыла регрессию разборщика гейта.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-18-PLAN.md
+    index: 1
+    statement_digest: 03796defb1ec
+    quote: "MUST NOT ввозить что-либо из `tests/test_pages/` в модуль `tests/test_templates/` ради этой правки:\
+      \ направление ввоза — из гейта разметки в гейт страниц, как у действующих ввозов"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-18-PLAN.md#L125-L138
+    rationale: Единственная реализация живёт в гейте разметки, а гейт страниц её импортирует. Запрет обратного
+      импорта защищает слоистость суиты при сведении двух тестовых разборщиков.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-19-PLAN.md
+    index: 0
+    statement_digest: f55b2fb33523
+    quote: "MUST NOT добавлять обработчик событий, `hx-on`, узел `x-data` или замену органа на `<button>`: ветвь\
+      \ `A` владельца остаётся (Г-3; запреты Фазы 10 `10-57#1`, `10-57#2`)"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-19-PLAN.md#L108-L130
+    rationale: Предпочтительно owner-decision-reserved. Задача записывает последствия ветви A и сохраняет за
+      владельцем смену механизма снятия. Product-invariant обязывал бы проверить, что оба органа остаются CSS-флажками
+      без нового обработчика, hx-on, x-data и замены на кнопку.
+    candidates:
+      - owner-decision-reserved
+      - product-invariant
+    recommendation: owner-decision-reserved
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-19-PLAN.md
+    index: 1
+    statement_digest: 0e11b4db9f5b
+    quote: "MUST NOT править тексты плашек, сценарий заготовок и третий обработчик; MUST NOT переносить строку\
+      \ узла обрыва связи (запреты `10-49#2`, `10-56#5`, `10-56#6`, `10-57#3`, `10-57#7`)"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-19-PLAN.md#L158-L175
+    rationale: Предпочтительно plan-file-scope. Правка двух доступных имён ограничена содержимым aria-label
+      той же строки, поэтому запрет защищает посторонние места от сопутствующей правки. Чтение product-invariant
+      потребовало бы проверять неизменность обеих строк текста, третьего обработчика, остального сценария и
+      расположения узла обрыва связи.
+    candidates:
+      - plan-file-scope
+      - product-invariant
+    recommendation: plan-file-scope
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-19-PLAN.md
+    index: 2
+    statement_digest: aa3dceadc2cd
+    quote: "MUST NOT чинить смещение второй заготовки (приоритет 2 UI-ревью): это записанное следствие, переданное\
+      \ вехе, и его сторож остаётся зелёным без правки"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-19-PLAN.md#L108-L130
+    rationale: Смещение второй заготовки — именованный приоритет UI-ревью, переданный вехе. В текущей задаче
+      записываются последствия ветви A и усиливается их сторож, граница передачи остаётся предметом этой строки.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-20-PLAN.md
+    index: 0
+    statement_digest: 9ca4b0cef9ae
+    quote: "MUST NOT менять смысл `None` в записи переписи: `None` по-прежнему значит «ключа нет», и строки\
+      \ реестра без `verification` остаются без поля — иначе правило согласия строки с элементом покраснело\
+      \ бы на всём реестре"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-20-PLAN.md#L92-L98
+    rationale: Гейт различает отсутствие verification и испорченное объявление с пустым значением. Сохранение
+      смысла None обеспечивает точное согласие строки реестра с источником.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-20-PLAN.md
+    index: 1
+    statement_digest: 911e5fc47754
+    quote: "MUST NOT чинить испорченный реестр молча (подставлять умолчания, пропускать строку): порча называется\
+      \ и прибор отказывает"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-20-PLAN.md#L133-L141
+    rationale: Порча формы строки или блока решений должна приводить к диагностике с позицией. Пропуск и умолчания
+      сделали бы результат переписи неполным при внешнем успехе.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-21-PLAN.md
+    index: 0
+    statement_digest: d554edfbfe6d
+    quote: "MUST NOT трогать сентинелы вне шести названных и MUST NOT менять границы параметров `limit`/`offset`\
+      \ обработчиков (запреты Фазы 10 `10-28#1`, `10-29#1` — величины постраничного вывода не ограничиваются\
+      \ границей идентификатора)"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-21-PLAN.md#L110-L133
+    rationale: Предпочтительно plan-file-scope. Шесть мест правятся, остальная пагинация и границы параметров
+      находятся за рамкой исправления вечной загрузки. Чтение product-invariant потребовало бы подтвердить сохранение
+      числовых границ limit и offset и изоляцию остальных сентинелов.
+    candidates:
+      - plan-file-scope
+      - product-invariant
+    recommendation: plan-file-scope
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-21-PLAN.md
+    index: 1
+    statement_digest: fd442019ea98
+    quote: "MUST NOT править одну половину пары «страница / порция» без другой: гейт тождества пар требует смены\
+      \ обеих одним коммитом"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-21-PLAN.md#L110-L133
+    rationale: Шаблоны страницы и порции меняются вместе, чтобы проверка тождества оставалась содержательной.
+      Объект запрета — согласованность правки двух мест, о которой гейт судит по текущей паре.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-22-PLAN.md
+    index: 0
+    statement_digest: ae92fcf7d2b6
+    quote: "MUST NOT ставить `permit_scope_uncovered` строке класса `product-invariant` и MUST NOT ставить `permitted`\
+      \ ни одной строке с `verification: test` — D-05 и ответ владельца `require-enforcement` этого не дают"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-22-PLAN.md#L142-L163
+    rationale: 'Поле непокрытого остатка переносит только явно разрешённый класс. Условия require-enforcement
+      и verification: test запрещают расширить полученное решение на защищённые строки.'
+    class: owner-decision-reserved
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-22-PLAN.md
+    index: 1
+    statement_digest: 153bfd53b1c9
+    quote: "MUST NOT писать в реестр диспозицию принуждения без правила, найденного разбором `ast` в файле координаты\
+      \ — объявление правила не есть правило"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-22-PLAN.md#L87-L108
+    rationale: Режим записи сверяет каждую ссылку с определением по AST в указанном файле до изменения реестра.
+      Диспозиция защищена от ссылки на объявленное, отсутствующее либо найденное в другом месте имя.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-23-PLAN.md
+    index: 0
+    statement_digest: 389c5aa592db
+    quote: "MUST NOT показывать плашку или уведомление об успешном сохранении и MUST NOT заводить новый код\
+      \ уведомления: предупреждение стоит на карточке до действия"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-23-PLAN.md#L123-L166
+    rationale: Подсказка появляется на карточке до действия и описывает предстоящую смену зоны. Запрет на новый
+      код и сигнал успеха фиксирует пользовательский канал и время показа.
+    class: product-invariant
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-23-PLAN.md
+    index: 1
+    statement_digest: f145cad5e8c9
+    quote: "MUST NOT менять исход сохранения на испорченной зоне (откат на проверенную зону, план 15-08): план\
+      \ добавляет слова, а не поведение"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-23-PLAN.md#L100-L119
+    rationale: Предпочтительно product-invariant. Сохранение с испорченной зоной должно по-прежнему выбрать
+      проверенную зону, то есть можно проверить исход записи. Plan-file-scope возможен как граница задачи интерфейса,
+      которой поручено лишь предупреждение перед сохранением.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: product-invariant
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-24-PLAN.md
+    index: 0
+    statement_digest: 38af81e647e0
+    quote: "MUST NOT засчитывать правило, не покрасневшее на синтетическом нарушении этой формулировки, и MUST\
+      \ NOT переформулировать запрет в более лёгкий ради зелени"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-24-PLAN.md#L116-L123
+    rationale: Доказательство для каждой строки панели включает минимальное нарушение исходной формулировки
+      и отказ правила. Подмена предмета или незамеченное синтетическое нарушение обесценили бы запись покрытия.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-24-PLAN.md
+    index: 1
+    statement_digest: d1298936b3bc
+    quote: "MUST NOT править `app/` в этом плане: принуждение описывает дерево, а не меняет его"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-24-PLAN.md#L116-L123
+    rationale: Задача замеряет и дописывает тесты панели подтверждения. Запрет адресует каталог app и исключает
+      правку продукта из состава плана покрытия.
+    class: plan-file-scope
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-25-PLAN.md
+    index: 0
+    statement_digest: 5cd69c3f4815
+    quote: "MUST NOT переписывать перечень мест подтверждения в новом модуле: он ввозится из `tests/test_templates/test_components.py`,\
+      \ иначе вторая копия разойдётся с первой молча"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-25-PLAN.md#L129-L141
+    rationale: Модуль правил рычага ввозит действующий перечень мест подтверждения. Копия в новом тесте могла
+      бы молча разойтись с главным списком и скрыть место без проверки.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-25-PLAN.md
+    index: 1
+    statement_digest: 6faa14e46115
+    quote: "MUST NOT править `app/` и MUST NOT переформулировать запрет в более лёгкий"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-25-PLAN.md#L94-L106
+    rationale: Замер проверяет минимальное нарушение буквального запрета и оставляет рабочее дерево продукта
+      без изменений. Оба ограничения защищают направление доказательства от подгонки продукта или формулировки.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-26-PLAN.md
+    index: 0
+    statement_digest: f4ed2a5e0436
+    quote: "MUST NOT ослаблять и MUST NOT расширять гард происхождения, границу идентификатора и границы постраничного\
+      \ вывода ради зелени правила — план описывает дерево, а не меняет его"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-26-PLAN.md#L94-L105
+    rationale: План замеряет правила действующих маршрутов и отменяет измерительные правки, сверяя git diff
+      по app. Три перечисленные границы обозначают, какие продуктовые изменения запрещено включать ради зелёного
+      прогона.
+    class: plan-file-scope
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-26-PLAN.md
+    index: 1
+    statement_digest: cb971ed723ad
+    quote: "MUST NOT засчитывать правило без замера направления по формулировке строки"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-26-PLAN.md#L94-L101
+    rationale: Результат записывается после замера направления на нарушении конкретной формулировки. Зелёный
+      тест, чья чувствительность к этому предмету не измерена, покрытия не доказывает.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-27-PLAN.md
+    index: 0
+    statement_digest: 5127e6088533
+    quote: "MUST NOT писать правило, утверждающее число обработчиков 2 или неизменность сценария «ни на строку»:\
+      \ это замещённые состояния (планы 10-49, 10-57), и их судит владелец на чекпойнте 15-32"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-27-PLAN.md#L41-L46
+    rationale: Число обработчиков и буквальная неизменность сценария относятся к замещённым строкам прежней
+      фазы. До выбора преемника владельцем план ограничивается действующими состояниями.
+    class: owner-decision-reserved
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-27-PLAN.md
+    index: 1
+    statement_digest: d4e12bc5e4e3
+    quote: "MUST NOT править шаблон плашки, сценарий и `app.css` в этом плане"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-27-PLAN.md#L102-L113
+    rationale: Шаблон плашки, сценарий и CSS служат входом проверки. Временный контроль возвращает исходный
+      текст, а итоговый diff app должен остаться пустым.
+    class: plan-file-scope
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-28-PLAN.md
+    index: 0
+    statement_digest: ae6982d11291
+    quote: "MUST NOT писать правило условного подъёма (открытая панель как условие): это замещённое состояние\
+      \ (план 10-51), его судит владелец"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-28-PLAN.md#L40-L46
+    rationale: Условие открытой панели относится к прежнему состоянию подъёма. План передаёт чтение этой строки
+      владельцу и проверяет только действующие условия подъёма.
+    class: owner-decision-reserved
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-28-PLAN.md
+    index: 1
+    statement_digest: c8fc7af735db
+    quote: "MUST NOT править `app/static/css/app.css` в этом плане"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-28-PLAN.md#L96-L106
+    rationale: Для измерения используются копия таблицы или возвращаемая правка. План поставляет правила подъёма
+      и стопки без коммита изменения app.css.
+    class: plan-file-scope
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-29-PLAN.md
+    index: 0
+    statement_digest: 38e154662a67
+    quote: "MUST NOT править `compute_next_run_at`, `_clean_times`, `_reject_malformed_times`, `validate_timezone`\
+      \ и ответ удаления — план описывает их, а не меняет"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-29-PLAN.md#L93-L105
+    rationale: Код вычислителя и трёх проверок, форма ответа удаления — входы замера. План вводит отпечаток
+      и тесты, оставляя перечисленные реализации за границей коммита.
+    class: plan-file-scope
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-29-PLAN.md
+    index: 1
+    statement_digest: 01d8a1d9e24f
+    quote: "MUST NOT засчитывать запрет `10-55#9` правилом, которое не видит программы посева: если посев снятия\
+      \ проверок не содержит, правило утверждает ОТСУТСТВИЕ, а не порядок"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-29-PLAN.md#L93-L100
+    rationale: Чтобы засчитать историческую строку о посеве, правило обязано читать программу посева. По результату
+      чтения утверждается наличие порядка либо отсутствие самой операции снятия проверок.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-30-PLAN.md
+    index: 0
+    statement_digest: 4eb218798f3e
+    quote: "MUST NOT править блоки `must_haves.prohibitions` и дескрипторы `verification:` исполненных планов\
+      \ Фазы 10 — их же запреты (`record-immutability`, `plan-file-scope`) это запрещают"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-30-PLAN.md#L155-L167
+    rationale: Новые исторические предикаты ссылаются на тождества и дескрипторы уже исполненных планов. Изменение
+      шапок переписало бы исходный предмет после исполнения.
+    class: record-immutability
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-30-PLAN.md
+    index: 1
+    statement_digest: bef8af13c7d8
+    quote: "MUST NOT пропускать правило (`pytest.skip`) при недоступной истории: мелкий клон — отказ с названной\
+      \ причиной, а не зелень"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-30-PLAN.md#L118-L142
+    rationale: Правила требуют наличие журналируемых коммитов и отказ при мелкой истории. Пропуск при недоступном
+      входе создал бы ложную зелень проверки исторического факта.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-30-PLAN.md
+    index: 2
+    statement_digest: 08129aac1342
+    quote: "MUST NOT искать коммиты плана по вхождению `(10-NN)` в тело сообщения: коммит планирования `docs(10):\
+      \ …`, упомянувший план в теле, чужой"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-30-PLAN.md#L118-L128
+    rationale: Коммиты плана отбираются по точной области темы. Упоминание номера в теле документации могло
+      бы ложно дать ненулевую выборку либо приписать плану чужие изменения.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-31-PLAN.md
+    index: 0
+    statement_digest: 0436c7726e14
+    quote: "MUST NOT писать правило, чья буква красна на дереве сегодня (`10-37#5`, `10-38#1`, `10-51#1`), и\
+      \ MUST NOT переформулировать такую строку в более лёгкую — она уходит владельцу"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-31-PLAN.md#L44-L52
+    rationale: Три формулировки расходятся с утверждаемым деревом. Их передают на решение о прочтении вместо
+      самостоятельного ослабления строки или закрепления заведомо красного состояния.
+    class: owner-decision-reserved
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-31-PLAN.md
+    index: 1
+    statement_digest: d64cf6737a7f
+    quote: "MUST NOT ввозить что-либо из `tests/test_planning/` и `tests/test_pages/` в `tests/test_templates/test_walkthrough_anchors.py`\
+      \ ради нового правила — это сам предмет запрета `10-36#3`"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-31-PLAN.md#L156-L164
+    rationale: Правило границы модуля якорей само читает его текст. Импорт из planning или pages для реализации
+      нового теста нарушил бы именно ту границу направления зависимостей, которую тест должен проверять.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-32-PLAN.md
+    index: 0
+    statement_digest: c73cdc06301a
+    quote: "MUST NOT решать за владельца ни одну строку чекпойнта и MUST NOT писать правило, утверждающее замещённое\
+      \ состояние"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-32-PLAN.md#L148-L195
+    rationale: Замещённые строки предъявляются для выбора между преемником, историческим чтением и другими допустимыми
+      ветвями. Писать правило для прежнего состояния до ответа означало бы выполнить этот выбор за владельца.
+    class: owner-decision-reserved
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-32-PLAN.md
+    index: 1
+    statement_digest: 71c992cd32c1
+    quote: "MUST NOT предлагать разрешение строке с `verification: test` и MUST NOT предлагать перекройку классов"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-32-PLAN.md#L148-L195
+    rationale: 'Набор вариантов сохраняет ранее принятую форму: строки с объявленным тестом требуют доказательства,
+      а раскладка по классам не пересматривается на построчном чекпойнте.'
+    class: owner-decision-reserved
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-32-PLAN.md
+    index: 2
+    statement_digest: 627c93baaa30
+    quote: "MUST NOT скрывать, что ветвь (в) оставляет критерий 6 открытым: вопрос и запись ответа говорят это\
+      \ прямо"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-32-PLAN.md#L121-L129
+    rationale: Вариант оставить строку открытой должен быть показан как открытый критерий 6 и указан в записи
+      ответа. Скрытие последствия позволило бы заявить о приёмке при наличии оговорённого остатка.
+    class: self-certification
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-33-PLAN.md
+    index: 0
+    statement_digest: 7e6f460479bf
+    quote: "MUST NOT заводить сильную форму, если хоть одна строка несёт `owner-kept-open`: критерий 6 тогда\
+      \ открыт решением владельца, и зелёная сильная форма была бы ложью — план останавливается с докладом"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-33-PLAN.md#L46-L60
+    rationale: Сильная форма зависит от фактически закрытых строк и полученных решений. owner-kept-open фиксирует
+      решение сохранить работу открытой и останавливает переход до заявления о закрытии.
+    class: owner-decision-reserved
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-33-PLAN.md
+    index: 1
+    statement_digest: e885586b4cce
+    quote: "MUST NOT ослаблять сильную форму исключениями по тождествам: исключение строки из правила есть та\
+      \ же слабая форма под другим именем"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-33-PLAN.md#L91-L104
+    rationale: Сильное правило проверяет каждую строку области, а распределение служит диагностикой. Исключения
+      по тождествам вернули бы слабую форму даже при зелёном результате.
+    class: gate-integrity
+  - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-33-PLAN.md
+    index: 2
+    statement_digest: 8ca9a0063630
+    quote: "MUST NOT стирать прежнее обоснование слабой формы и прежние числа артефакта — только летопись рядом"
+    context: .planning/milestones/v2.1-phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-33-PLAN.md#L91-L97
+    rationale: При смене формы сохраняется дословное обоснование слабого правила и прибавляется объяснение нового.
+      Старые числа человеческого артефакта аналогично сохраняются с датой замера.
+    class: superseded-text-kept
