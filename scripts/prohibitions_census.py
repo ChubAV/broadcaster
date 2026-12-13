@@ -712,7 +712,7 @@ def _class_decisions(document: Mapping) -> list[dict]:
     подстрочным тестом `in` и упало бы `TypeError` на индексации (IN-02). Отсутствие блока —
     пустой список, как прежде.
     """
-    decisions = document.get(CLASS_DECISIONS_KEY) or []
+    decisions = document.get(CLASS_DECISIONS_KEY, [])
     if not isinstance(decisions, list):
         raise CensusError(
             f"блок `{CLASS_DECISIONS_KEY}` реестра — не список, а {type(decisions).__name__}"
@@ -732,7 +732,7 @@ def _row_decisions(document: Mapping) -> list[dict]:
     Единственный вход в блок ответа владельца по строкам (план 15-32) для прибора. Отсутствие
     блока — пустой список: строк с разрешением строки тогда нет, и режим записи его откажет.
     """
-    decisions = document.get(ROW_DECISIONS_KEY) or []
+    decisions = document.get(ROW_DECISIONS_KEY, [])
     if not isinstance(decisions, list):
         raise CensusError(
             f"блок `{ROW_DECISIONS_KEY}` реестра — не список, а {type(decisions).__name__}"
@@ -952,6 +952,12 @@ def _measured_rules(
             raise CensusError(f"правило `{reference}` названо дважды")
         seen.add(reference)
         source = suite_root / path[len(SUITE_PREFIX):]
+        try:
+            within_suite = source.resolve().is_relative_to(suite_root.resolve())
+        except (OSError, RuntimeError, ValueError) as error:
+            raise CensusError(f"ссылка `{reference}`: невозможно открыть файл правила") from error
+        if ".." in Path(path).parts or not within_suite:
+            raise CensusError(f"ссылка `{reference}`: файл правила должен оставаться внутри tests/")
         if not source.is_file():
             raise CensusError(f"ссылка `{reference}`: файла `{path}` в дереве суиты нет")
         line = _definition_line(source, name)
@@ -1975,7 +1981,7 @@ def _scoped_decisions(
             for field in ("decided_by", "decided_on", "decision_basis", "work_addressee"):
                 _review_text(decision, field)
         else:
-            raise CensusError(f"{scope}: поля решения не совпадают с формой: {sorted(fields)}")
+            raise CensusError(f"{scope}: поля решения не совпадают с формой: {sorted(map(str, fields))}")
         if name not in PROHIBITION_CLASSES or (scope, name) in by_scope_class:
             raise CensusError(f"{scope}/{name}: неизвестный или повторный класс")
         by_scope_class[scope, name] = decision
@@ -2387,7 +2393,8 @@ def _review_preview(root: Path, records: list[ProhibitionRecord], document: Mapp
             raise CensusError("class_decisions расходится с подтверждённым ответом или дополнениями")
     _row_decisions(candidate)
     candidate[CLASS_DECISIONS_KEY] = historical + scoped
-    _scoped_decisions(candidate)
+    if problems := _decision_problems(root, records, candidate, _registry_rows(candidate)):
+        raise CensusError("нарушения решений реестра:\n" + "\n".join(problems))
     return candidate
 
 
@@ -2446,6 +2453,204 @@ def _agreement_problems(
                 problems.append(
                     f"{record.identity}: `{field}` в реестре {seen}, в переписи {wanted}"
                 )
+    return problems
+
+
+def _validate_rule_sites(row: Mapping, suite: Path) -> None:
+    parts = [
+        _review_text(row, field).split(RULE_SEPARATOR)
+        for field in (RULE_NAME_FIELD, RULE_SITE_FIELD)
+    ]
+    names, sites = parts
+    if len(names) != len(sites) or any(not part.strip() for part in names + sites):
+        raise CensusError("нужны непустые пары `rule_name` и `rule_site` одинаковой длины")
+    references = []
+    for name, site in zip(names, sites):
+        path, _, line = site.rpartition(":")
+        if not re.fullmatch(r"[0-9]+", line) or not line.lstrip("0"):
+            raise CensusError(f"`rule_site`: координата {site!r} должна иметь форму tests/…py:строка")
+        references.append(f"{path}{RULE_REFERENCE_SEPARATOR}{name}")
+    try:
+        # Координата относится ко дню замера. AST подтверждает имя и файл правила.
+        _measured_rules(references, [], suite)
+    except CensusError as error:
+        raise CensusError(f"`rule_name` / `rule_site`: {error}") from error
+
+
+def _validated_row_permits(
+    document: Mapping, registry: Mapping[ProhibitionIdentity, dict], problems: list[str]
+) -> set[str]:
+    by_key = {str(identity): row for identity, row in registry.items()}
+    seen: set[str] = set()
+    permits: set[str] = set()
+    for position, decision in enumerate(_row_decisions(document)):
+        name = f"{ROW_DECISIONS_KEY}[{position}]"
+        try:
+            scope = _review_text(decision, PERMIT_SCOPE_FIELD)
+            name = f"{scope}: {name}"
+            if decision.keys() != PERMIT_DECISION_FIELDS or decision["permit_branch"] != PERMIT_ROW_BRANCH:
+                raise CensusError("поля или ветвь не совпадают с формой разрешения строки")
+            if scope in seen:
+                raise CensusError("повтор решения по строке")
+            seen.add(scope)
+            for flag in PERMIT_SPREAD_FLAGS:
+                if decision[flag] is not False:
+                    raise CensusError(f"`{flag}` должно быть false")
+            for field in ("permitted_by", "permitted_on", "permit_basis"):
+                _review_text(decision, field)
+            covers = decision["permit_covers_prohibitions"]
+            if type(covers) is not int or covers != 1:
+                raise CensusError("`permit_covers_prohibitions` должно быть равно 1")
+            row = by_key.get(scope)
+            if row is None or phase_of(row["plan"]) != HISTORIC_PHASE:
+                raise CensusError("разрешение отдельной строки допустимо только в Фазе 10")
+            if row.get(VERIFICATION_KEY) == DECLARED_RULE_VERIFICATION:
+                raise CensusError("разрешение строки с `verification: test` запрещено")
+            disposition = row.get("disposition")
+            carries = (
+                disposition == PERMITTED and row.get(PERMIT_SCOPE_FIELD) == scope
+            ) or (
+                disposition == PARTIALLY_ENFORCED and row.get(PERMIT_SCOPE_UNCOVERED_FIELD) == scope
+            )
+            if not carries:
+                raise CensusError("строка не несёт разрешения из ответа")
+            permits.add(scope)
+        except CensusError as error:
+            problems.append(f"{name}: {error}")
+    return permits
+
+
+def _historic_reference_problems(
+    root: Path, records: list[ProhibitionRecord], registry: Mapping[ProhibitionIdentity, dict]
+) -> list[str]:
+    problems = []
+    declared = {}
+    known_plans = None
+    for record in records:
+        row = registry.get(record.identity)
+        if row is None or record.phase != HISTORIC_PHASE:
+            continue
+        if _carries_declared_rule(record) and (name := declared_rule_of(record)) != RULE_UNDECLARED:
+            declared[record.identity] = name
+        if SUPERSEDED_BY_FIELD not in row:
+            continue
+        try:
+            if known_plans is None:
+                known_plans = plan_numbers(_plan_sources(root))
+            parts = _review_text(row, SUPERSEDED_BY_FIELD).split(RULE_SEPARATOR)
+            successors = _successors(records, record, parts, known_plans)
+            for successor in successors:
+                if PLAN_NUMBER_FORM.fullmatch(successor):
+                    continue
+                identity = _resolve_identity(records, successor).identity
+                if registry.get(identity, {}).get("disposition") not in COVERAGE_DISPOSITIONS:
+                    raise CensusError(f"преемник {successor} сам не принуждён")
+        except CensusError as error:
+            problems.append(f"{record.identity}: `{SUPERSEDED_BY_FIELD}`: {error}")
+    missing = set(declared.values())
+    for path in (root / SUITE_PREFIX).rglob("*.py"):
+        if not missing:
+            break
+        try:
+            source = path.read_text(encoding="utf-8")
+            if path.stem in missing or any(name in source for name in missing):
+                names = _definition_lines(path, source).keys() | {path.stem}
+                missing.difference_update(names)
+        except (CensusError, OSError, UnicodeError) as error:
+            problems.append(f"`declared_rule`: {path.relative_to(root)}: {error}")
+    problems.extend(
+        f"{identity}: `declared_rule` {name!r} отсутствует в дереве суиты"
+        for identity, name in declared.items() if name in missing
+    )
+    return problems
+
+
+def _decision_problems(
+    root: Path, records: list[ProhibitionRecord], document: Mapping,
+    registry: Mapping[ProhibitionIdentity, dict],
+) -> list[str]:
+    """Проверить диспозиции всех строк после отдельной сверки с переписью."""
+    problems: list[str] = []
+    allowed = {"measured", "rows_declared", "rows", CLASS_DECISIONS_KEY, ROW_DECISIONS_KEY}
+    if extra := document.keys() - allowed:
+        problems.append(f"лишние поля документа реестра: {sorted(map(str, extra))}")
+    try:
+        phase_to_scope, decisions = _scoped_decisions(document)
+    except CensusError as error:
+        # Неполная область не должна скрывать самостоятельную порчу класса или диспозиции.
+        problems.append(str(error))
+        phase_to_scope, decisions = {}, {}
+    try:
+        row_permits = _validated_row_permits(document, registry, problems)
+    except CensusError as error:
+        problems.append(str(error))
+        row_permits = set()
+
+    suite = root / SUITE_PREFIX.rstrip("/")
+    for record in records:
+        key = str(record.identity)
+        row = registry.get(record.identity)
+        if row is None:
+            problems.append(f"{key}: нет строки для проверки решения")
+            continue
+        historical = record.phase == HISTORIC_PHASE
+        klass, disposition = row.get("class"), row.get("disposition")
+        valid_class = isinstance(klass, str) and klass in PROHIBITION_CLASSES
+        if not valid_class:
+            problems.append(f"{key}: недопустимый `class` {klass!r}")
+        if disposition not in (*COVERAGE_DISPOSITIONS, PERMITTED, SEED_DISPOSITION):
+            problems.append(f"{key}: недопустимая `disposition` {disposition!r}")
+            continue
+
+        scope = phase_to_scope.get(record.phase)
+        decision = decisions.get((scope, klass), {}) if valid_class else {}
+        branch = decision.get("permit_branch", decision.get(DECISION_BRANCH_FIELD))
+        fields = set(registry_row(record))
+        if disposition in COVERAGE_DISPOSITIONS:
+            fields.update((RULE_NAME_FIELD, RULE_SITE_FIELD))
+            if historical:
+                fields.add(SUPERSEDED_BY_FIELD)
+            try:
+                _validate_rule_sites(row, suite)
+            except CensusError as error:
+                problems.append(f"{key}: {error}")
+        if disposition == PARTIALLY_ENFORCED:
+            fields.add(COVERAGE_NOTE_FIELD)
+            note = row.get(COVERAGE_NOTE_FIELD)
+            if not isinstance(note, str) or not note.strip():
+                problems.append(f"{key}: непокрытая часть требует `{COVERAGE_NOTE_FIELD}`")
+        permissions = set()
+        if branch == PERMIT_CLASS_BRANCH:
+            permissions.add(klass)
+        if historical and key in row_permits:
+            permissions.add(key)
+        if disposition == PERMITTED:
+            fields.add(PERMIT_SCOPE_FIELD)
+            permit_scope = row.get(PERMIT_SCOPE_FIELD)
+            if not isinstance(permit_scope, str) or permit_scope not in permissions:
+                problems.append(f"{key}: `disposition` permitted без подходящего `permit_scope`")
+            if historical and record.verification == DECLARED_RULE_VERIFICATION:
+                problems.append(f"{key}: `disposition` permitted запрещена при `verification: test`")
+        if historical and disposition == PARTIALLY_ENFORCED:
+            fields.add(PERMIT_SCOPE_UNCOVERED_FIELD)
+            uncovered = row.get(PERMIT_SCOPE_UNCOVERED_FIELD)
+            if not isinstance(uncovered, str) or uncovered not in permissions:
+                problems.append(f"{key}: остаток требует разрешения `{PERMIT_SCOPE_UNCOVERED_FIELD}`")
+        if disposition == SEED_DISPOSITION:
+            fields.add(UNRESOLVED_REASON_FIELD)
+            reason = row.get(UNRESOLVED_REASON_FIELD)
+            if historical or klass != PRODUCT_INVARIANT or reason != RULE_MISSING_REASON:
+                problems.append(
+                    f"{key}: `disposition` unresolved, `unresolved_reason` {reason!r}; "
+                    f"«{RULE_MISSING_REASON}» допустимо только для {PRODUCT_INVARIANT} вне Фазы 10"
+                )
+        if not historical and branch == PERMIT_CLASS_BRANCH and disposition != PERMITTED:
+            problems.append(f"{key}: `disposition` {disposition!r} при permit-class, требуется permitted")
+        if not historical and klass != PRODUCT_INVARIANT and disposition == PARTIALLY_ENFORCED:
+            problems.append(f"{key}: `disposition` partially-enforced допустима только для {PRODUCT_INVARIANT}")
+        if extra := row.keys() - fields:
+            problems.append(f"{key}: лишние поля для `disposition` {disposition!r}: {sorted(map(str, extra))}")
+    problems.extend(_historic_reference_problems(root, records, registry))
     return problems
 
 

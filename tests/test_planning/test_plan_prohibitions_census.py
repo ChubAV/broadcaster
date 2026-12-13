@@ -5102,25 +5102,58 @@ def test_cens_preview(cens_review_union, tmp_path, capsys):
     assert registry_path.read_bytes() == file_bytes
 
 
-def test_cens_decision_matrix(live_census, registry_document):
-    root = tool.TREE_ROOT
-    candidate = tool._review_preview(root, live_census, registry_document)
-    historic = next(row for row in candidate["rows"] if (
-        row["phase"] == "10" and row["class"] == "product-invariant"
-    ))
+def test_cens_decision_matrix(cens_review_union, tmp_path, capsys):
+    phase_dir, batch_rows, registry_path = cens_review_union
+    suite = tmp_path / "tests"
+    suite.mkdir()
+    (suite / "test_product.py").write_text("def test_rule():\n    assert True\n", encoding="utf-8")
+    evidence = {
+        "behavior": "Проверка поведения.",
+        "search": "Проверен временный файл тестов.",
+        "finding": "В файле есть правило.",
+        "disposition": "enforced",
+        "rules": ["tests/test_product.py::test_rule"],
+        "sites": ["tests/test_product.py:1"],
+    }
+    _write_cens_batch(phase_dir / "23-BATCH-01.yaml", [
+        {**batch_rows[0], "class": "product-invariant", "evidence": evidence},
+        {**batch_rows[1], "class": "product-invariant", "evidence": {
+            **evidence, "disposition": "partially-enforced", "coverage_note": "Осталась граница.",
+        }},
+    ])
+    owner = _cens_approved_packet(phase_dir)
+    _write_cens_plan(tmp_path, "23-02", "Инвариант без правила.")
+    records = tool.census(tool._plan_sources(tmp_path))
+    added = next(record for record in records if record.identity.plan_path.endswith("23-02-PLAN.md"))
+    _seed_cens_registry(tmp_path)
+    capsys.readouterr()
+    document = tool.load_registry(registry_path)
+    [historic] = _decision_scope_rows(document["rows"])
+    historic.update({
+        "class": "product-invariant", "disposition": "enforced",
+        "rule_name": "test_rule", "rule_site": "tests/test_product.py:1",
+    })
+    document["class_decisions"] = _cens_scope_answer([historic])
+    _write_cens_review_document(phase_dir / "23-ADDITIONS.yaml", {
+        "owner_version": owner["version"], "reviewed_on": "2026-12-13", "groups": [],
+        "rows": [_cens_addition_card(added, **{
+            "class": "product-invariant", "evidence": _cens_absent_evidence(),
+        })],
+    })
+    candidate = tool._review_preview(tmp_path, records, document)
     damaged = copy.deepcopy(candidate)
-    old_row = tool._registry_rows(damaged)[tool.ProhibitionIdentity(historic["plan"], historic["index"])]
-    for field in ("rule_name", "rule_site", "coverage_note", "permit_scope_uncovered", "superseded_by"):
-        old_row.pop(field, None)
+    [old_row] = _decision_scope_rows(damaged["rows"])
+    old_row.pop("rule_name")
+    old_row.pop("rule_site")
     old_row.update(disposition="unresolved", unresolved_reason="правила нет")
     # The historical gate must reject the same finding that can close review outside Phase 10.
     with pytest.raises(tool.CensusError, match=rf"{re.escape(_row_name(historic))}.*disposition"):
-        tool._review_preview(root, live_census, damaged)
+        tool._review_preview(tmp_path, records, damaged)
 
     def problems(document):
         registry = tool._registry_rows(document)
-        assert not tool._agreement_problems(live_census, document, registry)
-        return tool._decision_problems(root, live_census, document, registry)
+        assert not tool._agreement_problems(records, document, registry)
+        return tool._decision_problems(tmp_path, records, document, registry)
 
     assert not problems(candidate)
     rows = {
