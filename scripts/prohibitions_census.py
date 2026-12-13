@@ -78,6 +78,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass
@@ -128,7 +129,7 @@ DIGEST_LENGTH = 12
 # 15-12, диспозицию — план 15-13 по ответу владельца. Полей `permit_*` засев не пишет вовсе.
 SEED_CLASS = "unclassified"
 SEED_DISPOSITION = "unresolved"
-# Признак ключа разрешения. Такие ключи заводит ОТВЕТ ВЛАДЕЛЬЦА; `--check` их только считает.
+# Признак ключа разрешения. Такие ключи заводит ОТВЕТ ВЛАДЕЛЬЦА.
 PERMIT_PREFIX = "permit"
 
 # Блок документа реестра с ОТВЕТОМ ВЛАДЕЛЬЦА по классам (план 15-12, задача 3). Засев его НЕ
@@ -136,7 +137,7 @@ PERMIT_PREFIX = "permit"
 # решение владельца, а идемпотентность засева краснела бы на законной записи ответа.
 CLASS_DECISIONS_KEY = "class_decisions"
 # Поля, которыми решение называет свой класс: у разрешения — поле образца, у иного решения —
-# своё, без признака разрешения в имени. Прибор их только ПЕЧАТАЕТ; форму судит модуль теста.
+# своё, без признака разрешения в имени.
 PERMIT_SCOPE_FIELD = "permit_scope"
 DECISION_SCOPE_FIELD = "decision_scope"
 DECISION_BRANCH_FIELD = "decision_branch"
@@ -237,6 +238,8 @@ REGISTRY_HEADER = """\
 # а не ключеванию. `verification` отсутствует там, где элемент ключа не несёт: отсутствие
 # есть признак «не объявлено», а не значение `none`.
 #
+# Исторические записи о формате и области решений Фазы 15.
+#
 # ⚠️ ПОЛЯ ВЕРДИКТА ЗДЕСЬ НЕТ НАМЕРЕННО, и поле разрешения в СТРОКЕ стоит ТОЛЬКО по ответу
 # владельца: `permit_scope` (имя класса) несёт строка, чей класс получил в блоке
 # `class_decisions` ветвь `permit-class`, — по своему усмотрению исполнитель его не пишет.
@@ -310,6 +313,18 @@ REGISTRY_HEADER = """\
 # v2.1 — верно на день первого засева; файл остаётся в архиве v2.1, путь `REGISTRY_RELATIVE_PATH`
 # не меняется; вариант "живой реестр v2.2" владелец отверг. `rows_declared`: 741 (засев
 # 2026-09-25 по планам вехи v2.1) → 754 (засев 2026-10-08).
+#
+# Летопись (план 23-16, 2026-12-13). Описания засеянных строк вне области выше относятся к
+# историческому порядку. Теперь CLI `--check` и pytest проверяют класс и диспозицию каждой
+# строки. Строгая форма Фазы 10, её решения по классам и строкам сохраняются.
+# Решения вне Фазы 10 перенесены из 23-OWNER.yaml#response по ответу 23-14-v1 от 2026-12-13.
+# Дополнения к снимку перечислены в 23-ADDITIONS.yaml. Область связывают `scope_id`,
+# `scope_phases` и `scope_digest`. `permitted` требует `permit_scope` со своим классом.
+# `unresolved` с причиной «правила нет» фиксирует отсутствие правила у `product-invariant`
+# вне Фазы 10. У `partially-enforced` указаны правило и непокрытая часть.
+# Для будущего плана сначала засейте реестр, прочтите новый запрет и запишите класс,
+# решение владельца для своей области и диспозицию. Перед приёмкой запустите `--check` и
+# `tests/test_planning/test_plan_prohibitions_census.py`.
 """
 
 
@@ -462,27 +477,30 @@ def through_fixed_set(sources: Mapping[str, str]) -> dict[str, str]:
     }
 
 
-def _plan_sources(root: Path) -> dict[str, str]:
-    """Отображение «путь тождества плана → текст файла» по живому каталогу и архиву вехи.
+def _plan_files(root: Path) -> dict[str, Path]:
+    """Файлы переписи по логическому пути плана в живом каталоге или архиве.
 
     Путь тождества — `.planning/phases/<каталог>/<файл>` для обоих источников: план архива
     отвечает тем путём, под которым исполнялся. Каталог фазы, найденный и в живом каталоге,
     и в архиве, — `CensusError`: вторая копия молча заместила бы первую.
     """
-    sources = {
-        path.relative_to(root).as_posix(): path.read_text(encoding="utf-8")
-        for path in sorted(root.glob(PLAN_GLOB))
-    }
-    for archived_dir in ARCHIVED_PHASES_DIRS:
-        archived_glob = PLAN_GLOB.replace(LIVE_PHASES_DIR, archived_dir, 1)
-        for path in sorted(root.glob(archived_glob)):
-            identity = f"{LIVE_PHASES_DIR}/{path.relative_to(root / archived_dir).as_posix()}"
-            if identity in sources:
+    files = {}
+    for directory in (LIVE_PHASES_DIR, *ARCHIVED_PHASES_DIRS):
+        pattern = PLAN_GLOB.replace(LIVE_PHASES_DIR, directory, 1)
+        for path in sorted(root.glob(pattern)):
+            identity = f"{LIVE_PHASES_DIR}/{path.relative_to(root / directory).as_posix()}"
+            if identity in files:
                 raise CensusError(
                     f"`{identity}`: план найден дважды — в живом каталоге или в архивах двух вех"
                 )
-            sources[identity] = path.read_text(encoding="utf-8")
-    return dict(sorted(sources.items()))
+            files[identity] = path
+    return dict(sorted(files.items()))
+
+
+def _plan_sources(root: Path) -> dict[str, str]:
+    return {
+        identity: path.read_text(encoding="utf-8") for identity, path in _plan_files(root).items()
+    }
 
 
 def _frontmatter(text: str) -> dict:
@@ -2398,7 +2416,7 @@ def _review_preview(root: Path, records: list[ProhibitionRecord], document: Mapp
     return candidate
 
 
-def _print_review_preview(candidate: Mapping, snapshot_size: int) -> None:
+def _print_review_preview(candidate: Mapping, snapshot_size: int, mode: str) -> None:
     phase_to_scope, _ = _scoped_decisions(candidate)
     counts = Counter(
         (phase_to_scope[row["phase"]], row["class"], row["disposition"])
@@ -2406,7 +2424,7 @@ def _print_review_preview(candidate: Mapping, snapshot_size: int) -> None:
     )
     reviewed = sum(count for (scope, _, _), count in counts.items() if scope != HISTORIC_PHASE)
     print(
-        f"СВЕРЕНО --review preview: строк {len(candidate['rows'])}, "
+        f"СВЕРЕНО --review {mode}: строк {len(candidate['rows'])}, "
         f"вне Фазы 10: {reviewed}, снимок: {snapshot_size}, дополнений: {reviewed - snapshot_size}"
     )
     for (scope, name, disposition), count in sorted(counts.items()):
@@ -2660,13 +2678,10 @@ def _check(root: Path) -> int:
     document = load_registry(root / REGISTRY_RELATIVE_PATH)
     registry = _registry_rows(document)
     problems = _agreement_problems(records, document, registry)
-    # Ключи разрешения в строках реестра — ПЕЧАТАЮТСЯ, а не судятся: их заводит ответ владельца
-    # (план 15-12, задача 3; строки — план 15-13), и число здесь есть улика для человека.
     permit_keys = sum(
         1 for row in registry.values() for field in row if str(field).startswith(PERMIT_PREFIX)
     )
     print(f"ключей разрешения (`{PERMIT_PREFIX}*`) в строках реестра: {permit_keys}")
-    # Ответ владельца по классам — ПЕЧАТАЕТСЯ, а не судится: форму судит модуль теста.
     decisions = _class_decisions(document)
     permitted = sorted(
         str(decision[PERMIT_SCOPE_FIELD])
@@ -2685,7 +2700,6 @@ def _check(root: Path) -> int:
                 f"  класс {decision[DECISION_SCOPE_FIELD]}: "
                 f"{decision.get(DECISION_BRANCH_FIELD)}"
             )
-    # Ответ владельца по строкам (план 15-32) — ПЕЧАТАЕТСЯ, а не судится.
     row_decisions = _row_decisions(document)
     print(f"решений владельца по строкам (`{ROW_DECISIONS_KEY}`): {len(row_decisions)}")
     for decision in row_decisions:
@@ -2695,19 +2709,102 @@ def _check(root: Path) -> int:
         for problem in problems:
             print(f"  {problem}")
         return 1
+    if problems := _decision_problems(root, records, document, registry):
+        print("НАРУШЕНИЯ решений реестра:")
+        for problem in problems:
+            print(f"  {problem}")
+        return 1
     print(f"реестр: {len(registry)} строк, биекция с переписью — согласие")
+    return 0
+
+
+def _historical_registry(document: Mapping) -> tuple[dict, list, list]:
+    return (
+        {identity: row for identity, row in _registry_rows(document).items()
+         if phase_of(identity.plan_path) == HISTORIC_PHASE},
+        [decision for decision in _class_decisions(document) if not DECISION_SCOPE_FIELDS & decision.keys()],
+        _row_decisions(document),
+    )
+
+
+def _seed_review_candidate(
+    records: list[ProhibitionRecord], original: Mapping, candidate: Mapping,
+) -> tuple[dict, bytes]:
+    canonical = seed_registry(records, candidate, date.today().isoformat())
+    if _historical_registry(canonical) != _historical_registry(original):
+        raise CensusError("кандидат изменяет строки или решения Фазы 10")
+    if problems := _agreement_problems(records, canonical, _registry_rows(canonical)):
+        raise CensusError("расхождение после засева кандидата:\n" + "\n".join(problems))
+    payload = dump_registry(canonical).encode("utf-8")
+    if dump_registry(seed_registry(records, canonical, date.today().isoformat())).encode("utf-8") != payload:
+        raise CensusError("повторный засев кандидата изменяет байты реестра")
+    return canonical, payload
+
+
+def _review_inputs(root: Path) -> dict[Path, bytes]:
+    phase = root / REVIEW_PHASE_DIR
+    paths = [
+        root / REGISTRY_RELATIVE_PATH,
+        *(phase / f"23-BATCH-{batch}.yaml" for batch in REVIEW_BATCH_IDS),
+        *(phase / filename for filename in (DISPUTES_FILENAME, OWNER_FILENAME, ADDITIONS_FILENAME)),
+        *_plan_files(root).values(),
+        *(root / SUITE_PREFIX).rglob("*.py"),
+    ]
+    return {path: hashlib.sha256(path.read_bytes()).digest() for path in paths}
+
+
+def _apply_review(root: Path) -> int:
+    """Применить полный согласованный расчёт одним замещением после сверки входов."""
+    path = root / REGISTRY_RELATIVE_PATH
+    temporary = None
+    try:
+        inputs = _review_inputs(root)
+        original = load_registry(path)
+        records = census(_plan_sources(root))
+        candidate = _review_preview(root, records, original)
+        _, payload = _seed_review_candidate(records, original, candidate)
+        changed = hashlib.sha256(payload).digest() != inputs[path]
+        if changed:
+            with tempfile.NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.", delete=False) as handle:
+                temporary = Path(handle.name)
+                handle.write(payload)
+                handle.flush()
+                os.fsync(handle.fileno())
+            temporary.chmod(path.stat().st_mode & 0o777)
+        current = _review_inputs(root)
+        if current != inputs:
+            different = sorted(
+                item.relative_to(root).as_posix()
+                for item in inputs.keys() | current.keys() if inputs.get(item) != current.get(item)
+            )
+            raise CensusError("входы изменились во время --apply-review:\n" + "\n".join(different))
+        if temporary is not None:
+            if hashlib.sha256(path.read_bytes()).digest() != inputs[path]:
+                raise CensusError(f"реестр изменился перед записью: {path.relative_to(root)}")
+            os.replace(temporary, path)
+    except (OSError, UnicodeError) as error:
+        raise CensusError(f"--apply-review: {error}") from error
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+    status = "реестр записан" if changed else "реестр не изменился"
+    print(f"СВЕРЕНО --apply-review: {status}, строк {len(records)}")
     return 0
 
 
 def _review(root: Path, batch_id: str, *, require_evidence: bool = False) -> int:
     records = census(_plan_sources(root))
     document = load_registry(root / REGISTRY_RELATIVE_PATH)
-    if batch_id == "preview":
+    if batch_id in {"preview", "applied"}:
         candidate = _review_preview(root, records, document)
         if dump_registry(candidate) != dump_registry(_review_preview(root, records, document)):
             raise CensusError("повторный расчёт preview дал другой документ")
+        if batch_id == "applied":
+            candidate, payload = _seed_review_candidate(records, document, candidate)
+            if (root / REGISTRY_RELATIVE_PATH).read_bytes() != payload:
+                raise CensusError("--review applied: реестр на диске расходится с расчётом")
         owner = _read_review_owner(root / REVIEW_PHASE_DIR / OWNER_FILENAME)
-        _print_review_preview(candidate, len(owner["snapshot"]))
+        _print_review_preview(candidate, len(owner["snapshot"]), batch_id)
         return 0
     registry = _registry_rows(document)
     if problems := _agreement_problems(records, document, registry):
@@ -3053,9 +3150,10 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--breakdown", action="store_true", help="разбивка по фазам и полям")
     mode.add_argument("--reconcile", action="store_true", help="сличение с сетями по строке")
     mode.add_argument("--seed-registry", action="store_true", help="засев скелета реестра")
+    mode.add_argument("--apply-review", action="store_true", help="применить подтверждённый разбор Фазы 23")
     mode.add_argument(
         "--review", metavar="РЕЖИМ",
-        help="сверка партии 01…11, all, cases, resolved, offer, approved, additions или preview",
+        help="сверка партии 01…11, all, cases, resolved, offer, approved, additions, preview или applied",
     )
     mode.add_argument(
         "--draft-classes", action="store_true", help="черновая разбивка: ВСЕ кандидаты"
@@ -3121,6 +3219,8 @@ def main(argv: list[str] | None = None) -> int:
             return _record(TREE_ROOT, arguments)
         if arguments.check:
             return _check(TREE_ROOT)
+        if arguments.apply_review:
+            return _apply_review(TREE_ROOT)
         if arguments.review is not None:
             return _review(TREE_ROOT, arguments.review, require_evidence=arguments.evidence)
         if arguments.list:

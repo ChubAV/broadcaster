@@ -62,6 +62,8 @@ Questions #5: «исполнить по смыслу + летопись»). Бу
 принадлежность строк новых планов засеянным значениям вне области решений (D-02) и равенство
 разложения наивной сети по строке на всей вселенной. Числа растущей половины не знает ни одно
 утверждение этого модуля: иначе каждый следующий план снова краснил бы прогон.
+Это историческое описание плана 15-15. С 23-16 строки всех планов проверяются по классу,
+своей области решения и диспозиции. Числа Фазы 15 по-прежнему проверяются на фиксированном наборе.
 
 ЧЕГО ЭТОТ ФАЙЛ НЕ УТВЕРЖДАЕТ (D-16). Зелёный цвет означает ровно одно: перепись воспроизводима,
 её число равно объявленному, и она БИЕКТИВНА реестру
@@ -72,7 +74,8 @@ Questions #5: «исполнить по смыслу + летопись»). Бу
 диспозиции объявленному перечню, а не верность класса. И он не судит вердикт отчёта своей фазы.
 (Дополнение плана 15-15.) Объявленное число утверждается над ФИКСИРОВАННЫМ НАБОРОМ, а растущая
 половина НЕ утверждает, СКОЛЬКО запретов несут планы после набора: она держит только биекцию с
-реестром и принадлежность их строк засеянным значениям вне области решений.
+реестром. До 23-16 вне Фазы 10 достаточно было засеянных значений. Теперь проверяется решение
+для каждого тождества и различаются полное покрытие, частичный остаток и отсутствие правила.
 D-06, ОБЕ ПОЛОВИНЫ: этот модуль — ПЕРВЫЙ в проекте читатель блока `must_haves.prohibitions`
 (до него, по замеру 2026-09-23, принуждения в дереве ноль); а два вхождения слова
 `prohibition` в `tests/test_pages/test_impersonation_gate.py` за принуждение запретов планов НЕ
@@ -432,7 +435,7 @@ REASON_DECLARED_RULE_ABSENT = "declared-rule-absent"
 REASON_ENFORCEMENT_REQUIRED = "enforcement-required"
 REASON_AWAITING_OWNER = "awaiting-owner-decision"
 REQUIRE_ENFORCEMENT_BRANCH = "require-enforcement"
-# Поля РЕШЕНИЯ строки: вне области решений (D-02) не стоит ни одно — область не расширяется.
+# Поля решения строки. До 23-16 они стояли только у Фазы 10.
 ROW_DECISION_FIELDS = (
     "rule_name",
     "rule_site",
@@ -617,29 +620,20 @@ def _decision_scope_rows(rows) -> list:
     return [row for row in rows if str(row.get("phase")) == DECISION_SCOPE_PHASE]
 
 
-def _class_offences(rows) -> list[str]:
-    """Нарушения полноты разнесения по классам — ВСЕ, с тождествами, а не первое.
+def _historical_class_decisions(document) -> list:
+    return [
+        decision for decision in document.get(tool.CLASS_DECISIONS_KEY, [])
+        if not tool.DECISION_SCOPE_FIELDS & decision.keys()
+    ]
 
-    Три предмета: (1) класс строки принадлежит словарю поля — объявленным классам и засеянному
-    `unclassified`; (2) строка области решений не несёт `unclassified`; (3) строка ВНЕ области
-    решений сохраняет `unclassified` и засеянную диспозицию (D-02 — ПРИНАДЛЕЖНОСТЬЮ, не числом).
-    """
-    vocabulary = PROHIBITION_CLASSES | {tool.SEED_CLASS}
+
+def _class_offences(rows) -> list[str]:
+    """Каждая строка имеет один из одиннадцати объявленных классов."""
     offences = []
     for row in rows:
         klass = row.get("class")
-        in_scope = str(row.get("phase")) == DECISION_SCOPE_PHASE
-        if klass not in vocabulary:
+        if not isinstance(klass, str) or klass not in PROHIBITION_CLASSES:
             offences.append(f"{_row_name(row)}: класс `{klass}` вне объявленного перечня")
-        elif in_scope and klass == tool.SEED_CLASS:
-            offences.append(f"{_row_name(row)}: строка области решений не классифицирована")
-        elif not in_scope and (
-            klass != tool.SEED_CLASS or row.get("disposition") != tool.SEED_DISPOSITION
-        ):
-            offences.append(
-                f"{_row_name(row)}: строка вне области решений несёт класс `{klass}` и "
-                f"диспозицию `{row.get('disposition')}` — D-02 оставляет её неразобранной"
-            )
     return offences
 
 
@@ -692,12 +686,6 @@ def _class_decision_offences(decisions, rows) -> list[str]:
     число решения и реестр не расходятся молча. Ни одно из них не знает, СКОЛЬКО классов
     разрешено: это ответ владельца, а не свойство формы.
     """
-    if any(tool.DECISION_SCOPE_FIELDS & decision.keys() for decision in decisions):
-        try:
-            tool._scoped_decisions({"class_decisions": decisions, "rows": list(rows)})
-        except tool.CensusError as error:
-            return [str(error)]
-        return []
     covered = Counter(str(row.get("class")) for row in _decision_scope_rows(rows))
     offences: list[str] = []
     seen: Counter = Counter()
@@ -1258,9 +1246,8 @@ def after_fixed_set_offences(sources, registry) -> list[str]:
     """Нарушения РАСТУЩЕЙ ПОЛОВИНЫ над поданной вселенной и строками реестра по тождеству.
 
     Перепись набора есть подмножество переписи вселенной, и разность состоит РОВНО из записей
-    планов вне набора; такая запись — не Фазы 10 (область решений D-02 не расширяется), у неё
-    есть строка реестра, и строка засеяна (`unclassified` / `unresolved`) без полей решения.
-    Числа записей правило не знает: чистая функция поданных величин.
+    планов вне набора. Каждая строка разности требует класса и итоговой диспозиции.
+    Принадлежность ответа области проверяет отдельный тест над полным документом.
     """
     fixed = tool.through_fixed_set(sources)
     universe = tool.census(sources)
@@ -1275,30 +1262,35 @@ def after_fixed_set_offences(sources, registry) -> list[str]:
         offences.append("разность переписей не совпала с записями планов вне набора")
     for record in after:
         name = f"{record.identity.plan_path}#{record.identity.index}"
-        if record.phase == DECISION_SCOPE_PHASE:
-            offences.append(f"{name}: план вне набора в фазе области решений (D-02)")
         row = registry.get(record.identity)
         if row is None:
             offences.append(
                 f"{name}: строки реестра нет — `scripts/prohibitions_census.py --seed-registry`"
             )
             continue
-        seeded = (row.get("class"), row.get("disposition"))
-        if seeded != (tool.SEED_CLASS, tool.SEED_DISPOSITION):
-            offences.append(f"{name}: строка не засеяна, а несёт {seeded}")
-        strays = [field for field in ROW_DECISION_FIELDS if field in row]
-        if strays:
-            offences.append(f"{name}: поля решения {strays} вне области решений (D-02)")
+        offences.extend(_class_offences([row]))
+        disposition = row.get("disposition")
+        allowed_finding = (
+            record.phase != DECISION_SCOPE_PHASE
+            and row.get("class") == "product-invariant"
+            and row.get(UNRESOLVED_REASON_FIELD) == tool.RULE_MISSING_REASON
+            and disposition == tool.SEED_DISPOSITION
+        )
+        if not allowed_finding and (
+            not isinstance(disposition, str) or disposition not in DECIDED_DISPOSITIONS
+        ):
+            offences.append(f"{name}: не завершена `disposition` {disposition!r}")
     return offences
 
 
-def test_plans_after_the_fixed_set_only_add_rows_outside_the_decision_scope(
+def test_plans_after_the_fixed_set_require_a_decision(
     live_sources, registry_document
 ):
-    """РАСТУЩЕЕ ПРАВИЛО: планы после фиксированного набора добавляют строки вне области решений.
+    """Планы после фиксированного набора добавляют строки с классом и диспозицией.
 
-    Держится биекцией и ПРИНАДЛЕЖНОСТЬЮ, а не числом: сколько запретов несут новые планы, не
-    утверждает ни одна строка (запрет плана 15-15). Контроль — синтетический план `15-99`.
+    Летопись 23-16. Прежний `test_plans_after_the_fixed_set_only_add_rows_outside_the_decision_scope`
+    требовал засеянных строк вне области решений Фазы 10. Условия биекции и точной разности
+    сохранены. Контроль — синтетический план `15-99`.
     """
     offences = after_fixed_set_offences(
         live_sources, tool._registry_rows(registry_document)
@@ -1418,7 +1410,7 @@ def test_the_prohibition_class_vocabulary_is_declared_and_not_empty():
 
 
 def test_every_row_class_is_complete_for_the_decision_scope(registry_document):
-    """Каждый класс — из перечня; ни одна строка Фазы 10 не `unclassified`; вне области — да.
+    """Каждый класс — из перечня во всей переписи.
 
     Отказ НАЗЫВАЕТ тождества; распределение классов ДОКЛАДЫВАЕТСЯ и в утверждение не входит.
     """
@@ -1473,7 +1465,7 @@ def test_control_a_doctored_statement_is_named_by_the_digest_rule(
 
 
 def test_control_class_offences_are_named_for_every_kind():
-    """Синтетические строки: класс вне перечня, неразобранная строка области, чужая строка."""
+    """Нераспознанные и засеянные классы запрещены во всех фазах."""
     rows = [
         {"plan": SYNTHETIC_PLAN, "index": 0, "phase": DECISION_SCOPE_PHASE,
          "class": "no-such-class", "disposition": tool.SEED_DISPOSITION},
@@ -1487,7 +1479,7 @@ def test_control_class_offences_are_named_for_every_kind():
          "class": sorted(PROHIBITION_CLASSES)[0], "disposition": tool.SEED_DISPOSITION},
     ]
     named = [offence.split(":")[0] for offence in _class_offences(rows)]
-    assert named == [f"{SYNTHETIC_PLAN}#{index}" for index in (0, 1, 2, 3)], named
+    assert named == [f"{SYNTHETIC_PLAN}#{index}" for index in (0, 1, 3)], named
     assert _decided_before_class(rows) == [
         f"{SYNTHETIC_PLAN}#3: диспозиция `{PARTIALLY_ENFORCED}` при классе `{tool.SEED_CLASS}`"
     ]
@@ -1581,9 +1573,9 @@ def test_every_class_decision_has_the_declared_form_and_agrees_with_the_registry
     Антивакуум: блок ответа непуст — ответ владельца получен 2026-09-24, и его исчезновение из
     реестра молча сняло бы все разрешения. Ветви ДОКЛАДЫВАЮТСЯ в отказе.
     """
-    decisions = registry_document.get(tool.CLASS_DECISIONS_KEY) or []
+    decisions = _historical_class_decisions(registry_document)
     assert decisions, "блок ответа владельца по классам пуст или отсутствует"
-    offences = _class_decision_offences(decisions, registry_document["rows"])
+    offences = _class_decision_offences(decisions, _decision_scope_rows(registry_document["rows"]))
     assert not offences, (
         "нарушения формы ответа владельца по классам:\n"
         + "\n".join(offences)
@@ -1592,9 +1584,9 @@ def test_every_class_decision_has_the_declared_form_and_agrees_with_the_registry
 
 
 def test_no_row_is_permitted_unless_its_class_was_permitted(registry_document):
-    """«Разрешено» стоит только там, где владелец разрешил КЛАСС: иначе это вердикт за него."""
-    rows = registry_document["rows"]
-    decisions = registry_document.get(tool.CLASS_DECISIONS_KEY) or []
+    """Разрешения Фазы 10 опираются на исторический ответ по классу или строке."""
+    rows = _decision_scope_rows(registry_document["rows"])
+    decisions = _historical_class_decisions(registry_document)
     row_permits = _row_permits(registry_document.get(ROW_DECISIONS_KEY) or [])
     offences = _permitted_without_permission(rows, decisions, row_permits)
     assert not offences, (
@@ -1712,7 +1704,7 @@ def _closing_offences(rows, decisions, row_permits=frozenset()) -> list[str]:
         класс не разрешал, и её остаток не закрыт ничем;
     (3) `permitted` — строка не объявила `verification: test` (D-05, решение владельца Г-1), и
         `permit_scope` = имя класса при ветви `permit-class` либо = тождество при записи по строке.
-    Вне области решений не стоит ни одного поля решения — D-02, принадлежностью, а не числом.
+    С 23-16 сюда передаются исторические строки. Остальные области проверяет отдельный гейт.
 
     ИСКЛЮЧЕНИЙ ПО ТОЖДЕСТВАМ НЕТ: литерала ни одной строки в исполняемых строках помощника нет.
     Закрывают строку только ФОРМЫ — правило (диспозиция принуждения), разрешение класса, запись
@@ -1729,11 +1721,6 @@ def _closing_offences(rows, decisions, row_permits=frozenset()) -> list[str]:
     offences = []
     for row in rows:
         name = _row_name(row)
-        if str(row.get("phase")) != DECISION_SCOPE_PHASE:
-            strays = [field for field in ROW_DECISION_FIELDS if field in row]
-            if strays:
-                offences.append(f"{name}: поля решения {strays} вне области решений (D-02)")
-            continue
         disposition = row.get("disposition")
         klass = row.get("class")
         branch = branches.get(klass)
@@ -1775,8 +1762,8 @@ def _closing_offences(rows, decisions, row_permits=frozenset()) -> list[str]:
 def _document_closing_offences(document) -> list[str]:
     """Закрывающее правило над ДОКУМЕНТОМ реестра: строки, ответ по классам и ответ по строкам."""
     return _closing_offences(
-        document["rows"],
-        document.get(tool.CLASS_DECISIONS_KEY) or [],
+        _decision_scope_rows(document["rows"]),
+        _historical_class_decisions(document),
         _row_permits(document.get(ROW_DECISIONS_KEY) or []),
     )
 
@@ -1904,8 +1891,8 @@ def test_the_closing_rule_of_criterion_6_every_phase_10_row_is_decided_or_names_
     (С плана 15-33 без блока ответа по классам ни одна строка `permitted` класса не закрыта, и
     правило красно и само — утверждение сохранено, чтобы отказ назвал причину словами.)
     """
-    rows = registry_document["rows"]
-    decisions = registry_document.get(tool.CLASS_DECISIONS_KEY) or []
+    rows = _decision_scope_rows(registry_document["rows"])
+    decisions = _historical_class_decisions(registry_document)
     row_permits = _row_permits(registry_document.get(ROW_DECISIONS_KEY) or [])
     assert len(_decision_scope_rows(rows)) == PROHIBITIONS_IN_DECISION_SCOPE
     assert decisions, "блок ответа владельца по классам пуст или отсутствует"
@@ -1949,7 +1936,7 @@ def _awaiting_enforcement(registry_document) -> tuple[dict, dict]:
     )
     if live is not None:
         return document, live
-    branches = _branch_of_class(document.get(tool.CLASS_DECISIONS_KEY) or [])
+    branches = _branch_of_class(_historical_class_decisions(document))
     victim = next(
         row
         for row in scope
@@ -1966,15 +1953,15 @@ def _awaiting_enforcement(registry_document) -> tuple[dict, dict]:
 
 
 def test_control_the_closing_rule_reddens_on_the_seeded_registry_and_on_a_reasonless_row(
-    registry_document,
+    registry_document, live_census,
 ):
     """НАПРАВЛЕНИЕ КРАСНЕНИЯ — на КОПИЯХ живого реестра; дерево не правится.
 
     (а) Засеянное состояние (решений нет ни одного) краснит правило на КАЖДОЙ строке области
     решений — правило красно ДО работы. (б) Подмена диспозиции одной решённой строки на
     засеянную без причины краснит ровно её. (в) Строка, возвращённая к `unresolved` С ПРИЧИНОЙ, —
-    согласной со строкой или нет, — называется. (г) Поле решения, поставленное строке вне области,
-    называется.
+    согласной со строкой или нет, — называется. (г) С 23-16 несогласное поле решения в другой
+    области называет общий гейт.
 
     ЛЕТОПИСЬ (план 15-33, задача 1; D-30/D-32). До плана 15-33 пункт (в) утверждал обратное для
     согласной причины: «строка `enforcement-required` класса `require-enforcement` правило НЕ
@@ -1984,7 +1971,6 @@ def test_control_the_closing_rule_reddens_on_the_seeded_registry_and_on_a_reason
     Имя контроля оставлено прежним: его цитируют сводки и `15-PROHIBITIONS-SUBJECT.md`.
     """
     rows = registry_document["rows"]
-    decisions = registry_document.get(tool.CLASS_DECISIONS_KEY) or []
     assert _document_closing_offences(registry_document) == []
 
     seeded = copy.deepcopy(registry_document)
@@ -2029,13 +2015,15 @@ def test_control_the_closing_rule_reddens_on_the_seeded_registry_and_on_a_reason
     named = _named(_document_closing_offences(swapped))
     assert named == [_row_name(required)], named
 
-    outside = next(row for row in rows if str(row.get("phase")) != DECISION_SCOPE_PHASE)
+    outside = next(
+        row for row in rows if row["phase"] != DECISION_SCOPE_PHASE and row["disposition"] == PERMITTED
+    )
     widened = copy.deepcopy(registry_document)
     widened["rows"] = [
         {**row, UNRESOLVED_REASON_FIELD: REASON_AWAITING_OWNER} if row is outside else row
         for row in rows
     ]
-    named = _named(_document_closing_offences(widened))
+    named = _named(_live_decision_offences(tool.TREE_ROOT, live_census, widened))
     assert named == [_row_name(outside)], named
 
 
@@ -2116,7 +2104,7 @@ def test_control_the_strong_closing_rule_names_a_partial_row_whose_remainder_is_
     владелец этот класс не разрешал; (в) частичная строка разрешённого класса, у которой снято
     `permit_scope_uncovered`, — названа. Каждый раз — ровно она.
     """
-    branches = _branch_of_class(registry_document.get(tool.CLASS_DECISIONS_KEY) or [])
+    branches = _branch_of_class(_historical_class_decisions(registry_document))
 
     document, victim = _partial_awaiting_enforcement(registry_document)
     assert branches[victim["class"]] == REQUIRE_ENFORCEMENT_BRANCH
@@ -2150,7 +2138,7 @@ def test_control_the_strong_closing_rule_names_a_permitted_row_without_its_permi
     разрешённого класса, чья область — её тождество без записи блока `row_decisions`, — названа;
     (г) без блока `row_decisions` названы ровно строки, чьё разрешение — ответ по строке.
     """
-    branches = _branch_of_class(registry_document.get(tool.CLASS_DECISIONS_KEY) or [])
+    branches = _branch_of_class(_historical_class_decisions(registry_document))
 
     tested_document = copy.deepcopy(registry_document)
     tested = next(
@@ -2305,8 +2293,8 @@ def test_every_permit_scope_uncovered_names_the_permitted_class_of_its_partial_r
     Распределение ДОКЛАДЫВАЕТСЯ в отказе. Антивакуум: область решений в реестре равна объявленной,
     блок ответа владельца непуст.
     """
-    rows = registry_document["rows"]
-    decisions = registry_document.get(tool.CLASS_DECISIONS_KEY) or []
+    rows = _decision_scope_rows(registry_document["rows"])
+    decisions = _historical_class_decisions(registry_document)
     assert len(_decision_scope_rows(rows)) == PROHIBITIONS_IN_DECISION_SCOPE
     assert decisions, "блок ответа владельца по классам пуст или отсутствует"
     row_permits = _row_permits(registry_document.get(ROW_DECISIONS_KEY) or [])
@@ -2369,7 +2357,7 @@ def _partial_awaiting_enforcement(registry_document) -> tuple[dict, dict]:
     """
     document = copy.deepcopy(registry_document)
     scope = _decision_scope_rows(document["rows"])
-    branches = _branch_of_class(document.get(tool.CLASS_DECISIONS_KEY) or [])
+    branches = _branch_of_class(_historical_class_decisions(document))
     live = next(
         (
             row
@@ -2402,7 +2390,7 @@ def test_the_record_mode_writes_permit_scope_uncovered_only_for_a_permitted_clas
     с ветвью `permit-class`; частичная строка такого класса без флага — отказ: запись оставила бы
     остаток не закрытым ничем. На копиях живого реестра; копия после отказа не изменена.
     """
-    decisions = registry_document.get(tool.CLASS_DECISIONS_KEY) or []
+    decisions = _historical_class_decisions(registry_document)
     branches = _branch_of_class(decisions)
     base, required = _partial_awaiting_enforcement(registry_document)
     partial = [
@@ -2878,8 +2866,7 @@ def test_control_a_plan_after_the_fixed_set_is_named_by_the_bijection(
 ):
     """Синтетический план `15-99` в каталоге Фазы 15: набор его не берёт, биекция называет.
 
-    И растущее правило называет его дважды: без строки реестра — сиротой; со строкой, несущей
-    решение, — строкой не засеянной и с полями решения вне области решений.
+    Растущее правило называет сироту и засеянную строку. Класс и диспозиция закрывают второй отказ.
     """
     synthetic = ".planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-99-PLAN.md"
     assert synthetic not in live_sources
@@ -2890,28 +2877,22 @@ def test_control_a_plan_after_the_fixed_set_is_named_by_the_bijection(
 
     registry = tool._registry_rows(registry_document)
     identity = tool.ProhibitionIdentity(synthetic, 0)
-    orphans, extras = bijection_offences(
-        [record.identity for record in tool.census(doctored)], registry
-    )
+    records = tool.census(doctored)
+    orphans, extras = bijection_offences([record.identity for record in records], registry)
     assert orphans == [identity], _names(orphans)
     assert not extras, _names(extras)
 
     offences = after_fixed_set_offences(doctored, registry)
     assert len(offences) == 1 and "15-99-PLAN.md#0: строки реестра нет" in offences[0], offences
 
-    decided = dict(registry)
-    decided[identity] = {
-        "plan": synthetic,
-        "index": 0,
-        "phase": "15",
-        "class": "gate-integrity",
-        "disposition": "permitted",
-        "permit_scope": "gate-integrity",
-    }
-    offences = after_fixed_set_offences(doctored, decided)
-    assert len(offences) == 2, offences
-    assert "строка не засеяна" in offences[0] and "15-99-PLAN.md#0" in offences[0], offences
-    assert "['permit_scope']" in offences[1], offences
+    record = next(record for record in records if record.identity == identity)
+    seeded = tool.registry_row(record)
+    extended = {**registry, identity: seeded}
+    offences = after_fixed_set_offences(doctored, extended)
+    assert _named(offences) == [str(identity)]
+    assert len(offences) == 2 and "unclassified" in offences[0] and "disposition" in offences[1], offences
+    seeded.update({"class": "gate-integrity", "disposition": PERMITTED, PERMIT_SCOPE_FIELD: "gate-integrity"})
+    assert not after_fixed_set_offences(doctored, extended)
 
 
 def test_control_empty_universe_reddens_the_declared_number(registry_document):
@@ -3642,7 +3623,8 @@ def _definition_line(source: str, name: str) -> int:
 def _rule_references(registry_document) -> list[tuple[str, str]]:
     """Два правила, уже названных реестром: пары «путь от корня, имя» — живые по построению."""
     covered = [
-        row for row in registry_document["rows"] if row.get("disposition") in COVERED_DISPOSITIONS
+        row for row in _decision_scope_rows(registry_document["rows"])
+        if row.get("disposition") in COVERED_DISPOSITIONS
     ]
     pairs: list[tuple[str, str]] = []
     for row in covered:
@@ -3670,7 +3652,7 @@ def test_the_record_mode_writes_only_what_the_tree_proves(
     каждый вид отказа — на свежей копии, и копия после отказа НЕ ИЗМЕНЕНА ни на поле: запись либо
     проходит целиком, либо не пишет ничего.
     """
-    decisions = registry_document.get(tool.CLASS_DECISIONS_KEY) or []
+    decisions = _historical_class_decisions(registry_document)
     base, victim = _awaiting_enforcement(registry_document)
     identity = f"{victim['plan']}#{victim['index']}"
     references = _rule_references(registry_document)
@@ -4119,7 +4101,13 @@ def test_cens_agreement(tmp_path, monkeypatch, capsys):
     identity = f"{plan.relative_to(tmp_path).as_posix()}#0"
 
     registry_path = _seed_cens_registry(tmp_path)
-    seeded = registry_path.read_bytes()
+    document = tool.load_registry(registry_path)
+    [row] = document["rows"]
+    row.update({"class": "gate-integrity", "disposition": PERMITTED, PERMIT_SCOPE_FIELD: "gate-integrity"})
+    document["class_decisions"] = _cens_scope_answer([row], scope_id="23")
+    records = tool.census(tool._plan_sources(tmp_path))
+    seeded = tool.dump_registry(tool.seed_registry(records, document, "1999-01-01")).encode()
+    registry_path.write_bytes(seeded)
     assert tool.main(["--check"]) == 0
     assert "биекция с переписью — согласие" in capsys.readouterr().out
 
@@ -5242,10 +5230,10 @@ def test_cens_apply(cens_review_union, tmp_path, monkeypatch, capsys):
     document["row_decisions"] = []
 
     candidate = tool._review_preview(tmp_path, records, document)
-    old_contract = after_fixed_set_offences(sources, tool._registry_rows(candidate))
-    assert not old_contract, "\n".join(old_contract)
+    offences = after_fixed_set_offences(sources, tool._registry_rows(candidate))
+    assert not offences, "\n".join(offences)
 
-    prepared = tool.dump_registry(candidate).encode()
+    prepared = tool.dump_registry(tool.seed_registry(records, candidate, "1999-01-01")).encode()
     initial = tool.dump_registry(document).encode()
     registry_path.write_bytes(initial)
     assert tool.main(["--check"]) == 1
