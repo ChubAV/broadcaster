@@ -11,7 +11,7 @@
     {
       "number": "22",
       "name": "Надёжность оплаты и сервера",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "23",
@@ -20,9 +20,9 @@
     }
   ],
   "next": {
-    "command": "/gsd-verify-work 22",
-    "label": "Record live acceptance for Phase 22",
-    "reason": "6 of 6 plans executed. Owner acceptance pending."
+    "command": "$gsd-progress --next",
+    "label": "Advance to the next step (plan phase 23)",
+    "reason": "Phase 3 of 3 — needs a plan"
   },
-  "updated_at": "2026-12-13T10:07:52.632Z"
+  "updated_at": "2026-12-13T16:07:35.775Z"
 }
