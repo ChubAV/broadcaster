@@ -1165,12 +1165,19 @@ async def accounts_retry_sync(
     if not account:
         return await respond(request, redirect="/accounts")
 
-    session_id = str(account.id)
-    if account.type == "max":
-        messenger = MaxMessenger(session_id=session_id)
-    else:
-        messenger = WhatsAppMessenger(session_id=session_id)
-    await messenger.retry_sync()
+    endpoint = None
+    try:
+        endpoint = await worker_control.ensure_worker(account.type, account.id)
+    except worker_control.WorkerUnavailable:
+        # Задача синхронизации продолжит работу и при недоступном воркере.
+        pass
+    if endpoint is not None:
+        session_id = str(account.id)
+        if account.type == "max":
+            messenger = MaxMessenger(session_id=session_id, bridge_url=endpoint)
+        else:
+            messenger = WhatsAppMessenger(session_id=session_id, bridge_url=endpoint)
+        await messenger.retry_sync()
 
     account.status = "syncing"
     await db.commit()
@@ -1359,12 +1366,16 @@ async def accounts_sync_groups(
                 messenger_type = "tg_user"
 
             elif account.type == "wa":
-                messenger = WhatsAppMessenger(session_id=str(account.id))
+                # Фаза 22, D-07: адрес воркера — от шва (очередь Celery), а не из
+                # Docker в процессе `web`; `bridge_url=` передан явно.
+                endpoint = await worker_control.ensure_worker(worker_control.CHANNEL_WA, account.id)
+                messenger = WhatsAppMessenger(session_id=str(account.id), bridge_url=endpoint)
                 fetched_groups = await messenger.get_groups()
                 messenger_type = "wa"
 
             elif account.type == "max":
-                messenger = MaxMessenger(session_id=str(account.id))
+                endpoint = await worker_control.ensure_worker(worker_control.CHANNEL_MAX, account.id)
+                messenger = MaxMessenger(session_id=str(account.id), bridge_url=endpoint)
                 fetched_groups = await messenger.get_groups()
                 messenger_type = "max"
 
@@ -1389,6 +1400,10 @@ async def accounts_sync_groups(
             # он тоже обязан лечь сводкой на аккаунт, а не пятисоткой. Сузить
             # блок до одного `MessengerFetchError` означало бы вернуть на экран
             # стек-трейс там, где раньше была красная плашка.
+            # С Фазы 22 (D-08) сюда же приходит `WorkerUnavailable` шва
+            # `worker_control.ensure_worker`: воркер не поднялся вовремя — отказ
+            # ложится на аккаунт своей строкой этой ветки, заявка освобождается
+            # внешним `finally`.
             #
             # На аккаунт пишется СВОЙ текст, а не `str(e)`: сюда долетает что
             # угодно, включая `IntegrityError` с полным SQL и значениями

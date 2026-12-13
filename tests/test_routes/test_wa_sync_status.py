@@ -15,6 +15,10 @@ from app.main import create_app
 from app.models.group import Group
 from app.models.messenger_account import MessengerAccount
 
+# Фаза 22, D-07: адрес воркера приходит от шва `worker_control`, а не из пути Docker
+# мессенджера — три блока ниже подменяют шов в том же стеке, что и класс мессенджера.
+from tests.test_pages.test_connect_workers_via_celery import worker_up
+
 
 @pytest_asyncio.fixture
 async def sync_setup():
@@ -186,7 +190,9 @@ async def test_retry_sync_resets_status(sync_setup):
         await session.commit()
         account_id = account.id
 
-    with patch("app.pages.accounts.WhatsAppMessenger") as MockMessenger:
+    with patch("app.pages.accounts.WhatsAppMessenger") as MockMessenger, worker_up(
+        "http://wa-worker.test:3000"
+    ):
         instance = MockMessenger.return_value
         instance.retry_sync = AsyncMock(return_value={"status": "ok"})
 
@@ -250,7 +256,9 @@ async def test_retry_sync_over_htmx_lands_by_a_location_header(sync_setup):
             ).scalar_one()
 
     degraded_id = await _seed_failed()
-    with patch("app.pages.accounts.WhatsAppMessenger") as MockMessenger:
+    with patch("app.pages.accounts.WhatsAppMessenger") as MockMessenger, worker_up(
+        "http://wa-worker.test:3000"
+    ):
         MockMessenger.return_value.retry_sync = AsyncMock(return_value={"status": "ok"})
         with patch.dict(sys.modules, {"app.worker.celery_app": MagicMock()}):
             without = await client.post(
@@ -261,7 +269,9 @@ async def test_retry_sync_over_htmx_lands_by_a_location_header(sync_setup):
 
     account_id = await _seed_failed()
     celery_module = MagicMock()
-    with patch("app.pages.accounts.WhatsAppMessenger") as MockMessenger:
+    with patch("app.pages.accounts.WhatsAppMessenger") as MockMessenger, worker_up(
+        "http://wa-worker.test:3000"
+    ):
         instance = MockMessenger.return_value
         instance.retry_sync = AsyncMock(return_value={"status": "ok"})
         with patch.dict(sys.modules, {"app.worker.celery_app": celery_module}):

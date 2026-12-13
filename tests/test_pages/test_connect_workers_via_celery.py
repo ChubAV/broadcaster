@@ -423,3 +423,129 @@ async def test_the_suite_never_reaches_the_real_queue(
     assert "app.worker.tasks.sync_wa_groups" in attempts, (
         "постановка повтора синхронизации не дошла до закрытой двери"
     )
+
+
+# ---------------------------------------------------------------------------
+# Синхронизация групп и её повтор (Фаза 22, план 22-06; D-07, D-08): адрес воркера
+# приходит от шва, `web` не лезет в Docker. Код ответа с числом 302 здесь не
+# сравнивается (число гейта пар не двигается): исход перехода — заголовок `location`.
+# ---------------------------------------------------------------------------
+
+
+async def _groups_of(db: AsyncSession, account_id: int) -> list:
+    from app.models.group import Group
+
+    db.expire_all()
+    result = await db.execute(select(Group).where(Group.account_id == account_id))
+    return list(result.scalars().all())
+
+
+@pytest.mark.asyncio
+async def test_syncing_whatsapp_groups_does_not_touch_docker(
+    authed_client: AsyncClient, db_session: AsyncSession, owner: User
+):
+    """OPS-01, D-07: синхронизация групп WhatsApp берёт адрес воркера у шва, а не поднимает его через Docker."""
+    account_id = await seed_account(db_session, owner.id, "wa", status="active")
+
+    with docker_spy("wa") as docker, worker_http("wa", health=[200]) as client:
+        response = await authed_client.post(f"/accounts/{account_id}/sync-groups")
+
+    assert not docker.called, "синхронизация групп WhatsApp подняла воркер через Docker"
+    group_urls = [url for url in _requested_urls(client.get.call_args_list) if url.endswith("/groups")]
+    assert group_urls and all(url.startswith(f"http://wa-worker-{account_id}:3000/") for url in group_urls), (
+        "запрос состава групп ушёл не на адрес воркера аккаунта"
+    )
+    assert response.headers["location"] == f"/accounts/{account_id}/groups"
+    assert [g.group_external_id for g in await _groups_of(db_session, account_id)] == ["seam@g.us"]
+
+
+@pytest.mark.asyncio
+async def test_syncing_max_groups_does_not_touch_docker(
+    authed_client: AsyncClient, db_session: AsyncSession, owner: User
+):
+    """OPS-01, D-07: синхронизация групп MAX берёт адрес воркера у шва, а не поднимает его через Docker."""
+    account_id = await seed_account(db_session, owner.id, "max", status="active")
+
+    with docker_spy("max") as docker, worker_http("max", health=[200]) as client:
+        response = await authed_client.post(f"/accounts/{account_id}/sync-groups")
+
+    assert not docker.called, "синхронизация групп MAX подняла воркер через Docker"
+    group_urls = [url for url in _requested_urls(client.get.call_args_list) if url.endswith("/groups")]
+    assert group_urls and all(url.startswith(f"http://max-worker-{account_id}:3000/") for url in group_urls), (
+        "запрос состава групп ушёл не на адрес воркера аккаунта"
+    )
+    assert response.headers["location"] == f"/accounts/{account_id}/groups"
+    assert [g.group_external_id for g in await _groups_of(db_session, account_id)] == ["seam@g.us"]
+
+
+@pytest.mark.asyncio
+async def test_a_sync_with_no_worker_records_its_own_words_on_the_account(
+    authed_client: AsyncClient, db_session: AsyncSession, owner: User
+):
+    """D-08, T-22-27: без воркера синхронизация пишет отказ на аккаунт, группы целы, заявка освобождена."""
+    from app.application.accounts.group_resync import parse_sync_result
+    from app.pages import accounts as accounts_pages
+    from tests.conftest import seed_group
+
+    account_id = await seed_account(db_session, owner.id, "wa", status="active")
+    existing = await seed_group(db_session, account_id, owner.id, group_external_id="old@g.us")
+    existing_id = existing.id
+
+    with docker_spy("wa") as docker, worker_http("wa", health=[200]), worker_down("not_ready"):
+        response = await authed_client.post(f"/accounts/{account_id}/sync-groups")
+
+    assert response.headers["location"] == f"/accounts/{account_id}/groups"
+    assert not docker.called, "синхронизация без воркера полезла в Docker"
+
+    db_session.expire_all()
+    account = await db_session.get(MessengerAccount, account_id)
+    result = parse_sync_result(account.last_sync_result)
+    assert result is not None and result["error"], "отказ синхронизации не лёг на аккаунт"
+
+    from app.models.group import Group
+
+    group = await db_session.get(Group, existing_id)
+    assert group is not None and group.missing_since is None, "сбой воркера выглядит как исчезновение групп"
+    assert account_id not in accounts_pages._SYNC_IN_FLIGHT, "заявка синхронизации осталась занятой"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("channel", ["wa", "max"])
+async def test_retrying_a_sync_does_not_touch_docker(
+    channel: str, authed_client: AsyncClient, db_session: AsyncSession, owner: User
+):
+    """OPS-01, D-07: повтор синхронизации идёт по адресу воркера от шва, без Docker из `web`."""
+    account_id = await seed_account(db_session, owner.id, channel, status="sync_failed")
+
+    with docker_spy(channel) as docker, fake_queue() as send_task, worker_http(channel, health=[200]) as client:
+        response = await authed_client.post(f"/accounts/{account_id}/retry-sync")
+
+    assert not docker.called, "повтор синхронизации поднял воркер через Docker"
+    assert [call.args[0] for call in client.post.call_args_list] == [
+        f"http://{channel}-worker-{account_id}:3000/api/sessions/{account_id}/retry-sync"
+    ], "запрос retry-sync ушёл не на адрес воркера аккаунта"
+    send_task.assert_called_once_with(f"app.worker.tasks.sync_{channel}_groups", args=[account_id])
+    db_session.expire_all()
+    assert (await db_session.get(MessengerAccount, account_id)).status == "syncing"
+    assert response.headers["location"] == f"/accounts/{account_id}/groups"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("channel", ["wa", "max"])
+async def test_a_retry_with_no_worker_still_hands_the_sync_to_the_queue(
+    channel: str, authed_client: AsyncClient, db_session: AsyncSession, owner: User
+):
+    """D-08, T-22-35: без воркера повтор не падает: `syncing` и задача синхронизации в очереди, как до фазы."""
+    account_id = await seed_account(db_session, owner.id, channel, status="sync_failed")
+
+    with docker_spy(channel) as docker, worker_down("not_ready"), fake_queue() as send_task, worker_http(
+        channel, health=[200]
+    ) as client:
+        response = await authed_client.post(f"/accounts/{account_id}/retry-sync")
+
+    assert not client.post.called, "запрос retry-sync ушёл, хотя воркера нет"
+    assert not docker.called, "повтор без воркера полез в Docker"
+    send_task.assert_called_once_with(f"app.worker.tasks.sync_{channel}_groups", args=[account_id])
+    db_session.expire_all()
+    assert (await db_session.get(MessengerAccount, account_id)).status == "syncing"
+    assert response.headers["location"] == f"/accounts/{account_id}/groups"
