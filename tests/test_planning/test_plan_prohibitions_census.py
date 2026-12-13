@@ -4284,3 +4284,102 @@ def test_cens_batch_partition(live_census, tmp_path):
                 tool._batch_id(record)
         else:
             assert tool._batch_id(record) == boundaries[number]
+
+
+def test_cens_evidence(cens_review, tmp_path, capsys):
+    path, rows = cens_review
+    suite = tmp_path / "tests"
+    suite.mkdir()
+    (suite / "test_sample.py").write_text(
+        "def test_first():\n    assert True\n\ndef test_second():\n    assert True\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "test_outside.py").write_text("def test_outside(): pass\n", encoding="utf-8")
+    first, second = rows
+    invariant = {**first, "class": "product-invariant"}
+    evidence = {
+        "behavior": "Первое и второе наблюдаемые условия.",
+        "search": "В tests/test_sample.py прочитаны утверждения для двух условий.",
+        "finding": "Временные тесты моделируют совместное покрытие двух условий.",
+        "disposition": "enforced",
+        "rules": ["tests/test_sample.py::test_first", "tests/test_sample.py::test_second"],
+        "sites": ["tests/test_sample.py:1", "tests/test_sample.py:4"],
+    }
+    arguments = ["--review", "01", "--evidence"]
+    _write_cens_batch(path, [{**invariant, "evidence": evidence}, second])
+
+    try:
+        status = tool.main(arguments)
+    except SystemExit as error:
+        status = error.code
+    output = capsys.readouterr()
+    assert status == 0, output.err
+    assert "СВЕРЕНО --review 01 --evidence" in output.out
+    assert "записей 2, спорных 0, с evidence 1" in output.out
+
+    partial = {
+        **evidence,
+        "disposition": "partially-enforced",
+        "rules": evidence["rules"][:1],
+        "sites": evidence["sites"][:1],
+        "coverage_note": "Второе условие не покрыто.",
+    }
+    unresolved = {
+        key: evidence[key] for key in ("behavior", "search", "finding")
+    }
+    unresolved.update(disposition="unresolved", unresolved_reason="правила нет")
+    dispute = {key: value for key, value in first.items() if key != "class"}
+    dispute.update(
+        candidates=["gate-integrity", "product-invariant"], recommendation="gate-integrity",
+    )
+    for row in [
+        {**invariant, "evidence": partial},
+        {**invariant, "evidence": unresolved},
+        {**dispute, "evidence": unresolved},
+        {**first, "evidence": evidence},
+    ]:
+        _write_cens_batch(path, [row, second])
+        assert tool.main(arguments) == 0
+        summary = capsys.readouterr().out
+        assert "с evidence 1" in summary
+        assert f"спорных {int('candidates' in row)}" in summary
+
+    for row, diagnostic in [
+        (invariant, "evidence"),
+        ({**invariant, "evidence": {}}, "behavior"),
+        (dispute, "evidence"),
+        ({**dispute, "evidence": {**unresolved, "search": ""}}, "search"),
+        ({**invariant, "evidence": {**evidence, "rules": ["tests/test_sample.py::test_absent"]}},
+         "test_absent"),
+        ({**invariant, "evidence": {**evidence, "rules": ["tests/../test_outside.py::test_outside"]}},
+         "rules"),
+        ({**invariant, "evidence": {**evidence, "sites": evidence["sites"][:1]}}, "sites"),
+        ({**invariant, "evidence": {**evidence, "sites": evidence["sites"][::-1]}}, "sites"),
+        ({**invariant, "evidence": {**evidence, "sites": ["tests/test_sample.py:2", "tests/test_sample.py:4"]}},
+         "sites"),
+        ({**invariant, "evidence": {**partial, "coverage_note": " "}}, "coverage_note"),
+        ({**invariant, "evidence": {**unresolved, "unresolved_reason": "неразобрано"}},
+         "unresolved_reason"),
+        ({**invariant, "evidence": {**unresolved, "rules": evidence["rules"]}}, "rules"),
+        ({**invariant, "evidence": {**evidence, "permit_scope": "product-invariant"}},
+         "permit_scope"),
+    ]:
+        _write_cens_batch(path, [row, second])
+        assert tool.main(arguments) == 1
+        diagnostic_output = capsys.readouterr().err
+        assert str(tool.ProhibitionIdentity(first["plan"], 0)) in diagnostic_output
+        assert diagnostic in diagnostic_output
+
+    _write_cens_batch(path, rows)
+    assert tool.main(arguments) == 0
+    assert "спорных 0, с evidence 0" in capsys.readouterr().out
+    _write_cens_batch(path, [{**first, "class": "недопустимый"}, second])
+    assert tool.main(arguments) == 1
+    assert "class" in capsys.readouterr().err
+    _write_cens_batch(path, [])
+    assert tool.main(arguments) == 1
+    assert "отсутствуют карточки" in capsys.readouterr().err
+    with pytest.raises(SystemExit) as error:
+        tool.main(["--check", "--evidence"])
+    assert error.value.code == 2
+    assert "--evidence" in capsys.readouterr().err
