@@ -223,7 +223,8 @@ def test_web_has_no_root_equivalent_docker_access(name):
 
 @pytest.mark.parametrize("name", COMPOSE_FILES)
 def test_control_the_socket_owner_keeps_its_socket(name):
-    assert offences(_load(name), "celery-worker-default")
+    violations = offences(_load(name), "celery-worker-default")
+    assert any(item.startswith("volume ") and "docker.sock" in item for item in violations)
 
 
 def test_control_a_lost_web_service_is_named_not_green():
