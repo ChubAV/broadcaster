@@ -4957,6 +4957,7 @@ def test_cens_scopes(tmp_path, monkeypatch, capsys):
             with pytest.raises(tool.CensusError, match=diagnostic):
                 tool._scoped_decisions({**document, "class_decisions": order})
 
+
     for index, change, diagnostic in (
         (position, {"decision_covers_prohibitions": True}, "covers_prohibitions"),
         (position, {"decision_covers_prohibitions": 2}, "covers_prohibitions"),
@@ -4970,3 +4971,111 @@ def test_cens_scopes(tmp_path, monkeypatch, capsys):
         for order in (invalid, invalid[::-1]):
             with pytest.raises(tool.CensusError, match=diagnostic):
                 tool._scoped_decisions({**document, "class_decisions": order})
+
+
+def test_cens_preview(cens_review_union, tmp_path, capsys):
+    phase_dir, batch_rows, registry_path = cens_review_union
+    suite = tmp_path / "tests"
+    suite.mkdir()
+    (suite / "test_product.py").write_text(
+        "def test_first():\n    assert 5 > 3\n\n"
+        "def test_second():\n    assert 5 != 3\n\n"
+        "def test_unrelated():\n    assert 3 == 3\n",
+        encoding="utf-8",
+    )
+    evidence = {
+        "behavior": "Сравнение значений.",
+        "search": "Просмотрен временный файл тестов.",
+        "finding": "В тестах утверждаются порядок и неравенство.",
+        "disposition": "enforced",
+        "rules": ["tests/test_product.py::test_first", "tests/test_product.py::test_second"],
+        "sites": ["tests/test_product.py:1", "tests/test_product.py:4"],
+    }
+    note = "Равные значения вне покрытия."
+    full = {**batch_rows[0], "class": "product-invariant", "evidence": evidence}
+    partial = {
+        **batch_rows[1], "class": "product-invariant",
+        "evidence": {**evidence, "disposition": "partially-enforced", "coverage_note": note},
+    }
+    _write_cens_batch(phase_dir / "23-BATCH-01.yaml", [full, partial])
+    exception_path = phase_dir / "23-BATCH-02.yaml"
+    [original] = tool._read_review_yaml(exception_path)["rows"]
+    exception_key = f"{original['plan']}#{original['index']}"
+    _write_cens_batch(exception_path, [{**original, "class": "plan-file-scope"}])
+    owner = _cens_approved_packet(phase_dir, overrides={"plan-file-scope": {
+        "branch": REQUIRE_ENFORCEMENT_BRANCH,
+        "rows": {exception_key: evidence},
+        "work_addressee": "Адресат исключения.",
+    }})
+    _write_cens_plan(tmp_path, "23-02", "Новый разрешённый запрет.", "Новый инвариант без правила.")
+    records = tool.census(tool._plan_sources(tmp_path))
+    added, missing_rule = [
+        record for record in records if record.identity.plan_path.endswith("23-02-PLAN.md")
+    ]
+    _seed_cens_registry(tmp_path)
+    capsys.readouterr()
+    document = tool.load_registry(registry_path)
+    for row in document["rows"]:
+        if row["phase"] == "10":
+            row.update({"class": "gate-integrity", "disposition": "permitted", "permit_scope": "gate-integrity"})
+    history = [row for row in document["rows"] if row["phase"] == "10"]
+    document["class_decisions"] = _cens_scope_answer(history)
+    document["row_decisions"] = []
+    file_bytes = tool.dump_registry(document).encode("utf-8")
+    registry_path.write_bytes(file_bytes)
+    path = phase_dir / "23-ADDITIONS.yaml"
+    additions = {
+        "owner_version": owner["version"], "reviewed_on": "2026-12-13", "groups": [],
+        "rows": [
+            _cens_addition_card(added, **{"class": "gate-integrity"}),
+            _cens_addition_card(missing_rule, **{
+                "class": "product-invariant", "evidence": _cens_absent_evidence(),
+            }),
+        ],
+    }
+    _write_cens_review_document(path, additions)
+    original_document = copy.deepcopy(document)
+    assert tool.main(["--review", "preview"]) == 0, capsys.readouterr().err
+    assert "СВЕРЕНО --review preview" in capsys.readouterr().out
+    candidate = tool._review_preview(tmp_path, records, document)
+    by_key = {str(key): row for key, row in tool._registry_rows(candidate).items()}
+    assert tool.dump_registry(candidate) == tool.dump_registry(tool._review_preview(tmp_path, records, document))
+    assert candidate["class_decisions"][:len(PROHIBITION_CLASSES)] == document["class_decisions"]
+    assert candidate["row_decisions"] == document["row_decisions"]
+    assert [row for row in candidate["rows"] if row["phase"] == "10"] == history
+    mapping, table = tool._scoped_decisions(candidate)
+    assert mapping["10"] == "10"
+    assert mapping["23"] == "23"
+    assert table["23", "product-invariant"]["decision_covers_prohibitions"] == 3
+    assert "D-03" in table["23", "product-invariant"]["decision_basis"]
+    assert by_key[str(added.identity)]["permit_scope"] == "gate-integrity"
+    assert by_key[exception_key]["disposition"] == "enforced"
+    assert by_key[f"{full['plan']}#{full['index']}"]["rule_name"] == "test_first; test_second"
+    assert by_key[f"{full['plan']}#{full['index']}"]["rule_site"] == tool.RULE_SEPARATOR.join(evidence["sites"])
+    assert by_key[f"{partial['plan']}#{partial['index']}"]["coverage_note"] == note
+    assert by_key[str(missing_rule.identity)]["unresolved_reason"] == "правила нет"
+    assert "rule_name" not in by_key[str(missing_rule.identity)]
+    assert document == original_document
+    assert registry_path.read_bytes() == file_bytes
+
+    for key, fields in (
+        (str(added.identity), {"coverage_note": note}),
+        (str(missing_rule.identity), {"superseded_by": "23-01"}),
+        (f"{full['plan']}#{full['index']}", {
+            "rule_name": "test_unrelated", "rule_site": "tests/test_product.py:7",
+        }),
+    ):
+        damaged = copy.deepcopy(candidate)
+        next(row for row in damaged["rows"] if _row_name(row) == key).update(fields)
+        before = copy.deepcopy(damaged)
+        with pytest.raises(tool.CensusError) as error:
+            tool._review_preview(tmp_path, records, damaged)
+        assert key in str(error.value)
+        assert damaged == before
+
+    _write_cens_review_document(path, {**additions, "rows": additions["rows"][:-1]})
+    with pytest.raises(tool.CensusError) as error:
+        tool._review_preview(tmp_path, records, document)
+    assert str(missing_rule.identity) in str(error.value)
+    assert document == original_document
+    assert registry_path.read_bytes() == file_bytes
