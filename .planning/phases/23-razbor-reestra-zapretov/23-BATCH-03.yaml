@@ -65,6 +65,23 @@ rows:
       доказать сохранение вывода автоматической проверкой.
     candidates: [plan-file-scope, product-invariant]
     recommendation: plan-file-scope
+    evidence:
+      behavior: >-
+        При умолчании `modal()` пятнадцать прежних вызовов без htmx сохраняют весь прежний HTML
+        побайтно.
+      search: >-
+        09-08, задача 2, называет `test_components.py` и рендер умолчания. Поиск `rg -ni
+        'snapshot.*modal|modal.*(default|render|byte)|sending_state|hx-post'
+        tests/test_templates/test_components.py tests/test_pages/test_account_groups.py
+        tests/test_templates/test_htmx_markup_gates.py`.
+      finding: >-
+        `test_modal_hands_the_sending_state_back_on_the_htmx_path` проверяет наличие сброса в теге
+        по общему набору `MODAL_ARGS`. `test_the_panel_hands_the_sending_state_to_every_call_site`
+        на тех же обязательных аргументах прямо требует `hx-post`, индикатор и сброс. Фаза 10
+        перевела умолчание на htmx и сняла старую ветку. Действующего эталона побайтового HTML для
+        прежнего умолчания среди проверок нет.
+      disposition: unresolved
+      unresolved_reason: правила нет
 
   - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-08-PLAN.md
     index: 2
@@ -76,6 +93,29 @@ rows:
       перехватил управление задержкой. Условие относится к поведению индикатора при запросе в каждой
       вызывающей форме.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Индикатор формы использует класс проекта, отличный от встроенного имени htmx, чтобы
+        встроенный стиль не принял управление его порогом.
+      search: >-
+        В плане указаны правила индикатора. Поиск `rg -ni
+        'runtime_indicator_class|form-busy|htmx-indicator|PANEL_SENDING_STATE_ATTRS'
+        tests/test_templates/test_htmx_markup_gates.py tests/test_templates/test_components.py`.
+      finding: >-
+        Правило читает очищенный CSS и бракует совпадение имён и объявление CSS под встроенным
+        классом. Отрицательный контроль подставляет `.htmx-indicator` и требует отказа. Рендер
+        общего макроса панели связывает `hx-indicator` с узлом `.form-busy`. Доказательство
+        относится к именам и объявлениям стилей. Фактическое каскадирование в браузере эти тесты не
+        исполняют.
+      disposition: enforced
+      rules:
+        - tests/test_templates/test_htmx_markup_gates.py::test_the_indicator_class_is_not_the_runtime_one
+        - tests/test_templates/test_htmx_markup_gates.py::test_control_negative_the_runtime_indicator_class_reddens_the_gate
+        - tests/test_templates/test_components.py::test_the_panel_hands_the_sending_state_to_every_call_site
+      sites:
+        - tests/test_templates/test_htmx_markup_gates.py:5477
+        - tests/test_templates/test_htmx_markup_gates.py:7402
+        - tests/test_templates/test_components.py:682
 
   - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-08-PLAN.md
     index: 3
@@ -87,6 +127,24 @@ rows:
       утверждения для самой ветви CSS «запрос идёт», а изменение порога отнесено к повторному
       ручному измерению.
     class: product-invariant
+    evidence:
+      behavior: >-
+        В договорённом CSS состояния «запрос идёт» задана задержка `opacity` и `visibility` в 300
+        мс.
+      search: >-
+        По прямой ссылке из задачи 1 и `rg -n
+        'indicator_threshold|INDICATOR_VISIBILITY_THRESHOLD|transition_delay|carries_a_visibility_threshold'
+        tests/test_templates/test_htmx_markup_gates.py` прочитаны тест и разбор правила.
+      finding: >-
+        Тест требует пустого результата `_offenders_indicator_threshold` на живом CSS. Помощник
+        извлекает обе задержки из составного селектора и сверяет каждую с `.3s` после приведения к
+        секундам. Подстановка `.45s` должна давать нарушения. Скорость реальной отрисовки и
+        проведение ручного замера при пересмотре числового значения сюда не входят.
+      disposition: enforced
+      rules:
+        - tests/test_templates/test_htmx_markup_gates.py::test_the_indicator_class_carries_a_visibility_threshold
+      sites:
+        - tests/test_templates/test_htmx_markup_gates.py:5535
 
   - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-08-PLAN.md
     index: 4
@@ -160,6 +218,32 @@ rows:
       блокировки остаются локальными для тумблера, включая вывод других вызовов.
     candidates: [owner-decision-reserved, product-invariant]
     recommendation: owner-decision-reserved
+    evidence:
+      behavior: >-
+        Особые настройки накладки запросов и цели блокировки формы тумблера задаются в её вызове, не
+        распространяясь через умолчание `form_wrapper`.
+      search: >-
+        Прямые ссылки задачи 3 на список целей и правило `record-kind`. Поиск `rg -n
+        'CALLER_TOGGLE_CALL_TAIL|DISABLED_ELT_EXCEPTIONS|this:drop|blocking_target|request_queue'
+        tests/test_templates/test_htmx_markup_gates.py tests/test_pages/test_account_groups.py
+        tests/test_pages/test_money_perimeter_gate.py`.
+      finding: >-
+        Тест недостижимой цели проверяет прочитанное умолчание `DISABLED_ELT_DEFAULT` и отсутствие
+        недостижимых целей. Инвентарь исключений сверяет параметричность цели в макросе и точное
+        множество её переопределяющих файлов. Контроль для слота тумблера фиксирует `this:drop` в
+        образце подстановки. Денежное правило касается очередей по непрозрачным адресам. Эти
+        проверки подтверждают размещение переопределения цели, но не измеряют изоляцию стратегии
+        наложения.
+      disposition: partially-enforced
+      rules:
+        - tests/test_templates/test_htmx_markup_gates.py::test_no_caller_declares_a_blocking_target_its_form_cannot_have
+        - tests/test_templates/test_htmx_markup_gates.py::test_every_disabled_elt_exception_is_actually_an_exception
+      sites:
+        - tests/test_templates/test_htmx_markup_gates.py:5260
+        - tests/test_templates/test_htmx_markup_gates.py:4595
+      coverage_note: >-
+        Нет проверки, что обычный рендер прочих вызовов свободен от стратегии тумблера и что два
+        быстрых события действительно дают один запрос.
 
   - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-10-PLAN.md
     index: 1
@@ -252,6 +336,32 @@ rows:
       Запечённое в строку число сделало бы результат зависимым от порции, с которой пришла эта
       строка.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Выбранная строка не несёт запечённого количества строк порции. Пересчёт курсора не должен
+        зависеть от того, из какой порции пришла строка.
+      search: >-
+        Прямые ссылки 09-11 на тесты сентинела, затем `rg -ni
+        'rendered_rows|scroll_cursor|keyset|after_id|interleaved_portion'
+        tests/test_pages/test_account_groups.py tests/test_templates/test_htmx_markup_gates.py`.
+      finding: >-
+        После 09-13 правило ответа удаления требует 200 с тремя OOB-узлами и без сентинела при
+        пустом теле и с прежним `rendered_rows`. Правило включаемых данных требует ноль объявлений
+        на реальных короткой и крупной страницах. Регрессия курсора сверяет итоговый список без
+        потерянных и повторённых строк при наложении запросов. Старое положительное считывание
+        количества заменено контрактом ключевого курсора.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_account_groups.py::test_the_delete_response_never_carries_a_scroll_cursor
+        - tests/test_pages/test_account_groups.py::test_no_declared_include_selector_names_an_id_the_document_lacks
+        - tests/test_pages/test_account_groups.py::test_an_interleaved_portion_and_delete_never_double_a_row
+      sites:
+        - tests/test_pages/test_account_groups.py:2911
+        - tests/test_pages/test_account_groups.py:3758
+        - tests/test_pages/test_account_groups.py:4332
+      coverage_note: >-
+        Нет прямой проверки, что поля в формах строк первой и последующей порций не содержат
+        зафиксированных значений, или что число при старом контракте снималось бы в момент нажатия.
 
   - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-11-PLAN.md
     index: 1
@@ -263,6 +373,28 @@ rows:
       настройки от предка списка расширило бы состав данных запроса на соседние формы, включая
       тумблер.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Параметр включения полей не наследуется с предка списка к форме тумблера и другим соседним
+        формам.
+      search: >-
+        Прямая ссылка задачи 1. Поиск `rg -ni
+        'hx-include|include_selector|include.*(inherit|ancestor)|group-list-sentinel'
+        tests/test_pages/test_account_groups.py tests/test_templates/test_htmx_markup_gates.py
+        tests/test_templates/test_components.py`.
+      finding: >-
+        Правило утверждает ноль `hx-include` в HTML короткого и крупного списков после замены
+        счётчика ключом. Это поймало бы атрибут на предке внутри проверенных страниц. Подстановка
+        `hx-include` отдельно проверяет распознавание селекторов по ID и достижимость узла, а
+        остальная работа наследования htmx остаётся за пределами ASGI.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_account_groups.py::test_no_declared_include_selector_names_an_id_the_document_lacks
+      sites:
+        - tests/test_pages/test_account_groups.py:3758
+      coverage_note: >-
+        Нет наблюдения тела запроса тумблера в браузере при наследовании и отдельного отрицательного
+        утверждения для фрагмента последующей порции.
 
   - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-11-PLAN.md
     index: 2
@@ -273,6 +405,32 @@ rows:
       В htmx-ответе четвёртый OOB-узел зависит от наличия вычисленного смещения. Дополнительная
       ветка по факту удаления создала бы различимый ответ при тех же входных данных.
     class: product-invariant
+    evidence:
+      behavior: >-
+        При прежнем контракте четвёртый OOB-узел зависит только от наличия вычисленного смещения.
+        Структура ответа не выдаёт факт фактического удаления.
+      search: >-
+        Прямые ссылки 09-11, задача 3. Поиск `rg -n
+        'delete_response_repairs_the_sentinel|delete_response_never_carries|rendered_rows|indistinguishable_for_a_foreign|repeated_delete_is_harmless'
+        tests/test_pages/test_account_groups.py tests/test_templates/test_htmx_markup_gates.py`.
+      finding: >-
+        Преемник проверки сентинела подаёт пустое тело и прежнее поле и требует три OOB-узла без
+        курсора. Для непустой выдачи правило повторов сравнивает фрагменты первого и повторных
+        удалений. Правило чужой и отсутствующей группы сверяет 200, `HX-Location` и тело с
+        нормализацией двух идентификаторов из пути. Тесты держат наблюдаемую неотличимость на
+        выбранных фрагментных запросах.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_account_groups.py::test_the_delete_response_never_carries_a_scroll_cursor
+        - tests/test_pages/test_account_groups.py::test_repeated_delete_is_harmless_over_htmx
+        - tests/test_pages/test_account_groups.py::test_the_delete_response_is_indistinguishable_for_a_foreign_and_a_missing_group
+      sites:
+        - tests/test_pages/test_account_groups.py:2911
+        - tests/test_pages/test_account_groups.py:1359
+        - tests/test_pages/test_account_groups.py:3167
+      coverage_note: >-
+        Ветка отправки четвёртого узла при наличии смещения снята в 09-13. Положительная половина
+        исторического условия и отсутствие самой ветки в шаблоне текущими правилами не проверяются.
 
   - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-11-PLAN.md
     index: 3
@@ -284,6 +442,37 @@ rows:
       уровне страницы. Уникальность блока сохраняет единый видимый результат при обновлении порции
       или удалении.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Три состояния пустой выдачи различаются на странице, а фрагмент не создаёт вторую копию
+        пустого состояния.
+      search: >-
+        Поиск `rg -ni
+        'empty_state|last_group_goes_to_location|last_matched_row|empty_state.*(instantiated|fragment)'
+        tests/test_pages/test_account_groups.py
+        tests/test_templates/test_confirmation_panel_invariants.py`. Проверены тесты страницы и
+        переходов удаления.
+      finding: >-
+        Раздельные GET по несинхронизированному, опустевшему и отфильтрованному аккаунтам отличают
+        три сообщения. При удалении последней группы или последнего совпадения htmx получает 204 с
+        пустым телом и `HX-Location`, для поиска с сохранением фильтра. Найденный статический запрет
+        второго экземпляра во фрагменте разбирает шаблоны редактора расписаний.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_account_groups.py::test_empty_state_before_the_first_sync
+        - tests/test_pages/test_account_groups.py::test_empty_state_after_all_groups_were_deleted
+        - tests/test_pages/test_account_groups.py::test_empty_state_when_the_search_matched_nothing
+        - tests/test_pages/test_account_groups.py::test_last_group_goes_to_location
+        - tests/test_pages/test_account_groups.py::test_deleting_the_last_matched_row_lands_on_the_empty_state
+      sites:
+        - tests/test_pages/test_account_groups.py:1885
+        - tests/test_pages/test_account_groups.py:1898
+        - tests/test_pages/test_account_groups.py:1957
+        - tests/test_pages/test_account_groups.py:1579
+        - tests/test_pages/test_account_groups.py:3315
+      coverage_note: >-
+        Нет прямого подсчёта экземпляров на странице групп и обхода всех её шаблонов фрагментов на
+        повторный экземпляр пустого состояния.
 
   - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-11-PLAN.md
     index: 4
@@ -418,6 +607,32 @@ rows:
       второго абсолютного числа без привязки к актуальному узлу оставило бы возможность применить
       устаревшее смещение и повторно показать строки.
     class: product-invariant
+    evidence:
+      behavior: >-
+        При наложении получения порции и удаления курсор не возвращается к ранее снятому абсолютному
+        числу. Остающиеся группы появляются ровно по одному разу.
+      search: >-
+        Задачи 1 и 3 называют `interleaved_portion_and_delete` и положительный контроль обратного
+        порядка. Поиск `rg -n
+        'after_id|interleaved_portion|reverse_order|delete_response_never_carries|rendered_rows'
+        tests/test_pages/test_account_groups.py`.
+      finding: >-
+        При посеве более двух порций два теста моделируют оба порядка ответов и проверяют отсутствие
+        дублей и полноту оставшихся идентификаторов. В прямом порядке первая дочитанная строка ещё
+        не была на экране. Другие правила связывают `after_id` с последней отданной группой и
+        требуют отсутствия узла починки даже при подаче старого абсолютного поля. Действие htmx
+        здесь моделируется списком и адресом дочитывания.
+      disposition: enforced
+      rules:
+        - tests/test_pages/test_account_groups.py::test_an_interleaved_portion_and_delete_never_double_a_row
+        - tests/test_pages/test_account_groups.py::test_control_positive_the_reverse_order_keeps_the_document_whole
+        - tests/test_pages/test_account_groups.py::test_page_shows_thirty_rows_and_a_sentinel
+        - tests/test_pages/test_account_groups.py::test_the_delete_response_never_carries_a_scroll_cursor
+      sites:
+        - tests/test_pages/test_account_groups.py:4332
+        - tests/test_pages/test_account_groups.py:4467
+        - tests/test_pages/test_account_groups.py:809
+        - tests/test_pages/test_account_groups.py:2911
 
   - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-13-PLAN.md
     index: 1
@@ -461,6 +676,32 @@ rows:
       выдавать исход операции структурой OOB. D-04-A сопоставляет удалённую, чужую, отсутствующую и
       уже удалённую группу.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Наличие OOB-узла во фрагменте ответа не раскрывает, действительно ли удалена группа.
+      search: >-
+        По прямому отбору 09-13 `indistinguishable|repeated_delete|no_op_delete` и `rg -n
+        'hx-swap-oob|header_counts_its_own_nodes|delete_response_never_carries'
+        tests/test_pages/test_account_groups.py tests/test_templates/test_htmx_markup_gates.py`.
+      finding: >-
+        При достижении 200 и непустой выдаче тест повторного удаления проверяет равенство тел,
+        статусов и `HX-Location` первого и повторных запросов. Тест чужой и отсутствующей группы
+        сравнивает те же наблюдаемые величины после нормализации двух якорей из пути. Тест холостого
+        удаления дополнительно фиксирует три OOB-узла; структурный счёт в шапке лишь сверяет
+        документацию с тегами.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_account_groups.py::test_repeated_delete_is_harmless_over_htmx
+        - tests/test_pages/test_account_groups.py::test_the_delete_response_is_indistinguishable_for_a_foreign_and_a_missing_group
+        - tests/test_pages/test_account_groups.py::test_a_no_op_delete_does_not_double_a_row
+      sites:
+        - tests/test_pages/test_account_groups.py:1359
+        - tests/test_pages/test_account_groups.py:3167
+        - tests/test_pages/test_account_groups.py:2808
+      coverage_note: >-
+        Нет правила на отсутствие самого условия по результату удаления в шаблоне. Сравнения
+        фрагментов охватывают названные посевы и не утверждают один набор узлов для всех режимов
+        выдачи.
 
   - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-13-PLAN.md
     index: 5
@@ -522,6 +763,34 @@ rows:
       Холостой путь может оставить именованное расхождение в консоли. Узлы снятия строки и панели
       всё равно приходят для обоих исходов, иначе тело ответа станет различать результат удаления.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Фрагмент удаления привозит оба узла снятия, строки и панели, также на холостом пути.
+        Снижение шума консоли не должно делать результат действия наблюдаемым по этим узлам.
+      search: >-
+        Задачи 2 и 3 называют проверки неотличимости и `idle_delete_path_really_ships`. Поиск `rg -n
+        'idle_delete_path|OOB_TARGET_EXCEPTIONS|repeated_delete_is_harmless|indistinguishable_for_a_foreign|delete_response_never_carries'
+        tests/test_pages/test_account_groups.py`.
+      finding: >-
+        Тест с чужой группой требует настоящий фрагмент 200 и равенство множества целей,
+        отсутствующих в текущем документе, записям для удаления группы, то есть обоим узлам снятия.
+        На успешном удалении правило о курсоре проверяет наличие обоих ID. Цепочка сравнений пар
+        чужая/отсутствующая и первая/повторная отправка контролирует тела в этих условиях. Проверки
+        видят серверный HTML, а не строки консоли htmx.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_account_groups.py::test_the_idle_delete_path_really_ships_the_recorded_nodes
+        - tests/test_pages/test_account_groups.py::test_the_delete_response_never_carries_a_scroll_cursor
+        - tests/test_pages/test_account_groups.py::test_repeated_delete_is_harmless_over_htmx
+        - tests/test_pages/test_account_groups.py::test_the_delete_response_is_indistinguishable_for_a_foreign_and_a_missing_group
+      sites:
+        - tests/test_pages/test_account_groups.py:5247
+        - tests/test_pages/test_account_groups.py:2911
+        - tests/test_pages/test_account_groups.py:1359
+        - tests/test_pages/test_account_groups.py:3167
+      coverage_note: >-
+        Нет статической проверки безусловности двух узлов во всех ветвях шаблона. Набор условий для
+        фрагмента ограничен проверенными посевами.
 
   - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-14-PLAN.md
     index: 1
@@ -616,6 +885,41 @@ rows:
       второго запроса остаётся у формы тумблера, а предикаты по группе, владельцу и аккаунту
       продолжают ограничивать обе мутации.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Повторный запрос изменения состояния безопасен, двойное нажатие сдерживает `this:drop`, а
+        обе мутации ограничены группой в указанном аккаунте её владельца.
+      search: >-
+        Возврат к прямым ссылкам 09-15, задача 1 и итог. Поиск `rg -n
+        'this:drop|CALLER_TOGGLE_CALL_TAIL|idempotent_on_a_repeated_post|does_not_trust_the_account_id|leaves_a_foreign_group|repeated_delete_is_harmless'
+        tests/test_templates/test_htmx_markup_gates.py tests/test_pages/test_account_groups.py`.
+      finding: >-
+        Два одинаковых POST тумблера оставляют то же состояние и количество записей. Удаление
+        подтверждает равные фрагменты на повторе и отсутствие удалённой группы в базе. Отдельные
+        тесты защищают группу другого владельца и группу соседнего аккаунта для обеих мутаций.
+        Отрицательный контроль селектора требует исходную строку `disabled_elt='', sync='this:drop'`
+        ровно один раз для подстановки, чем косвенно держит маркер в вызове.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_account_groups.py::test_the_toggle_is_idempotent_on_a_repeated_post
+        - tests/test_pages/test_account_groups.py::test_repeated_delete_is_harmless_over_htmx
+        - tests/test_pages/test_account_groups.py::test_toggle_does_not_trust_the_account_id_from_the_url
+        - tests/test_pages/test_account_groups.py::test_delete_does_not_trust_the_account_id_from_the_url
+        - tests/test_pages/test_account_groups.py::test_toggle_leaves_a_foreign_group_alone
+        - tests/test_pages/test_account_groups.py::test_delete_leaves_a_foreign_group_alone
+        - tests/test_templates/test_htmx_markup_gates.py::test_control_negative_a_submit_target_behind_a_self_removing_wrapper_reddens_the_gate
+      sites:
+        - tests/test_pages/test_account_groups.py:5730
+        - tests/test_pages/test_account_groups.py:1359
+        - tests/test_pages/test_account_groups.py:391
+        - tests/test_pages/test_account_groups.py:1294
+        - tests/test_pages/test_account_groups.py:370
+        - tests/test_pages/test_account_groups.py:1314
+        - tests/test_templates/test_htmx_markup_gates.py:7514
+      coverage_note: >-
+        Нет автоматического наблюдения двух быстрых событий в браузере и числа отправленных
+        запросов. Изоляция подтверждена поведением, формы SQL-предикатов в обоих обработчиках тесты
+        побуквенно не сверяют.
 
   - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md
     index: 1
@@ -629,6 +933,31 @@ rows:
       htmx-форма находится в панели.
     candidates: [owner-decision-reserved, product-invariant]
     recommendation: owner-decision-reserved
+    evidence:
+      behavior: >-
+        В контракте удаления триггер внутри строки — самостоятельный POST без `hx-post`. htmx
+        обслуживает отдельная форма в панели подтверждения.
+      search: >-
+        Задача 2 ссылается на поля обеих форм и POST без htmx. Поиск `rg -n
+        'delete_trigger_is_a_real_post_form|trigger_form_body|both_delete_forms|modal_linkage_keeps_the_triggers|RAW_POST_WITHOUT_HX_POST'
+        tests/test_pages/test_account_groups.py tests/test_templates/test_htmx_markup_gates.py`.
+      finding: >-
+        Правило связки включает `account_groups/includes/group_row.html#0` и требует для всех
+        триггеров класс `RAW_POST_WITHOUT_HX_POST`, для отдельной формы панели —
+        `RAW_POST_WITH_HX_POST`. Рендер проверяет настоящий `method=post` у триггера. Запрос с его
+        полями без htmx получает 302 с фильтром и удаляет группу. Это доказательство разделения
+        путей. Объём разовой правки 09-15 ограничивался одним полем.
+      disposition: enforced
+      rules:
+        - tests/test_templates/test_htmx_markup_gates.py::test_modal_linkage_count_i_trigger_forms_are_the_declared_eighteen
+        - tests/test_templates/test_htmx_markup_gates.py::test_modal_linkage_keeps_the_triggers_and_the_component_form_as_separate_places
+        - tests/test_pages/test_account_groups.py::test_delete_trigger_is_a_real_post_form
+        - tests/test_pages/test_account_groups.py::test_the_trigger_form_body_lands_on_the_filtered_listing
+      sites:
+        - tests/test_templates/test_htmx_markup_gates.py:9904
+        - tests/test_templates/test_htmx_markup_gates.py:10000
+        - tests/test_pages/test_account_groups.py:1751
+        - tests/test_pages/test_account_groups.py:5944
 
   - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md
     index: 2
@@ -643,6 +972,36 @@ rows:
       ответа на семействах отказов.
     candidates: [product-invariant, gate-integrity]
     recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Маршрут порции сохраняет общий выбор ответа: при отказе htmx получает переход в заголовке
+        без полного документа, а запрос без htmx получает 302.
+      search: >-
+        Прямые ссылки задачи 3, затем `rg -n
+        'portion_route_never_answers|partial_of_a_foreign_account|no_converted_handler_builds_its_own_redirect|_post_handlers'
+        tests/test_pages/test_account_groups.py tests/test_pages/test_htmx_gates.py`. Проверен
+        GET-декоратор самого `account_groups_partial`.
+      finding: >-
+        Пять сценариев проверяют отказ без сессии и при чужом аккаунте с htmx (204, `HX-Location`,
+        без целой страницы), обе базовые ветви (302, `Location`) и успешный htmx-фрагмент с
+        ожидаемыми строками. Заявленный G-2 собирает входы через `_declares_post` и не включает GET
+        `account_groups_partial`.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_account_groups.py::test_the_portion_route_never_answers_with_a_whole_document
+        - tests/test_pages/test_account_groups.py::test_the_portion_route_never_answers_a_foreign_account_with_a_document
+        - tests/test_pages/test_account_groups.py::test_the_portion_route_never_answers_a_request_without_htmx_with_a_fragment
+        - tests/test_pages/test_account_groups.py::test_partial_of_a_foreign_account_leaks_nothing
+        - tests/test_pages/test_account_groups.py::test_the_portion_route_never_answers_a_happy_request_with_a_redirect
+      sites:
+        - tests/test_pages/test_account_groups.py:6790
+        - tests/test_pages/test_account_groups.py:6823
+        - tests/test_pages/test_account_groups.py:6855
+        - tests/test_pages/test_account_groups.py:853
+        - tests/test_pages/test_account_groups.py:6878
+      coverage_note: >-
+        Поведенческие ответы закрыты для обеих названных ветвей. Отдельного структурного контроля
+        запрета собственного `RedirectResponse` в теле именно этого GET-маршрута нет.
 
   - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md
     index: 3
