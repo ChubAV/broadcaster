@@ -137,3 +137,5 @@ GSD validated ten JUnit reports replayed from the historical RED commits for pla
 | Gaps found | 0 |
 | Resolved | 0 |
 | Escalated | 0 |
+
+After the review repairs, the full run passed 6,597 tests, skipped 2, and found three failures in the money-perimeter scanner. The test-only scanner update covers worker-control delegation and registered publication sites. Its full 18-test module passed, including three added controls. The final union is 6,603 passing tests and 2 skipped. The targeted regression and tracking run passed 30 tests.
