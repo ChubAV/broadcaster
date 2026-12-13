@@ -915,6 +915,20 @@ async def create_payment(
             idempotency_key=idempotency_key,
         )
         raise PaymentCreationTimeout("ЮKassa не ответила вовремя") from timeout
+    except asyncio.CancelledError:
+        # Отмена во время ожидания SDK обходит except Exception. Освобождаем
+        # потолок намерений, прежде чем передать отмену вызывающему коду.
+        if reserved is not None:
+            reserved.status = STATUS_EXPIRED
+            await asyncio.shield(db.commit())
+        logger.error(
+            "payment_create_cancelled",
+            user_id=user_id,
+            kind=kind,
+            amount=price,
+            idempotency_key=idempotency_key,
+        )
+        raise
     except Exception as exc:
         # ОТКАЗ SDK ПОСЛЕ РЕЗЕРВА ГАСИТ СВОЮ ЖЕ СТРОКУ, А НЕ УДАЛЯЕТ ЕЁ.
         # `expired` выводит резерв из-под предиката индекса — значит следующая
