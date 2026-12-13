@@ -83,10 +83,12 @@ from __future__ import annotations
 
 import argparse
 import ast
+import fcntl
 import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 from collections import Counter
@@ -922,26 +924,49 @@ def _resolve_identity(
     return matches[0]
 
 
-def _definition_line(path: Path, name: str) -> int | None:
+def _definition_line(path: Path, name: str, *, strict_test: bool = False) -> int | None:
     """Строка первого определения функции `name` в файле — по дереву `ast`, а не по тексту."""
     try:
         source = path.read_text(encoding="utf-8")
     except (OSError, UnicodeError) as error:
         raise CensusError(f"`{path.name}` не читается: {error}") from error
-    return _definition_lines(path, source).get(name)
+    return _definition_lines(path, source, strict_test=strict_test).get(name)
 
 
 @lru_cache(maxsize=64)
-def _definition_lines(path: Path, source: str) -> dict[str, int]:
+def _definition_lines(path: Path, source: str, *, strict_test: bool = False) -> dict[str, int]:
     """Повторные ссылки из карточек используют разбор того же содержимого файла."""
     try:
         tree = ast.parse(source, filename=str(path))
     except SyntaxError as error:
         raise CensusError(f"`{path.name}` не разбирается `ast`: {error}") from error
+    if strict_test and not (path.name.startswith("test_") or path.name.endswith("_test.py")):
+        return {}
     lines: dict[str, int] = {}
-    for node in ast.walk(tree):
+    repeated = set()
+    for node in tree.body if strict_test else ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if node.name in lines:
+                repeated.add(node.name)
+            if strict_test and any(
+                ast.unparse(decorator.func if isinstance(decorator, ast.Call) else decorator)
+                in {"pytest.fixture", "fixture"} for decorator in node.decorator_list
+            ):
+                repeated.add(node.name)
             lines[node.name] = min(lines.get(node.name, node.lineno), node.lineno)
+    if strict_test:
+        for node in tree.body:
+            if isinstance(node, (ast.Assign, ast.AnnAssign)):
+                for target in node.targets if isinstance(node, ast.Assign) else [node.target]:
+                    if isinstance(target, ast.Name) and target.id == "__test__":
+                        if isinstance(node.value, ast.Constant) and node.value.value is False:
+                            return {}
+                    elif isinstance(target, ast.Attribute) and target.attr == "__test__":
+                        if isinstance(target.value, ast.Name):
+                            repeated.add(target.value.id)
+                    elif isinstance(target, ast.Name):
+                        repeated.add(target.id)
+        return {name: line for name, line in lines.items() if name not in repeated}
     return lines
 
 
@@ -954,7 +979,7 @@ def _rule_pairs(row: Mapping) -> list[tuple[str, str]]:
 
 
 def _measured_rules(
-    rules: list[str], recorded: list[tuple[str, str]], suite_root: Path
+    rules: list[str], recorded: list[tuple[str, str]], suite_root: Path, *, strict_test: bool = False,
 ) -> list[tuple[str, str]]:
     """Пары «имя, координата» по ссылкам `tests/…::имя`; каждое правило найдено деревом.
 
@@ -988,8 +1013,10 @@ def _measured_rules(
             raise CensusError(f"ссылка `{reference}`: файл правила должен оставаться внутри tests/")
         if not source.is_file():
             raise CensusError(f"ссылка `{reference}`: файла `{path}` в дереве суиты нет")
-        line = _definition_line(source, name)
+        line = _definition_line(source, name, strict_test=strict_test)
         if line is None:
+            if strict_test:
+                raise CensusError(f"`{reference}`: не найден однозначный тест уровня модуля pytest")
             raise CensusError(
                 f"правила `{name}` в `{path}` по разбору `ast` нет — объявление правила не есть "
                 f"правило"
@@ -1632,20 +1659,25 @@ def _review_text(fields: Mapping, field: str) -> str:
     return value
 
 
-def _read_review_owner(path: Path) -> dict:
-    owner = _read_review_yaml(path)
-    response = owner.get("response")
-    if isinstance(response, dict) and {"proposal_commit", "proposal_sha256"} & response.keys():
-        proposal_commit = _review_text(response, "proposal_commit")
-        if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", proposal_commit):
-            raise CensusError(f"{path.name}: неверный `proposal_commit`")
-        try:
-            proposal, heading, _ = path.read_bytes().partition(b"\nresponse:")
-        except OSError as error:
-            raise CensusError(f"{path.name}: {error}") from error
-        if not heading or hashlib.sha256(proposal + b"\n").hexdigest() != response.get("proposal_sha256"):
-            raise CensusError(f"{path.name}: `proposal_sha256` расходится с байтами исходного предложения")
-    return owner
+def _verify_owner_proposal(root: Path, response: Mapping) -> None:
+    relative = Path(REVIEW_PHASE_DIR) / OWNER_FILENAME
+    commit = _review_text(response, "proposal_commit")
+    if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", commit):
+        raise CensusError(f"{OWNER_FILENAME}: неверный `proposal_commit`")
+    digest = _review_text(response, "proposal_sha256")
+    try:
+        proposal, heading, _ = (root / relative).read_bytes().partition(b"\nresponse:")
+        committed = subprocess.run(
+            ["git", "show", f"{commit}^{{commit}}:{relative.as_posix()}"],
+            cwd=root, capture_output=True, check=False,
+        )
+    except OSError as error:
+        raise CensusError(f"{OWNER_FILENAME}: {error}") from error
+    proposal += b"\n"
+    if not heading or hashlib.sha256(proposal).hexdigest() != digest:
+        raise CensusError(f"{OWNER_FILENAME}: `proposal_sha256` расходится с байтами исходного предложения")
+    if committed.returncode or committed.stdout != proposal:
+        raise CensusError(f"{OWNER_FILENAME}: исходное предложение не совпадает с `proposal_commit`")
 
 
 def _review_context(root: Path, logical_path: str, context: str) -> None:
@@ -1708,7 +1740,14 @@ def _review_card(
         raise CensusError("`recommendation` должна называть один из `candidates`")
 
 
-def _review_evidence(root: Path, evidence: object) -> None:
+def _evidence_rule_pairs(evidence: Mapping) -> list[tuple[str, str]]:
+    return [(rule.rpartition(RULE_REFERENCE_SEPARATOR)[2], site)
+            for rule, site in zip(evidence.get("rules", []), evidence.get("sites", []), strict=True)]
+
+
+def _review_evidence(
+    root: Path, evidence: object, recorded: list[tuple[str, str]] | None = None,
+) -> None:
     """Проверить форму замера и снять текущие координаты названных правил."""
     if not isinstance(evidence, dict):
         raise CensusError("`evidence` должно быть отображением с результатом поиска")
@@ -1747,7 +1786,7 @@ def _review_evidence(root: Path, evidence: object) -> None:
             raise CensusError(f"`rules`: невозможно прочитать ссылку `{reference}`") from error
         if ".." in source.parts or not within_suite:
             raise CensusError(f"`rules`: ссылка `{reference}` должна оставаться внутри tests/")
-    sites = [site for _, site in _measured_rules(rules, [], suite_root)]
+    sites = [site for _, site in _measured_rules(rules, recorded or [], suite_root, strict_test=True)]
     if evidence.get("sites") != sites:
         raise CensusError(f"`sites`: ожидаются координаты правил по порядку: {sites}")
 
@@ -1783,7 +1822,7 @@ def _review_batch(
             _review_card(root, row, expected[identity], registry[identity])
             needs_proof = "candidates" in row or row.get("class") == PRODUCT_INVARIANT
             if "evidence" in row or (require_evidence and needs_proof):
-                _review_evidence(root, row.get("evidence"))
+                _review_evidence(root, row.get("evidence"), _rule_pairs(registry[identity]))
         except CensusError as error:
             raise CensusError(f"{path.name}: {identity}: {error}") from error
         cards[identity] = row
@@ -1879,9 +1918,8 @@ def _review_cases(
                 raise CensusError("`recommendation` должна называть один из `candidates`")
             _review_text(group, "rationale")
             behavior = _review_text(group, "behavior")
-            evidence = group.get("evidence")
-            _review_evidence(root, evidence)
-            if evidence["behavior"] != behavior:
+            evidence = _review_mapping(group.get("evidence"), "evidence")
+            if evidence.get("behavior") != behavior:
                 raise CensusError("`behavior` должно совпадать с поведением в `evidence`")
             for member_value in members:
                 member = _review_mapping(member_value, "members")
@@ -1902,6 +1940,7 @@ def _review_cases(
                 for field in GROUP_COVERAGE_FIELDS:
                     if evidence.get(field) != card["evidence"].get(field):
                         raise CensusError(f"{key}: `evidence.{field}` не совпадает с карточкой")
+                _review_evidence(root, evidence, _evidence_rule_pairs(card["evidence"]))
                 seen.add(key)
             if resolved:
                 keys = ", ".join(member["key"] for member in members)
@@ -2014,7 +2053,7 @@ def _scoped_decisions(
             raise CensusError(f"{scope}/{name}: неизвестный или повторный класс")
         by_scope_class[scope, name] = decision
 
-    if not allow_seeded or phases_by_scope:
+    if not allow_seeded:
         if missing := sorted(rows_by_phase.keys() - phase_to_scope.keys()):
             raise CensusError(f"фазы без области решения: {', '.join(missing)}")
     if any(scope == HISTORIC_PHASE for scope, _ in by_scope_class) or (
@@ -2025,6 +2064,10 @@ def _scoped_decisions(
         if scope != HISTORIC_PHASE and (unknown := sorted(set(phases) - rows_by_phase.keys())):
             raise CensusError(f"{scope}: лишние фазы в `scope_phases`: {', '.join(unknown)}")
         rows = [row for phase in phases for row in rows_by_phase.get(phase, ())]
+        if allow_seeded and scope != HISTORIC_PHASE:
+            rows = [row for row in rows if not (
+                row.get("class") == SEED_CLASS and row.get("disposition") == SEED_DISPOSITION
+            )]
         for row in rows:
             klass = row.get("class")
             if not isinstance(klass, str) or klass not in PROHIBITION_CLASSES:
@@ -2052,7 +2095,9 @@ def _scoped_decisions(
     return phase_to_scope, by_scope_class
 
 
-def _review_owner_rows(root: Path, decision: Mapping, cards: Mapping[str, dict]) -> None:
+def _review_owner_rows(
+    root: Path, decision: Mapping, cards: Mapping[str, dict], registry: Mapping[str, dict],
+) -> None:
     name = decision["class"]
     branch = decision["branch"]
     if branch == PERMIT_CLASS_BRANCH:
@@ -2069,7 +2114,7 @@ def _review_owner_rows(root: Path, decision: Mapping, cards: Mapping[str, dict])
         raise CensusError(f"{name}: `rows` не совпадает с составом класса: {', '.join(changed)}")
     for key, evidence in rows.items():
         try:
-            _review_evidence(root, evidence)
+            _review_evidence(root, evidence, _rule_pairs(registry.get(key, {})))
             if name == PRODUCT_INVARIANT:
                 measured = cards[key]["evidence"]
                 for field in GROUP_COVERAGE_FIELDS:
@@ -2086,6 +2131,7 @@ def _review_owner_response(
     document: Mapping,
     offers: Mapping[str, dict],
     by_class: Mapping[str, dict[str, dict]],
+    registry: Mapping[str, dict],
 ) -> dict[str, dict]:
     response = _review_answer(document.get("response"), "response")
     if "version" in document or "version" in response:
@@ -2098,7 +2144,7 @@ def _review_owner_response(
         _review_text(decision, "basis")
         if unknown := sorted(decision.keys() - {"class", "branch", "basis", "work_addressee", "rows"}):
             raise CensusError(f"{name}: недопустимые поля `decisions`: {unknown}")
-        _review_owner_rows(root, decision, by_class[name])
+        _review_owner_rows(root, decision, by_class[name], registry)
         if branch != offers[name]["proposal"]:
             changed_branches[name] = branch
 
@@ -2135,6 +2181,7 @@ def _review_owner(
     document: Mapping,
     *,
     approved: bool,
+    registry: Mapping[ProhibitionIdentity, dict],
 ) -> dict[str, dict]:
     """Сверить предложение и, для approved, отдельное подтверждение каждой ветви."""
     snapshot = _review_mapping(document.get("snapshot"), "snapshot")
@@ -2172,7 +2219,11 @@ def _review_owner(
             if example.get(field) != current[key][field]:
                 raise CensusError(f"{name}: `example.{field}` не совпадает с карточкой {key}")
     if approved:
-        return _review_owner_response(root, document, offers, by_class)
+        decisions = _review_owner_response(
+            root, document, offers, by_class, {str(identity): row for identity, row in registry.items()},
+        )
+        _review_confirmation(root, document, decisions)
+        return decisions
     return offers
 
 
@@ -2200,8 +2251,7 @@ def _review_approved(
     cards = _review_union(root, _review_snapshot(records, owner), registry)
     disputes = _read_review_yaml(root / REVIEW_PHASE_DIR / DISPUTES_FILENAME)
     classes = _review_cases(root, cards, disputes, resolved=True)
-    decisions = _review_owner(root, cards, classes, owner, approved=True)
-    _review_confirmation(owner, decisions)
+    decisions = _review_owner(root, cards, classes, owner, approved=True, registry=registry)
     return cards, classes, decisions
 
 
@@ -2244,7 +2294,7 @@ def _review_additions(
         try:
             _review_card(root, row, expected[identity], registry[identity])
             if "evidence" in row or "candidates" in row or row.get("class") == PRODUCT_INVARIANT:
-                _review_evidence(root, row.get("evidence"))
+                _review_evidence(root, row.get("evidence"), _rule_pairs(registry[identity]))
         except CensusError as error:
             raise CensusError(f"{path.name}: {identity}: {error}") from error
         cards[identity] = row
@@ -2266,31 +2316,41 @@ def _review_additions(
     return cards, classes
 
 
-def _review_confirmation(owner: Mapping, decisions: Mapping[str, dict]) -> None:
-    """Сличить дословный ответ с вариантом confirm, когда вариант есть в вопросе."""
+def _review_confirmation(root: Path, owner: Mapping, decisions: Mapping[str, dict]) -> None:
+    """Сличить дословный ответ с зафиксированным предложением и всеми исключениями."""
     question = owner["question"]
     response = owner["response"]
     for exception in response["exceptions"]:
         name = exception["class"]
         if "keys" in exception and set(exception["keys"]) != decisions[name]["rows"].keys():
             raise CensusError(f"{name}: исключение охватывает часть класса, требуется уточнение по 23-14")
-    confirmation = re.search(r"^\s*- `confirm` — «([^»]+)»", question, re.MULTILINE)
-    if confirmation is None:
-        return
+    confirmations = re.findall(r"^[ \t]*- `confirm` — «([^»\n]+)»", question, re.MULTILINE)
+    if len(confirmations) != 1 or _review_text(owner, "version") not in confirmations[0]:
+        raise CensusError("в исходном вопросе нужен один вариант confirm с версией 23-14")
+    confirmation = confirmations[0]
     quote = response["quote"]
-    if quote != confirmation[1]:
-        for exception in response["exceptions"]:
+    exceptions = response["exceptions"]
+    if exceptions:
+        lines = [line.strip() for line in quote.splitlines() if line.strip()]
+        explicit = {f"Подтверждаю остальные предложения {owner['version']}.", "Остальные предложения подтверждаю."}
+        expected = []
+        for exception in exceptions:
             name, branch = exception["class"], exception["branch"]
-            if name not in quote or branch not in quote:
-                raise CensusError(f"{name}: исключение {branch} расходится с response.quote (23-14)")
-        if not response["exceptions"]:
-            raise CensusError("response.quote не совпадает с вариантом confirm (23-14)")
-        return
-    if response["exceptions"]:
-        raise CensusError("response.quote подтверждает все предложения, записаны исключения (23-14)")
+            addressee = decisions[name].get("work_addressee")
+            line = f"{name}: {branch}."
+            if addressee:
+                line += f" Адресат: {addressee.rstrip('.')}."
+            expected.append(line)
+        if not lines or lines[0] not in explicit or Counter(lines[1:]) != Counter(expected):
+            raise CensusError("response.quote требует явного согласия с остальными предложениями и точных решений по исключениям")
+    elif quote != confirmation:
+        raise CensusError("response.quote не совпадает с вариантом confirm (23-14)")
     addressee = re.search(r"Предлагаемый адресат этой работы — ([^.]+)\.", question)
-    if addressee and decisions[PRODUCT_INVARIANT].get("work_addressee") != addressee[1]:
+    if addressee and all(item["class"] != PRODUCT_INVARIANT for item in exceptions) and (
+        decisions[PRODUCT_INVARIANT].get("work_addressee") != addressee[1]
+    ):
         raise CensusError("product-invariant: work_addressee расходится с вопросом владельцу (23-14)")
+    _verify_owner_proposal(root, response)
 
 
 def _preview_row(
@@ -2318,7 +2378,7 @@ def _preview_row(
         raise CensusError("тест переписи не подтверждает поведение продукта (D-08)")
     row.update(_coverage_fields(
         record.identity, disposition, evidence["rules"], evidence.get(COVERAGE_NOTE_FIELD),
-        [], root / SUITE_PREFIX.rstrip("/"),
+        _evidence_rule_pairs(evidence), root / SUITE_PREFIX.rstrip("/"),
     ))
     if row[RULE_SITE_FIELD] != RULE_SEPARATOR.join(evidence["sites"]):
         raise CensusError("измеренные координаты правил изменились")
@@ -2375,7 +2435,7 @@ def _review_preview_with_cards(
     registry = _registry_rows(document)
     if problems := _agreement_problems(records, document, registry):
         raise CensusError("расхождение переписи с реестром:\n" + "\n".join(problems))
-    owner = _read_review_owner(root / REVIEW_PHASE_DIR / OWNER_FILENAME)
+    owner = _read_review_yaml(root / REVIEW_PHASE_DIR / OWNER_FILENAME)
     original, original_classes, decisions = _review_approved(root, records, registry, owner)
     additions, new_classes = _review_additions(root, records, registry, owner, original, decisions)
     cards = original | additions
@@ -2414,10 +2474,20 @@ def _review_preview_with_cards(
     historical = [decision for decision in saved if not decision.keys() & DECISION_SCOPE_FIELDS]
     scoped = _preview_decisions(owner, decisions, original_classes, list(updated.values()))
     if len(historical) != len(saved):
-        _, table = _scoped_decisions(document)
+        pending = {
+            record.identity for record in records
+            if record.identity in additions and registry[record.identity] == registry_row(record)
+        }
+        applied = {
+            identity: row for identity, row in registry.items() if identity not in pending
+        }
+        _, table = _scoped_decisions({**document, "rows": list(applied.values())})
+        applied_decisions = _preview_decisions(owner, decisions, original_classes, [
+            row for identity, row in updated.items() if identity not in pending
+        ])
         expected_decisions = {
             (REVIEW_SCOPE_ID, entry.get(PERMIT_SCOPE_FIELD, entry.get(DECISION_SCOPE_FIELD))): entry
-            for entry in scoped
+            for entry in applied_decisions
         }
         if {key: entry for key, entry in table.items() if key[0] != HISTORIC_PHASE} != expected_decisions:
             raise CensusError("class_decisions расходится с подтверждённым ответом или дополнениями")
@@ -2507,7 +2577,7 @@ def _validate_rule_sites(row: Mapping, suite: Path) -> None:
         references.append(f"{path}{RULE_REFERENCE_SEPARATOR}{name}")
     try:
         # Координата относится ко дню замера. AST подтверждает имя и файл правила.
-        _measured_rules(references, [], suite)
+        _measured_rules(references, [], suite, strict_test=row.get("phase") != HISTORIC_PHASE)
     except CensusError as error:
         raise CensusError(f"`rule_name` / `rule_site`: {error}") from error
 
@@ -2831,10 +2901,10 @@ _MD_HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+([^\n]+)", re.MULTILINE)
 _MD_HIDDEN = re.compile(
     r"^ {0,3}(?P<fence>(?P<backtick>`{3,})|~{3,})[^\n]*\n.*?"
     r"(?:^ {0,3}(?P=fence)(?(backtick)`*|~*)[ \t]*$|\Z)"
-    r"|<!--.*?(?:-->|\Z)"
-    r"|<(?P<html>pre|script|style|textarea|div|details|table)\b.*?(?:</(?P=html)\s*>|\Z)",
+    r"|<!--.*?(?:-->|\Z)",
     re.MULTILINE | re.DOTALL | re.IGNORECASE,
 )
+_MD_RAW_HTML = re.compile(r"^ {0,3}<(?:/?[a-z][a-z0-9-]*(?:[ \t/>]|$)|[!?])", re.MULTILINE | re.IGNORECASE)
 
 
 def _review_file(path: Path) -> str:
@@ -2846,7 +2916,10 @@ def _review_file(path: Path) -> str:
 
 def _markdown_body(text: str) -> str:
     _, lines = _split_frontmatter(text)
-    return _MD_HIDDEN.sub(lambda match: "\n" * match[0].count("\n"), "\n".join(lines))
+    body = _MD_HIDDEN.sub(lambda match: "\n" * match[0].count("\n"), "\n".join(lines))
+    if _MD_RAW_HTML.search(body):
+        raise CensusError("отчёт использует обычные блоки Markdown без сырого HTML")
+    return body
 
 
 def _review_fields(section: str, expected: Mapping, *, prefix: str = "") -> None:
@@ -2909,7 +2982,10 @@ def _review_gaps(
         )
     }
     counts = Counter(row["disposition"] for _, row in expected.values())
-    report = _markdown_body(_review_file(report_path))
+    try:
+        report = _markdown_body(_review_file(report_path))
+    except CensusError as error:
+        raise CensusError(f"{report_path}: {error}") from error
     registry_path = root / REGISTRY_RELATIVE_PATH
     registry_tree = yaml.compose(_review_file(registry_path), Loader=yaml.SafeLoader)
     coordinates = {
@@ -2983,10 +3059,10 @@ def _review_handoff(path: Path) -> bytes:
 def _review_final(root: Path, counts: Mapping[str, int]) -> None:
     phase_dir = root / REVIEW_PHASE_DIR
     verification = phase_dir / VERIFICATION_FILENAME
-    body = _markdown_body(_review_file(verification))
-    headings = list(_MD_HEADING.finditer(body))
-    sections = [heading for heading in headings if re.match(r"CENS-03(?:$|[ \t:—])", heading[2])]
     try:
+        body = _markdown_body(_review_file(verification))
+        headings = list(_MD_HEADING.finditer(body))
+        sections = [heading for heading in headings if re.match(r"CENS-03(?:$|[ \t:—])", heading[2])]
         if len(sections) != 1:
             raise CensusError("ожидается один раздел CENS-03")
         [heading] = sections
@@ -2995,7 +3071,8 @@ def _review_final(root: Path, counts: Mapping[str, int]) -> None:
             if item.start() > heading.start() and len(item[1]) <= len(heading[1])
         ), len(body))
         section = body[heading.end():end]
-        pattern = rf"^ {{0,3}}(?:- )?{re.escape(GAPS_LINK)}[ \t]*$"
+        link = re.escape(GAPS_LINK)
+        pattern = rf"(?:^ {{0,3}}- {link}[ \t]*$|(?:\A|\n[ \t]*\n) {{0,3}}{link}[ \t]*(?=\Z|\n[ \t]*(?:\n|\Z)))"
         # Принимаем ссылку в самом разделе, до вложенных заголовков и примеров.
         main_section = _MD_HEADING.split(section, maxsplit=1)[0]
         if len(re.findall(pattern, main_section, re.MULTILINE)) != 1:
@@ -3050,7 +3127,7 @@ def _review(root: Path, batch_id: str, *, require_evidence: bool = False) -> int
     if problems := _agreement_problems(records, document, registry):
         raise CensusError("расхождение переписи с реестром:\n" + "\n".join(problems))
     owner_path = root / REVIEW_PHASE_DIR / OWNER_FILENAME
-    owner = _read_review_owner(owner_path) if owner_path.is_file() else None
+    owner = _read_review_yaml(owner_path) if owner_path.is_file() else None
     if batch_id == "additions":
         if owner is None:
             raise CensusError(f"{OWNER_FILENAME}: отсутствует исходный ответ")
@@ -3073,10 +3150,8 @@ def _review(root: Path, batch_id: str, *, require_evidence: bool = False) -> int
             classes = _review_cases(root, cards, disputes, resolved=batch_id != "cases")
         if batch_id in {"offer", "approved"}:
             if owner is None:
-                owner = _read_review_owner(owner_path)
-            table = _review_owner(root, cards, classes, owner, approved=batch_id == "approved")
-            if batch_id == "approved":
-                _review_confirmation(owner, table)
+                owner = _read_review_yaml(owner_path)
+            table = _review_owner(root, cards, classes, owner, approved=batch_id == "approved", registry=registry)
             print(f"СВЕРЕНО --review {batch_id}: записей {len(cards)}, классов {len(table)}")
             return 0
         print(f"СВЕРЕНО --review {batch_id}: записей {len(cards)}, спорных {disputed}")
@@ -3308,6 +3383,22 @@ def _reconcile(root: Path) -> int:
     return 0
 
 
+def _lock_registry_write(root: Path, writer, *args) -> int:
+    """Сериализовать CLI-писателей по стабильному каталогу, который переживает os.replace."""
+    directory = (root / REGISTRY_RELATIVE_PATH).parent.resolve()
+    try:
+        fd = os.open(directory, os.O_RDONLY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            return writer(root, *args)
+        finally:
+            os.close(fd)
+    except BrokenPipeError:
+        raise
+    except OSError as error:
+        raise CensusError(f"запись реестра: {error}") from error
+
+
 def _seed(root: Path) -> int:
     path = root / REGISTRY_RELATIVE_PATH
     existing = load_registry(path) if path.exists() else None
@@ -3473,11 +3564,11 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--record требует --disposition")
     try:
         if arguments.record is not None:
-            return _record(TREE_ROOT, arguments)
+            return _lock_registry_write(TREE_ROOT, _record, arguments)
         if arguments.check:
             return _check(TREE_ROOT)
         if arguments.apply_review:
-            return _apply_review(TREE_ROOT)
+            return _lock_registry_write(TREE_ROOT, _apply_review)
         if arguments.review is not None:
             return _review(TREE_ROOT, arguments.review, require_evidence=arguments.evidence)
         if arguments.list:
@@ -3488,7 +3579,7 @@ def main(argv: list[str] | None = None) -> int:
             return _reconcile(TREE_ROOT)
         if arguments.draft_classes:
             return _draft(TREE_ROOT)
-        return _seed(TREE_ROOT)
+        return _lock_registry_write(TREE_ROOT, _seed)
     except CensusError as error:
         print(f"ОТКАЗ: {error}", file=sys.stderr)
         return 1

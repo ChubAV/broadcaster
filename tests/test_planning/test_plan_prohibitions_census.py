@@ -128,6 +128,7 @@ import copy
 import hashlib
 import json
 import re
+import subprocess
 from collections import Counter
 from functools import lru_cache
 from pathlib import Path
@@ -4288,6 +4289,22 @@ def _cens_test_answer():
     }
 
 
+def _cens_bind_proposal(path, owner, response):
+    root = path.parents[len(Path(tool.REVIEW_PHASE_DIR).parts)]
+    git = ["git", "-C", str(root)]
+    if not (root / ".git").exists():
+        subprocess.run([*git, "init", "--quiet", "--template="], check=True)
+    _write_cens_review_document(path, owner)
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    subprocess.run([*git, "add", "--", path.relative_to(root)], check=True)
+    subprocess.run([
+        *git, "-c", "user.name=Census fixture", "-c", "user.email=census@example.test",
+        "-c", "commit.gpgsign=false", "commit", "--quiet", "--allow-empty", "-m", "Freeze fixture proposal",
+    ], check=True)
+    commit = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
+    return {**response, "proposal_commit": commit, "proposal_sha256": digest}
+
+
 def test_cens_disputes(cens_review_union, tmp_path, capsys):
     phase_dir, rows, _ = cens_review_union
     path = phase_dir / "23-DISPUTES.yaml"
@@ -4436,7 +4453,7 @@ def test_cens_owner(cens_review_union, tmp_path, capsys):
     owner = {
         "snapshot": snapshot,
         "offer": proposals,
-        "question": "Синтетический вопрос по всем классам.",
+        "question": "Синтетический вопрос по всем классам.\n- `confirm` — «Подтверждаю все предложения fixture-v1».",
         "version": "fixture-v1",
     }
     _write_cens_review_document(owner_path, owner)
@@ -4511,13 +4528,18 @@ def test_cens_owner(cens_review_union, tmp_path, capsys):
     exception = {"class": "plan-file-scope", "branch": REQUIRE_ENFORCEMENT_BRANCH, "keys": [process_key]}
     response = {
         **_cens_test_answer(),
+        "quote": "Остальные предложения подтверждаю.\n"
+        "plan-file-scope: require-enforcement. Адресат: Адресат временной проверки.",
         "version": owner["version"],
         "decisions": decisions,
         "exceptions": [exception],
     }
+    response = _cens_bind_proposal(owner_path, owner, response)
     for overrides, diagnostic in (
         ({"source": ""}, "source"),
         ({"quote": ""}, "quote"),
+        ({"quote": "Не подтверждаю plan-file-scope: require-enforcement."}, "response.quote"),
+        ({"proposal_commit": "a" * 40}, "proposal_commit"),
         ({"version": "fixture-v0"}, "version"),
         ({"decisions": decisions[:-1]}, "work-owned-elsewhere"),
         ({"decisions": [*decisions, decisions[0]]}, "дважды"),
@@ -4673,6 +4695,18 @@ def test_cens_evidence(cens_review, tmp_path, capsys):
     assert "СВЕРЕНО --review 01 --evidence" in output.out
     assert "записей 2, спорных 0, с evidence 1" in output.out
 
+    sample = suite / "test_sample.py"
+    original_sample = sample.read_text(encoding="utf-8")
+    for source in (
+        "def helper():\n    " + original_sample.replace("\n", "\n    "),
+        original_sample + "\ndef test_first():\n    pass\n",
+        original_sample + "\ntest_first.__test__ = False\n",
+    ):
+        sample.write_text(source, encoding="utf-8")
+        assert tool.main(arguments) == 1
+        assert "test_first" in capsys.readouterr().err
+    sample.write_text(original_sample, encoding="utf-8")
+
     partial = {
         **evidence,
         "disposition": "partially-enforced",
@@ -4767,23 +4801,28 @@ def _cens_approved_packet(phase_dir, *, groups=(), overrides=None):
             decision["work_addressee"] = "Адресат временной проверки."
         decision.update((overrides or {}).get(name, {}))
         decisions.append(decision)
+    confirmation = "Подтверждаю все предложения fixture-v1"
     owner = {
         "snapshot": snapshot,
         "offer": offer,
-        "question": "Синтетический вопрос по всем классам.",
+        "question": f"Синтетический вопрос по всем классам.\n- `confirm` — «{confirmation}».",
         "version": "fixture-v1",
-        "response": {
-            **_cens_test_answer(),
-            "version": "fixture-v1",
-            "decisions": decisions,
-            "exceptions": [
-                {"class": entry["class"], "branch": entry["branch"]}
-                for entry, proposal in zip(decisions, offer, strict=True)
-                if entry["branch"] != proposal["proposal"]
-            ],
-        },
     }
-    _write_cens_review_document(phase_dir / "23-OWNER.yaml", owner)
+    exceptions = [entry for entry, proposal in zip(decisions, offer, strict=True)
+                  if entry["branch"] != proposal["proposal"]]
+    quote = confirmation
+    if exceptions:
+        quote = "Остальные предложения подтверждаю.\n" + "\n".join(
+            f"{item['class']}: {item['branch']}."
+            + (f" Адресат: {item['work_addressee'].rstrip('.')}." if item.get("work_addressee") else "")
+            for item in exceptions
+        )
+    owner_path = phase_dir / "23-OWNER.yaml"
+    owner["response"] = _cens_bind_proposal(owner_path, owner, {
+        **_cens_test_answer(), "quote": quote, "version": "fixture-v1", "decisions": decisions,
+        "exceptions": [{"class": item["class"], "branch": item["branch"]} for item in exceptions],
+    })
+    _write_cens_review_document(owner_path, owner)
     _write_cens_review_document(phase_dir / "23-DISPUTES.yaml", {"groups": list(groups)})
     return owner
 
@@ -4997,14 +5036,6 @@ def test_cens_preview(cens_review_union, tmp_path, capsys):
     }})
     owner_path = phase_dir / "23-OWNER.yaml"
     confirmation = "Подтверждаю все предложения fixture-v1"
-    owner["question"] += f"\n- `confirm` — «{confirmation}»."
-    owner["response"]["quote"] = "Подтверждаю кроме plan-file-scope: require-enforcement."
-    _write_cens_review_document(owner_path, owner)
-    proposal = owner_path.read_bytes().partition(b"\nresponse:")[0] + b"\n"
-    owner["response"].update(
-        proposal_commit="a" * 40, proposal_sha256=hashlib.sha256(proposal).hexdigest(),
-    )
-    _write_cens_review_document(owner_path, owner)
     _write_cens_plan(tmp_path, "23-02", "Новый разрешённый запрет.", "Новый инвариант без правила.")
     records = tool.census(tool._plan_sources(tmp_path))
     added, missing_rule = [
@@ -5294,6 +5325,57 @@ def test_cens_apply(cens_review_union, tmp_path, monkeypatch, capsys):
     assert tool.main(["--review", "applied"]) == 1
     assert "applied" in capsys.readouterr().err
 
+    registry_path.write_bytes(prepared)
+    _write_cens_plan(tmp_path, "23-02", "Ещё один однозначный запрет.")
+    assert tool.main(["--seed-registry"]) == 0
+    seeded = tool.load_registry(registry_path)
+    [addition] = [record for record in tool.census(tool._plan_sources(tmp_path))
+                  if record.identity.plan_path.endswith("23-02-PLAN.md")]
+    _write_cens_review_document(phase_dir / "23-ADDITIONS.yaml", {
+        "owner_version": owner["version"], "reviewed_on": "2026-12-13", "groups": [],
+        "rows": [_cens_addition_card(addition, **{"class": "gate-integrity"})],
+    })
+    assert tool.main(["--breakdown"]) == 0, capsys.readouterr().err
+    assert tool.main(["--apply-review"]) == 0, capsys.readouterr().err
+    updated = tool.load_registry(registry_path)
+    old_rows = tool._registry_rows(seeded)
+    new_rows = tool._registry_rows(updated)
+    assert all(new_rows[key] == row for key, row in old_rows.items() if key != addition.identity)
+    assert new_rows[addition.identity]["disposition"] == PERMITTED
+    assert tool.main(["--apply-review"]) == 0
+    assert tool.main(["--review", "applied"]) == 0, capsys.readouterr().err
+    assert len(replacements) == 2
+
+    _write_cens_plan(tmp_path, "24-01", "Запрет из ещё не рассмотренной фазы.")
+    assert tool.main(["--seed-registry"]) == 0
+    assert tool.main(["--breakdown"]) == 0, capsys.readouterr().err
+    assert tool._branch_by_class(tool.load_registry(registry_path))["gate-integrity"] == PERMIT_CLASS_BRANCH
+    assert tool.main(["--check"]) == 1
+    assert "24-01-PLAN.md#0" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(("operation", "arguments"), [
+    ("_seed", ["--seed-registry"]),
+    ("_apply_review", ["--apply-review"]),
+    ("_record", ["--record", "23-01#0", "--disposition", "permitted"]),
+])
+def test_registry_writers_hold_the_same_directory_lock(tmp_path, monkeypatch, operation, arguments):
+    directory = (tmp_path / tool.REGISTRY_RELATIVE_PATH).parent
+    directory.mkdir(parents=True)
+    monkeypatch.setattr(tool, "TREE_ROOT", tmp_path)
+
+    def writer(root, *args):
+        fd = tool.os.open(directory, tool.os.O_RDONLY)
+        try:
+            with pytest.raises(BlockingIOError):
+                tool.fcntl.flock(fd, tool.fcntl.LOCK_EX | tool.fcntl.LOCK_NB)
+        finally:
+            tool.os.close(fd)
+        return 0
+
+    monkeypatch.setattr(tool, operation, writer)
+    assert tool.main(arguments) == 0
+
 
 def test_cens_seeded_plan(tmp_path, monkeypatch, capsys):
     with pytest.raises(SystemExit) as help_exit:
@@ -5543,6 +5625,10 @@ def test_cens_gap_report(cens_review_union, tmp_path, capsys):
         check("gaps", report.name, detail)
     report.write_text(complete, encoding="utf-8")
     check("gaps")
+    old_rule = rule.read_text(encoding="utf-8")
+    rule.write_text("\n" + old_rule, encoding="utf-8")
+    check("gaps")
+    rule.write_text(old_rule, encoding="utf-8")
     check("final", verification.name)
 
     summary.write_text(handoff, encoding="utf-8")
@@ -5567,6 +5653,8 @@ def test_cens_gap_report(cens_review_union, tmp_path, capsys):
         intermediate.replace(link, f"`{link}`"),
         intermediate.replace(link, f"> {link}"),
         intermediate.replace(link, f"<pre>\n\n{link}\n\n</pre>"),
+        intermediate.replace(link, f"<section>\n{link}\n</section>"),
+        intermediate.replace(link, f"Дословный пример `начало\n{link}\nконец`."),
         intermediate.replace(link, f"## Пример\n\n{link}"),
         intermediate.replace("CENS-03", "CENS-04"),
         intermediate.replace("Частичные: 1", "Частичные: 2"),
