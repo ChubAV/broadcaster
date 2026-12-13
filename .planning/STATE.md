@@ -5,16 +5,16 @@ milestone_name: Долги записей и безопасности
 current_phase: 23
 current_phase_name: Разбор реестра запретов
 status: executing
-stopped_at: "Phase 23 wave 6 passed, 23-15 complete, 6614 passed, 2 skipped, 1302 warnings in 660.98s (0:11:00)"
-last_updated: "2026-12-13T21:19:35.632Z"
+stopped_at: "Phase 23 wave 7 passed, 23-16 complete, 6619 passed, 2 skipped, 1302 warnings in 650.14s (0:10:50)"
+last_updated: "2026-12-13T21:49:39.016Z"
 last_activity: 2026-12-13
 last_activity_desc: Phase 23 execution started
-state_head: 4d4807ef8eaaf0ae998bff211f257abedad583c6
+state_head: a45cef50fc0540a117003e4cfda42ac25e06423e
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 27
-  completed_plans: 25
+  completed_plans: 26
   percent: 67
 ---
 
@@ -43,7 +43,7 @@ See: .planning/PROJECT.md (updated 2026-12-13)
 ## Current Position
 
 Phase: 23 (Разбор реестра запретов) — EXECUTING
-Plan: 16 of 17
+Plan: 17 of 17
 Status: Ready to execute
 Last activity: 2026-12-13 — Phase 23 execution started
 (предыдущая запись) 2026-12-13 — Phase 22 complete, transitioned to Phase 23
@@ -872,9 +872,9 @@ GRP-04…GRP-06, то есть тройной повторный счёт одн
 
 ## Session Continuity
 
-Last session: 2026-12-13T21:19:35.306Z
-Stopped at: Phase 23 wave 6 passed, 23-15 complete, 6614 passed, 2 skipped, 1302 warnings in 660.98s (0:11:00)
-Resume file: .planning/phases/23-razbor-reestra-zapretov/23-16-PLAN.md
+Last session: 2026-12-13T21:49:38.699Z
+Stopped at: Phase 23 wave 7 passed, 23-16 complete, 6619 passed, 2 skipped, 1302 warnings in 650.14s (0:10:50)
+Resume file: .planning/phases/23-razbor-reestra-zapretov/23-17-PLAN.md
 
 **Поправка к handoff, установленная проверкой на входе 2026-09-02:** субагент `a217c9b7b59eb5230` НЕ жив — он умер вместе с прошлой сессией. Его worktree цел: 2 коммита (`2f9875f` = RED_SHA, `c237d00` = сводка-останов) и НЕЗАКОММИЧЕННАЯ правка `modal.html` (+68) по ветви `destroy-guard`. `app/static/css/app.css` пункта 2 задачи 3 НЕ тронут. Устаревший `.planning/milestone.lock` (pid 941133 мёртв) снят.
 
