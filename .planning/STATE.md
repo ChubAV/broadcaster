@@ -5,11 +5,11 @@ milestone_name: Долги записей и безопасности
 current_phase: 23
 current_phase_name: Разбор реестра запретов
 status: executing
-stopped_at: "Phase 23 wave 4 passed, 23-13 complete, 6611 passed, 2 skipped, 1302 warnings in 646.32s (0:10:46)"
-last_updated: "2026-12-13T19:51:35.040Z"
+stopped_at: Phase 23 plan 23-14 awaits owner decisions for all 11 classes in version 23-14-v1 (proposal commit 274a08d4)
+last_updated: "2026-12-13T19:58:13.395Z"
 last_activity: 2026-12-13
 last_activity_desc: Phase 23 execution started
-state_head: 3d45303a37d651bb94c816f39ad8e1585037ed9d
+state_head: 463add593ba4bea1d75d11622cd83e8161306229
 progress:
   total_phases: 3
   completed_phases: 2
@@ -872,9 +872,9 @@ GRP-04…GRP-06, то есть тройной повторный счёт одн
 
 ## Session Continuity
 
-Last session: 2026-12-13T19:51:34.683Z
-Stopped at: Phase 23 wave 4 passed, 23-13 complete, 6611 passed, 2 skipped, 1302 warnings in 646.32s (0:10:46)
-Resume file: .planning/phases/23-razbor-reestra-zapretov/23-14-PLAN.md
+Last session: 2026-12-13T19:58:13.101Z
+Stopped at: Phase 23 plan 23-14 awaits owner decisions for all 11 classes in version 23-14-v1 (proposal commit 274a08d4)
+Resume file: .claude/worktrees/agent-p14-1797191544/.planning/phases/23-razbor-reestra-zapretov/23-OWNER.yaml
 
 **Поправка к handoff, установленная проверкой на входе 2026-09-02:** субагент `a217c9b7b59eb5230` НЕ жив — он умер вместе с прошлой сессией. Его worktree цел: 2 коммита (`2f9875f` = RED_SHA, `c237d00` = сводка-останов) и НЕЗАКОММИЧЕННАЯ правка `modal.html` (+68) по ветви `destroy-guard`. `app/static/css/app.css` пункта 2 задачи 3 НЕ тронут. Устаревший `.planning/milestone.lock` (pid 941133 мёртв) снят.
 
