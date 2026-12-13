@@ -180,7 +180,7 @@ backfill-phones *args:
 
 # Backfill missing account phone numbers in prod Docker (WRITES by default; add --dry-run to preview; polls Telegram)
 prod-backfill-phones *args:
-    docker compose -f docker-compose.prod.yml exec -T web uv run python scripts/backfill_account_phones.py --telegram-from-container {{ args }}
+    docker compose -f docker-compose.prod.yml exec -T celery-worker-default uv run python scripts/backfill_account_phones.py --telegram-from-container {{ args }}
 
 # Stop all max-worker containers
 max-workers-stop:
