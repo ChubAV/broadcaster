@@ -1,0 +1,509 @@
+# plan хранит логическое тождество, context указывает на физический план и строки задачи.
+# Цитаты и отпечатки сняты с живой переписи. Пары candidates требуют решения по D-04.
+rows:
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-01-PLAN.md
+    index: 0
+    statement_digest: "a403972fc7ce"
+    quote: "MUST NOT писать в колонки `phone` / `phone_is_manual` мимо `record_reported_phone`: ни присваиванием атрибуту или аргументу конструктора `MessengerAccount(phone=…)`, ни `update(...)`, ни сырым SQL, ни DML внутри CTE, ни `INSERT OR REPLACE`; имена таблиц и колонок — в регистре модели (принятые границы Фазы 16 CR-09, WR-40, IN-29, форма `raw-dbapi-sql-from-a-parameter`; STATE.md, адресат — мастер Фазы 19)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-01-PLAN.md#L245-L250
+    rationale: >-
+      Создаваемый после QR или 2FA аккаунт получает номер через record_reported_phone перед общим
+      коммитом. Обход писателя любой из названных форм меняет контракт сохранения и защиты номера.
+    class: product-invariant
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-01-PLAN.md
+    index: 1
+    statement_digest: "7889fbbd2eaa"
+    quote: "MUST NOT получать номер Telegram вторым запросом (`get_me()` или иным) и MUST NOT ставить `await` между проверкой `_owned`/статуса и `_qr_sessions.pop` в `complete_auth` (D-02, пометка роадмапа)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-01-PLAN.md#L237-L250
+    rationale: >-
+      Ответ входа уже содержит User, а номер и строка сессии изымаются одним pop. Запрет второго запроса
+      охраняет соединение, отсутствие await в критическом участке охраняет единственность выдачи
+      результата.
+    class: product-invariant
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-01-PLAN.md
+    index: 2
+    statement_digest: "5df95c6f87c4"
+    quote: "MUST NOT передавать номер, `User`, `QRAuthState` или `QrAuthResult` в вызовы журнала, `print` и тексты ответа; журналу — только `account_id` и `outcome`; на маску журнала (WR-41, WR-42) не полагаться (D-07, PHONE-21)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-01-PLAN.md#L237-L248
+    rationale: >-
+      QR и 2FA проходят с чувствительным User и датаклассами состояния. Запрет охраняет приватность номера
+      в ответах и журналах, включая состав разрешённых полей события сохранения.
+    class: product-invariant
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-01-PLAN.md
+    index: 3
+    statement_digest: "71a525c67758"
+    quote: "MUST NOT добавлять тест, вызывающий `TelegramUserMessenger.check_connection()` или утверждающий «`get_me` вернул `None` ⇒ подключён» как норму (D-08)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-01-PLAN.md#L304-L311
+    rationale: >-
+      Указание адресовано авторам проверок мастера. Норма для успешного входа доказывается на фабрике
+      клиента и результате входа. Утверждение про отозванную сессию закрепило бы отдельный известный
+      дефект.
+    class: gate-integrity
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-01-PLAN.md
+    index: 4
+    statement_digest: "7ff3d98840da"
+    quote: "MUST NOT показывать номер на шаге «Подключено» мастера (D-12) и MUST NOT заводить новый маршрут, форму или код уведомления (числа сквозных гейтов не двигаются)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-01-PLAN.md#L245-L275
+    rationale: >-
+      Скрытие номера на последнем шаге наблюдаемо пользователем и требует проверки, если взять смысл D-12.
+      Упоминание новых маршрутов, форм и кодов также позволяет прочитать строку как ограничение на рост
+      периметра гейтов. Рекомендация опирается на явный критерий done о шаге «Подключено».
+    candidates: [product-invariant, gate-integrity]
+    recommendation: product-invariant
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-02-PLAN.md
+    index: 0
+    statement_digest: "915727e04017"
+    quote: "MUST NOT извлекать номер из `creds.me.id` разбиением строки (по двоеточию, по `@`) или регулярным выражением мимо `isPnUser` + `jidDecode` (D-03)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-02-PLAN.md#L194-L221
+    rationale: >-
+      Классификация адреса WA должна идти через функции Baileys. Разбор строки на глаз мог бы превратить
+      идентификатор LID в номер и вывести его из /status.
+    class: product-invariant
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-02-PLAN.md
+    index: 1
+    statement_digest: "50cf736b1952"
+    quote: "MUST NOT передавать `sock.user`, `creds.me`, `me` или возвращённый номер в `log.*`, `logger.*`, `baileysLogger.*`, `console.*` и MUST NOT поднимать `BAILEYS_LOG_LEVEL` (D-07, PHONE-21; гейт приватности называет журнал Baileys на уровне `warn` границей средства)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-02-PLAN.md#L194-L198
+    rationale: >-
+      При вычислении номера в воркере чувствительные поля не должны попадать в каналы вывода. Уровень
+      журнала зависимости является частью этой границы приватности в рабочем процессе.
+    class: product-invariant
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-02-PLAN.md
+    index: 2
+    statement_digest: "6c5974e4ae57"
+    quote: "MUST NOT класть тесты в каталог `wa_worker/` (образ копирует каталог целиком, Pitfall 11) и MUST NOT менять пин `@whiskeysockets/baileys` в `wa_worker/package.json` / `package-lock.json` (вне вехи)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-02-PLAN.md#L245-L273
+    rationale: >-
+      Каталог воркера целиком попадает в образ. Тест выносится из контекста сборки, а пин сохраняет
+      проверенный смысл функций Baileys. Обе части ограничивают состав поставляемого образа и версию
+      зависимости.
+    class: vendored-runtime-and-dependencies
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-03-PLAN.md
+    index: 0
+    statement_digest: "6bc707462319"
+    quote: "MUST NOT отдавать в `/status` номер из формы (`SessionState.phone`, `phone.txt`, переменная окружения `PHONE`) — это стёрло бы различие «MAX сообщил / человек ввёл» (решение владельца OQ1, D-10)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-03-PLAN.md#L184-L213
+    rationale: >-
+      Поле статуса различает сообщённый MAX номер и пользовательский ввод. При отсутствии первого воркер
+      отдаёт null, а решение о запасном источнике остаётся приложению.
+    class: product-invariant
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-03-PLAN.md
+    index: 1
+    statement_digest: "3c8b15a1ef54"
+    quote: "MUST NOT передавать `client.me`, `contact`, захваченный номер или текст исключения захвата в вызовы журнала `log.*` воркера (D-07, PHONE-21; маска приложения на контейнер воркера не распространяется)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-03-PLAN.md#L238-L266
+    rationale: >-
+      Журнал MAX пишется внутри воркера, поэтому проверяется непосредственно отсутствие номера, объектов
+      клиента и текста исключения в его выводе при захвате.
+    class: product-invariant
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-03-PLAN.md
+    index: 2
+    statement_digest: "14a78db54821"
+    quote: "MUST NOT менять пин `maxapi-python==2.3.1` в `max_worker/requirements.txt` и MUST NOT ставить захват номера после `state.ready_event.set()` или вне `try/except` (D-05, вне вехи)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-03-PLAN.md#L184-L190
+    rationale: >-
+      Пин ограничивал замену зависимости при выполнении плана. Захват до сигнала готовности и локальная
+      обработка исключения сохраняют наблюдаемый порядок подключения. Рекомендован класс поведения по
+      явному done о доступности воркера при сбое захвата.
+    candidates: [product-invariant, vendored-runtime-and-dependencies]
+    recommendation: product-invariant
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-04-PLAN.md
+    index: 0
+    statement_digest: "223daaa32db5"
+    quote: "MUST NOT исполнять `just prod-deploy`, `just prod-hard-deploy`, `just prod-build` или `docker build` в ходе плана — проверка только `just --dry-run`; выкат на бой — деплой-гейт владельца (D-26, REQUIREMENTS Out of Scope)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-04-PLAN.md#L183-L194
+    rationale: >-
+      Команды сборки и выката запрещены исполнителю в этой работе. Задачи проверяют рецепт печатью команд,
+      реальное исполнение принадлежит владельцу стенда.
+    class: live-environment-safety
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-04-PLAN.md
+    index: 1
+    statement_digest: "06decc163596"
+    quote: "MUST NOT переставлять или удалять существующие шаги рецептов (`git pull`, сборка compose, сборка MAX, остановка и удаление контейнеров WA и MAX, `down`/`up -d`) — добавляется только сборка образа WA и аргументы рецепта `wa-worker-build`"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-04-PLAN.md#L229-L254
+    rationale: >-
+      Указание «иные строки рецептов не трогать» ограничивает правку. Перечисленный порядок команд также
+      определяет реальное поведение сборки и выката, которое задачи проверяют по развёрнутому рецепту.
+      Рекомендовано измерить порядок и сохранность шагов.
+    candidates: [product-invariant, plan-file-scope]
+    recommendation: product-invariant
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-05-PLAN.md
+    index: 0
+    statement_digest: "ecfa4c6ebec9"
+    quote: "MUST NOT писать в колонки `phone` / `phone_is_manual` мимо `fill_reported_phone`: ни присваиванием атрибуту, ни `update(...)`, ни сырым SQL, ни DML внутри CTE, ни `INSERT OR REPLACE`; имена таблиц и колонок — в регистре модели (принятые границы Фазы 16 CR-09, WR-40, IN-29, форма `raw-dbapi-sql-from-a-parameter`)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-05-PLAN.md#L255-L275
+    rationale: >-
+      WA переводится в syncing с номером, который помощник сохраняет через fill_reported_phone в
+      сейвпоинте. Формы обхода писателя лишили бы запись гарантий единого пути.
+    class: product-invariant
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-05-PLAN.md
+    index: 1
+    statement_digest: "f33946464f6e"
+    quote: "MUST NOT коммитить внутри `capture_connect_phone` и MUST NOT ставить захват номера в общий `try` опросчика без собственной обёртки — исключение захвата дало бы «Ошибка соединения» и вечный статус `connecting` (D-01: транзакцией владеет обработчик; D-05, Pitfall 5)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-05-PLAN.md#L255-L275
+    rationale: >-
+      Транзакцией владеет обработчик опроса. Отказ захвата должен быть изолирован так, чтобы дать переход
+      в syncing и не оставить успешно подключённый аккаунт в connecting.
+    class: product-invariant
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-05-PLAN.md
+    index: 2
+    statement_digest: "3bca5a5d6421"
+    quote: "MUST NOT передавать сообщённый номер, тело `/status` или `str(exc)` захвата в вызовы журнала: журналу — только `account_id`, `outcome`, `error_type` (D-07, PHONE-21)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-05-PLAN.md#L245-L265
+    rationale: >-
+      Приватность относится к данным ответа и к отказу самого захвата. Действия предусматривают имя класса
+      ошибки и идентификатор вместо текста исключения или содержимого /status.
+    class: product-invariant
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-05-PLAN.md
+    index: 3
+    statement_digest: "2b3089cc4fef"
+    quote: "MUST NOT повторять опрос `/status` ради номера, MUST NOT менять `check_connection()` адаптеров (его закрепляют тесты `check_connection_failed`) и MUST NOT показывать номер на шаге «Подключено» (D-15, D-12)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-05-PLAN.md#L247-L275
+    rationale: >-
+      Три условия задают поведение подключения: один дополнительный запрос номера за успешный переход,
+      прежний контракт check_connection и отсутствие номера на шаге завершения.
+    class: product-invariant
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-05-PLAN.md
+    index: 4
+    statement_digest: "42c8aa8d5d83"
+    quote: "MUST NOT добавлять утверждения `status_code == 302` и новые маршруты, формы или коды уведомлений — числа сквозных гейтов (`PAIRED_302_ASSERTIONS_DECLARED`, `MUTATING_ROUTE_COUNT`, `WRITE_FORM_PLACES` и др.) не двигаются"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-05-PLAN.md#L268-L295
+    rationale: >-
+      Захват встраивается в имеющийся переход WA. Строка удерживает границы сквозных проверок маршрутов,
+      форм, уведомлений и пар ответов 302, явно называя их счётчики.
+    class: gate-integrity
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-06-PLAN.md
+    index: 0
+    statement_digest: "a5b0f367e0d8"
+    quote: "MUST NOT заводить новый маршрут, новую форму, код уведомления или собственный ответ в `accounts_connect_max_start`: путь 422 — единственный вызов `respond_field_error` со сборщиками `_page`/`_fragment`, поданными по имени; введённое значение в текст ошибки не подставляется (D-09, D-18 Фазы 16)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-06-PLAN.md#L221-L245
+    rationale: >-
+      Единственная общая ветка 422 с безопасным сообщением имеет наблюдаемый результат для пользователя.
+      Запрет роста маршрутов, форм и кодов также защищает периметр гейтов. Рекомендован класс поведения,
+      поскольку задача требует конкретный ответ при ошибке ввода.
+    candidates: [product-invariant, gate-integrity]
+    recommendation: product-invariant
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-06-PLAN.md
+    index: 1
+    statement_digest: "12c6a80bd269"
+    quote: "MUST NOT удалять `PHONE_ERROR_BLANK` из `app/services/phone.py` и MUST NOT менять `action=\"/accounts/connect/max/start\"` / `method=\"POST\"` формы MAX (закреплены `tests/test_services/test_phone.py` и `tests/test_pages/test_responsive_markup.py`)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-06-PLAN.md#L288-L306
+    rationale: >-
+      Константа закрепляет сообщение для пустого поля, а action и method оставляют форму MAX на её
+      существующем POST. Обе части определяют контракт ввода.
+    class: product-invariant
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-06-PLAN.md
+    index: 2
+    statement_digest: "30bbae44b2a9"
+    quote: "MUST NOT писать номер формы в колонки `phone` / `phone_is_manual` на старте подключения — ни писателем Фазы 16, ни мимо него: номер формы есть запасной источник опроса статуса, а не известный номер (D-10, PHONE-14)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-06-PLAN.md#L223-L237
+    rationale: >-
+      На старте MAX ввод нормализуется и сохраняется в credentials до опроса. Поля номера и признака
+      ручного ввода приобретают смысл только на следующих этапах и не должны меняться в старте.
+    class: product-invariant
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-06-PLAN.md
+    index: 3
+    statement_digest: "8ea2ead5b652"
+    quote: "MUST NOT передавать номер формы, сообщённый номер или `credentials` в вызовы журнала и MUST NOT добавлять утверждения `status_code == 302` (D-07; число `PAIRED_302_ASSERTIONS_DECLARED` не двигается)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-06-PLAN.md#L221-L245
+    rationale: >-
+      Защита номера и credentials в логе относится к исполняемому старту MAX. Запрет добавлять утверждения
+      302 защищает учёт пар в суите. Рекомендован класс поведения из-за риска раскрытия данных формы.
+    candidates: [product-invariant, gate-integrity]
+    recommendation: product-invariant
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-07-PLAN.md
+    index: 0
+    statement_digest: "8376a6c28229"
+    quote: "MUST NOT писать номер формы как ручной: ни `set_manual_phone`, ни признака `phone_is_manual`, ни пометки «указан вручную» — номер формы есть запасной автоматический источник через `fill_reported_phone` (D-10, PHONE-14)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-07-PLAN.md#L222-L250
+    rationale: >-
+      После отсутствующего номера MAX запас из формы пишется автоматическим путём. Значение признака и
+      отсутствие ручной подписи отражают происхождение номера в хранилище и списке.
+    class: product-invariant
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-07-PLAN.md
+    index: 1
+    statement_digest: "1ff879cc633f"
+    quote: "MUST NOT писать в колонки `phone` / `phone_is_manual` мимо писателя Фазы 16 (присваивание, `update(...)`, сырой SQL, DML внутри CTE, `INSERT OR REPLACE`, имена в другом регистре — принятые границы Фазы 16)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-07-PLAN.md#L222-L236
+    rationale: >-
+      Опрос MAX делегирует обе возможные записи общему помощнику Фазы 16. Запрет охраняет инвариант
+      единого писателя при работе с данными аккаунта.
+    class: product-invariant
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-07-PLAN.md
+    index: 2
+    statement_digest: "8ea2ead5b652"
+    quote: "MUST NOT передавать номер формы, сообщённый номер или `credentials` в вызовы журнала и MUST NOT добавлять утверждения `status_code == 302` (D-07; число `PAIRED_302_ASSERTIONS_DECLARED` не двигается)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-07-PLAN.md#L215-L236
+    rationale: >-
+      Опрос держит введённый номер в credentials до перехода в syncing, а ответ воркера может содержать
+      другой номер. Запрет вывода обоих значений относится к поведению, счётчик утверждений 302 к гейту
+      суиты. Рекомендован класс поведения по D-07.
+    candidates: [product-invariant, gate-integrity]
+    recommendation: product-invariant
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-08-PLAN.md
+    index: 0
+    statement_digest: "42dcacf51731"
+    quote: "MUST NOT выкатывать ветку на бой силами исполнителя (`just prod-deploy`, `just prod-hard-deploy`, `docker compose … up`) — выкат и момент выката — деплой-гейт владельца (D-26, REQUIREMENTS Out of Scope; память `prod-walkthrough-stand-and-seeding`)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-08-PLAN.md#L151-L156
+    rationale: >-
+      Первый шаг выделяет боевой выкат в ручное действие владельца в его окно. Запрет относится к запуску
+      команд исполнителем на стенде.
+    class: live-environment-safety
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-08-PLAN.md
+    index: 1
+    statement_digest: "bf3f8b1904d7"
+    quote: "MUST NOT заполнять отметки, `result` или терминальный `status` `19-UAT.md` машинной уликой или голым «pass» — только наблюдённым признаком словами владельца; `status` терминальным не ставится (самозаверение; память `bare-pass-is-not-a-mark`)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-08-PLAN.md#L182-L205
+    rationale: >-
+      Артефакт обхода отделяет машинный вывод об образах от человеческого наблюдения. Поля результата и
+      закрытия не доказываются самим исполнителем.
+    class: self-certification
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-08-PLAN.md
+    index: 2
+    statement_digest: "4e09d06ce5f2"
+    quote: "MUST NOT менять, удалять или засевать строки владельца на боевой базе (аккаунты, расписания); подключения на обходе делает владелец, уборку решает владелец (память `prod-walkthrough-stand-and-seeding`)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-08-PLAN.md#L209-L235
+    rationale: >-
+      На ручном обходе подключения выполняет владелец, а изменения, посев и уборка его записей запрещены
+      исполнителю при работе с живой базой.
+    class: live-environment-safety
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-01-PLAN.md
+    index: 0
+    statement_digest: "708c7c417b89"
+    quote: "MUST NOT писать колонки `phone` / `phone_is_manual` мимо `fill_reported_phone` и MUST NOT ставить признак «указан вручную»: ни присваиванием, ни `update(...)` / `.values(...)`, ни конструктором `MessengerAccount(...)`, ни сырым SQL, ни DML внутри CTE, ни `INSERT OR REPLACE`, ни именем таблицы или колонки в другом регистре (D-01; принятые границы О-26 Фазы 16 — STATE.md, адресат — скрипт Фазы 20)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-01-PLAN.md#L275-L286
+    rationale: >-
+      Ядро дозаполнения меняет номер по аккаунту через fill_reported_phone и сохраняет автоматическое
+      происхождение. Запрет обхода и проставления ручного признака относится к каждой записи ядра.
+    class: product-invariant
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-01-PLAN.md
+    index: 1
+    statement_digest: "0e8bcb0cee15"
+    quote: "MUST NOT менять `status`, `credentials`, `session_data`, `last_synced_at`, `last_sync_result` и MUST NOT загружать сущности `MessengerAccount` в сессию скрипта — выборка только колонками (D-12, критерий 1)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-01-PLAN.md#L275-L287
+    rationale: >-
+      Ядро читает колонки без ORM-сущностей, чтобы не менять соседние данные. Список полей и колоночная
+      проекция задают наблюдаемое состояние и ожидаемую форму чтения.
+    class: product-invariant
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-01-PLAN.md
+    index: 2
+    statement_digest: "85779adfb035"
+    quote: "MUST NOT выводить номер иначе как `mask_phone(...)` внутри `print`, MUST NOT печатать `credentials`, `str(exc)`, `repr` ответа источника и MUST NOT ввозить настройку журнала приложения; MUST NOT добавлять записи в списки изъятий гейтов номера (D-07, PHONE-21)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-01-PLAN.md#L275-L285
+    rationale: >-
+      Форма вывода и отсутствие чужой конфигурации журнала охраняют фактическую приватность запуска.
+      Нерасширение изъятий также допускает трактовку как защиту гейта. Рекомендован класс поведения по
+      сквозному обещанию маскированного отчёта.
+    candidates: [product-invariant, gate-integrity]
+    recommendation: product-invariant
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-01-PLAN.md
+    index: 3
+    statement_digest: "9f2b16f9c916"
+    quote: "MUST NOT вызывать писатель в режиме `--dry-run` ни в каком виде, в том числе внутри транзакции с откатом (D-06; RESEARCH A3)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-01-PLAN.md#L342-L359
+    rationale: >-
+      Просмотр проходит ветвь без вызова писателя. Равный снимок после отката сам по себе не соответствует
+      этому обязательству, поэтому план требует считать вызовы.
+    class: product-invariant
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-02-PLAN.md
+    index: 0
+    statement_digest: "884a0592cc57"
+    quote: "MUST NOT создавать адаптеры WA/MAX, звать фабрику адаптеров, метод адаптера «свой номер» или помощники адаптеров, поднимающие контейнер: у адаптера без явного адреса первое же обращение будит воркер (RESEARCH B2; D-04, D-06; D-03 «Уточнение механизма WA/MAX» — решение владельца 2026-11-23, прогон /gsd-plan-phase 20)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-02-PLAN.md#L228-L237
+    rationale: >-
+      Источник опрашивает /status напрямую, поскольку вызов адаптера WA или MAX может разбудить контейнер.
+      Контракт касается пути исполнения и отсутствия побочного подъёма.
+    class: product-invariant
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-02-PLAN.md
+    index: 1
+    statement_digest: "a7c5d035fac2"
+    quote: "MUST NOT решать «воркер работает» по ключам Redis `wa:endpoint:*` / `max:endpoint:*` (TTL 420 с переживает контейнер) — только по статусу Docker `running` (RESEARCH B3)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-02-PLAN.md#L228-L237
+    rationale: >-
+      Решение об опросе берётся из Docker running. Redis может хранить адрес уже остановленного
+      контейнера, а обращение к нему нарушило бы границу опроса работающих воркеров.
+    class: product-invariant
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-02-PLAN.md
+    index: 2
+    statement_digest: "e10ec0e30afe"
+    quote: "MUST NOT читать `phone.txt` воркера MAX, монтировать тома сессий и брать номер из `credentials` (решения владельца O-2 (а), O-3 (а))"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-02-PLAN.md#L228-L237
+    rationale: >-
+      Для дозаполнения WA/MAX номер берётся из собственного ответа работающего воркера. Чтение файлов,
+      томов и перенос credentials имеют последствия для происхождения номера и доступа к данным.
+    class: product-invariant
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-02-PLAN.md
+    index: 3
+    statement_digest: "f8f66b95230c"
+    quote: "MUST NOT печатать тело ответа воркера, `repr` ответа или текст исключения транспорта (PHONE-21)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-02-PLAN.md#L283-L310
+    rationale: >-
+      Ошибка транспорта должна стать безопасной заметкой на аккаунт. Тело ответа, repr и текст исключения
+      могут раскрыть данные, поэтому запрет действует на вывод скрипта.
+    class: product-invariant
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-03-PLAN.md
+    index: 0
+    statement_digest: "787d1dc4f714"
+    quote: "MUST NOT поднимать контейнер под `--dry-run`, без `--wake`, у аккаунта со статусом не `active`, при непустой или непрочитанной очереди `wa:queue:{id}` / `max:queue:{id}` (решение владельца O-1 (а); D-04, D-06)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-03-PLAN.md#L233-L242
+    rationale: >-
+      Скрипт решает о подъёме по флагу, режиму, статусу аккаунта и прочитанной пустой очереди. Нарушение
+      любого условия меняет рабочее состояние контейнера.
+    class: product-invariant
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-03-PLAN.md
+    index: 1
+    statement_digest: "a899a9d8ddd6"
+    quote: "MUST NOT гасить контейнер, который скрипт не поднимал в этом прогоне, и MUST NOT гасить поднятый, если после опроса очередь не пуста или не прочитана (D-16, O-1 (а))"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-03-PLAN.md#L233-L242
+    rationale: >-
+      Повторная проверка перед подъёмом отделяет уже работающий контейнер. В finally вторая проверка
+      очереди защищает текущие задачи даже для контейнера, поднятого скриптом.
+    class: product-invariant
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-03-PLAN.md
+    index: 2
+    statement_digest: "723ff3e728c3"
+    quote: "MUST NOT поднимать больше одного контейнера одновременно и MUST NOT опрашивать поднятые параллельно (O-1 (а))"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-03-PLAN.md#L233-L242
+    rationale: >-
+      Ядро допускает следующий аккаунт после завершения опроса и освобождения предыдущего поднятого
+      воркера в штатном пути. Запрет определяет порядок действий внутри одного прогона.
+    class: product-invariant
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-03-PLAN.md
+    index: 3
+    statement_digest: "334990be8123"
+    quote: "MUST NOT строить запасной путь номера через офлайн-чтение `creds.json`, `phone.txt` или монтирование томов сессий (варианты O-1 (в) и O-2 (б) ОТВЕРГНУТЫ ВЛАДЕЛЬЦЕМ)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-03-PLAN.md#L233-L242
+    rationale: >-
+      Слова об отвергнутых вариантах фиксируют решение о выборе источника. Запрет можно также прочитать
+      как проверяемое отсутствие офлайн-доступа при подъёме, поскольку действие прямо ограничивает
+      источник /status. Рекомендован класс поведения по этому условию.
+    candidates: [product-invariant, owner-decision-reserved]
+    recommendation: product-invariant
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-04-PLAN.md
+    index: 0
+    statement_digest: "b21a7aa6a551"
+    quote: "MUST NOT подключаться к сессии TG параллельно, вызывать интерактивный вход клиента, принимать обновления и MUST NOT записывать строку сессии или новый ключ авторизации назад в базу (D-05; RESEARCH A1, A2)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-04-PLAN.md#L229-L236
+    rationale: >-
+      Источник Telegram должен обращаться к сессии последовательно без интерактивного входа и обновлений.
+      Данные авторизации не обновляются скриптом даже после удачного чтения номера.
+    class: product-invariant
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-04-PLAN.md
+    index: 1
+    statement_digest: "708bba1bb616"
+    quote: "MUST NOT подключаться к аккаунту, по которому идёт рассылка или чей признак «занят» не определён (D-09, отказ в закрытую)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-04-PLAN.md#L229-L236
+    rationale: >-
+      Перед созданием клиента источнику нужна явная свобода аккаунта. Занятость и неопределённость
+      приводят к пропуску до сетевого обращения.
+    class: product-invariant
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-04-PLAN.md
+    index: 2
+    statement_digest: "59431c533d55"
+    quote: "MUST NOT считать сессию живой по давнему методу проверки соединения адаптера TG и MUST NOT добавлять тест, закрепляющий его поведение «отозванная сессия подключена» (D-17)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-04-PLAN.md#L284-L297
+    rationale: >-
+      Карта исходов определяет отказ при отозванном ключе, а запрет нового теста защищает суиту от
+      узаконивания известного дефекта старого адаптера. Рекомендован класс поведения для новой ветки
+      определения живости.
+    candidates: [product-invariant, gate-integrity]
+    recommendation: product-invariant
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-04-PLAN.md
+    index: 3
+    statement_digest: "0cb884167fb9"
+    quote: "MUST NOT строить клиента из пустой строки сессии (Telethon выпустил бы новый ключ авторизации) и MUST NOT печатать строку сессии, `User` или текст исключения (RESEARCH Pitfall 4; PHONE-21)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-04-PLAN.md#L229-L236
+    rationale: >-
+      Пустые credentials отсекаются до фабрики, иначе возникнет новый ключ. При ошибках скрипт печатает
+      безопасный класс, а строка сессии и User остаются вне вывода.
+    class: product-invariant
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-05-PLAN.md
+    index: 0
+    statement_digest: "527ed5cb741b"
+    quote: "MUST NOT менять путь отправки (`app/worker/tasks.py`, `app/worker/celery_app.py`) и MUST NOT заводить ключ Redis «TG в работе» ради скрипта — альтернатива RESEARCH A2 отклонена как правка боевого пути"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-05-PLAN.md#L222-L229
+    rationale: >-
+      План добавляет внешний наблюдатель состояния рассылки в скрипте. Запрет относит боевой путь отправки
+      и механизм Redis-меток к исключённой области вмешательства при выполнении плана.
+    class: plan-file-scope
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-05-PLAN.md
+    index: 1
+    statement_digest: "965f4fb18f6d"
+    quote: "MUST NOT считать «нет ответа», «нечитаемое сообщение» или «ответил не тот воркер» признаком «не занят» (D-09, отказ в закрытую)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-05-PLAN.md#L222-L229
+    rationale: >-
+      Нет ответа нужного воркера, битое сообщение или ответ только другого воркера оставляют занятость
+      неопределённой. Ложное «свободен» могло бы запустить второе соединение Telegram.
+    class: product-invariant
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-05-PLAN.md
+    index: 2
+    statement_digest: "89a61bdbdb2f"
+    quote: "MUST NOT изменять брокер: только `LRANGE` списка `telegram` и команды `inspect`; ни извлечения сообщений, ни `revoke`, ни `purge`"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-05-PLAN.md#L222-L229
+    rationale: >-
+      Наблюдатель читает снимки Celery и диапазон Redis без извлечения задач. Сохранность брокера при
+      опросе является контрактом исполняемого скрипта.
+    class: product-invariant
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-06-PLAN.md
+    index: 0
+    statement_digest: "e37d1aa3bc09"
+    quote: "MUST NOT делать просмотр умолчанием и MUST NOT вводить флаг `--apply` — без флагов скрипт пишет (решение владельца D-08); рецепты и справка обязаны говорить это прямо"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-06-PLAN.md#L245-L258
+    rationale: >-
+      Без флагов команда меняет номера, явный --dry-run включает просмотр. Отсутствие --apply и
+      предупреждения в справке и рецептах составляют интерфейс операции.
+    class: product-invariant
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-06-PLAN.md
+    index: 1
+    statement_digest: "10b57c68887a"
+    quote: "MUST NOT опрашивать Telegram без явного флага контейнера и MUST NOT передавать этот флаг в локальном рецепте (PHONE-20; RESEARCH A1: два адреса одной сессии)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-06-PLAN.md#L313-L324
+    rationale: >-
+      Флаг выбирает сетевой источник Telegram вместо заглушки с отказом. Локальный рецепт обязан удержать
+      безопасный путь, чтобы не открыть второе соединение с того же аккаунта.
+    class: product-invariant
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-06-PLAN.md
+    index: 2
+    statement_digest: "d28f97be6478"
+    quote: "MUST NOT запускать в этой фазе `just prod-*`, боевой `web` и копию боевой базы: боевой прогон — шаг владельца после выката (деплой-гейт; решение владельца O-4 (а))"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-06-PLAN.md#L253-L264
+    rationale: >-
+      Разрешена сухая печать боевого рецепта. Запрет на запуск prod-рецептов, web и копии базы задаёт
+      границу проверки исполнителем перед прогоном владельца.
+    class: live-environment-safety
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-06-PLAN.md
+    index: 3
+    statement_digest: "eaf0e4fe645f"
+    quote: "MUST NOT править `docker-compose*.yml`, `Dockerfile`, прочие рецепты `justfile`, файлы `app/`, `wa_worker/`, `max_worker/` и `app/models/messenger_account.py`"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-06-PLAN.md#L253-L258
+    rationale: >-
+      Задача добавляет пару рецептов и оболочку. Перечень compose, образов, приложения и прочих рецептов
+      ограничивает файлы, доступные этому плану.
+    class: plan-file-scope
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-07-PLAN.md
+    index: 0
+    statement_digest: "9f2b16f9c916"
+    quote: "MUST NOT вызывать писатель в режиме `--dry-run` ни в каком виде, в том числе внутри транзакции с откатом (D-06; RESEARCH A3)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-07-PLAN.md#L218-L234
+    rationale: >-
+      Чтение для предсказания ручного или удалённого аккаунта остаётся ветвью без писателя. Нулевая запись
+      должна подтверждаться вызовами, даже если итоговый снимок был бы тем же после отката.
+    class: product-invariant
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-07-PLAN.md
+    index: 1
+    statement_digest: "c4153544d540"
+    quote: "MUST NOT писать ни одной колонки в ветке предсказания и MUST NOT использовать формы записи мимо защиты Фазы 16: DML внутри CTE, сырой SQL драйвера, `INSERT OR REPLACE`, префиксы оператора (D-01; принятые границы О-26 Фазы 16)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-07-PLAN.md#L218-L240
+    rationale: >-
+      Предсказание разрешает только чтение при повторной проверке строки. Побочный DML меняет семантику
+      просмотра, даже если синтаксис скрывает его от защиты номера.
+    class: product-invariant
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-07-PLAN.md
+    index: 2
+    statement_digest: "217db90a4263"
+    quote: "MUST NOT выводить номер иначе как `mask_phone(...)` внутри `print`, MUST NOT печатать `credentials`, текст исключения и `repr` ответа источника (D-07, PHONE-21)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-07-PLAN.md#L218-L230
+    rationale: >-
+      Ветка отчёта печатает только маску номера и безопасные исходы. Значения credentials, сырой ответ и
+      текст исключения принадлежат внутреннему состоянию источника.
+    class: product-invariant
