@@ -180,3 +180,56 @@ def test_control_a_lost_web_service_is_named_not_green():
     del compose["services"]["web"]
     with pytest.raises(AssertionError, match="сервис web не найден"):
         offences(compose)
+
+
+# Каждый пример меняет только загруженный словарь. Docker не запускается.
+_COMPOSE_CONTROLS = [
+    pytest.param(
+        {"volumes": [{"type": "bind", "source": "/var/run/docker.sock", "target": "/run/docker.sock"}]},
+        id="long-bind",
+    ),
+    pytest.param({"volumes": ["/run/docker.sock:/var/run/docker.sock:ro"]}, id="read-only"),
+    pytest.param({"volumes": ["/var/run:/var/run"]}, id="runtime-directory"),
+    pytest.param({"volumes": ["/:/host"]}, id="host-root"),
+    pytest.param({"environment": {"DOCKER_HOST": "tcp://proxy:2375"}}, id="docker-host-mapping"),
+    pytest.param({"environment": ["DOCKER_HOST=tcp://proxy:2375"]}, id="docker-host-list"),
+    pytest.param({"privileged": True}, id="privileged"),
+    pytest.param({"pid": "host"}, id="pid-host"),
+    pytest.param({"network_mode": "host"}, id="network-host"),
+    pytest.param({"userns_mode": "host"}, id="userns-host"),
+    pytest.param({"cap_add": ["SYS_ADMIN"]}, id="SYS_ADMIN"),
+    pytest.param({"cap_add": ["CAP_SYS_ADMIN"]}, id="CAP_SYS_ADMIN"),
+    pytest.param({"devices": ["/dev/kmsg:/dev/kmsg"]}, id="devices"),
+]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        *_COMPOSE_CONTROLS,
+        pytest.param({"volumes_from": ["celery-worker-default:ro"]}, id="volumes_from"),
+        pytest.param(None, id="yaml-anchor"),
+    ],
+)
+def test_control_every_root_equivalent_spelling_reddens_the_rule(change):
+    name = "docker-compose.prod.yml"
+    if change is None:
+        original = (REPO_ROOT / name).read_text(encoding="utf-8")
+        anchor = "x-app-base: &app-base\n"
+        assert anchor in original
+        compose = yaml.safe_load(original.replace(
+            anchor, anchor + "  volumes: [/var/run/docker.sock:/var/run/docker.sock]\n", 1
+        ))
+    else:
+        compose = _load(name)
+        _service(compose, "web").update(change)
+
+    assert offences(compose), f"правило пропустило root-эквивалент: {change}"
+
+
+@pytest.mark.parametrize("change", _COMPOSE_CONTROLS)
+def test_control_the_same_spelling_on_another_service_stays_green(change):
+    compose = _load("docker-compose.prod.yml")
+    _service(compose, "celery-beat").update(change)
+
+    assert offences(compose) == []
