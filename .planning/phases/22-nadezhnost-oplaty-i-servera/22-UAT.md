@@ -4,6 +4,7 @@ phase: 22-nadezhnost-oplaty-i-servera
 source: [22-VERIFICATION.md]
 started: 2026-12-13T10:07:52.632Z
 updated: 2026-12-13T16:07:10.374Z
+checks_declared: 6
 ---
 
 ## Current Test
@@ -64,6 +65,56 @@ evidence: |
   Plans 22-03 and 22-04 (9 declarations). Checked fixed Celery task arguments, bounded waiting, the Docker-free web boundary, the worker-side lazy path, the closed test broker, admin origin and stored-channel checks, the existing failure notice, threaded result waiting and worker idle cleanup. The admin Docker AST rule's executable body matches its pre-phase counterpart.
   Plans 22-05 and 22-06 (6 declarations). Checked deployment scope, socket ownership, current and baseline Compose behavior, no added YAML dependency, retry queueing without a ready worker and unchanged HTMX declaration counts (81 and 193). The owner-directed live acceptance ran after implementation and did not rebuild or deploy the production services.
   The existing decisions remain the basis of acceptance. Shared Celery queue capacity and the lifetime of a stalled synchronous SDK thread remain the deferred limits recorded as CR-04 and CR-08. Phase 23 owns registry classification and disposition.
+
+The tables below summarize the acceptance evidence recorded in the six tests above.
+
+## Проверка 1 — Deployed web and default worker
+
+### Отметка о закрытии проверки 1
+
+| Date | Stand | Recorded observation |
+|---|---|---|
+| 2026-12-13 | Production Compose rollout | The running web had no mounts, Docker endpoint variables, runtime sockets, or host privileges. The default worker answered the Docker socket ping and registered both start tasks and both group sync tasks. Public health returned 200 and the webhook returned 405 for GET both through nginx and directly. |
+
+## Проверка 2 — Messenger worker startup and group sync
+
+### Отметка о закрытии проверки 2
+
+| Date | Stand | Recorded observation |
+|---|---|---|
+| 2026-12-13 | Production test accounts and local route tests | WhatsApp and MAX reconnected with stored sessions. The MAX sync form returned 204. Both adapters refreshed the groups and warm and deferred cold retries completed through Celery. All 55 route tests passed. |
+
+## Проверка 3 — Concurrent same-account startup
+
+### Отметка о закрытии проверки 3
+
+| Date | Stand | Recorded observation |
+|---|---|---|
+| 2026-12-13 | Production test accounts | Two concurrent cold-start requests per channel all reported connected in 2.34–2.37 seconds. Logs showed one new worker per account and reuse by the other request. |
+
+## Проверка 4 — Admin action and idle worker cleanup
+
+### Отметка о закрытии проверки 4
+
+| Date | Stand | Recorded observation |
+|---|---|---|
+| 2026-12-13 | Production test accounts | The admin action targeted the correct channel through Celery. After the approved account deletions, both idle workers exited after 304 seconds and the default worker swept both. |
+
+## Проверка 5 — Group collection and phone backfill
+
+### Отметка о закрытии проверки 5
+
+| Date | Stand | Recorded observation |
+|---|---|---|
+| 2026-12-13 | Production dry runs and owner-accepted isolated backfill | The live collector read all 27 scoped groups with zero errors. The live backfill had zero eligible candidates. In isolation, normal and wake runs persisted the reported numbers. Both wake runs started, probed and stopped the worker double. The owner accepted the isolated evidence for this checkpoint. |
+
+## Проверка 6 — Prohibitions in the six plans
+
+### Отметка о закрытии проверки 6
+
+| Date | Stand | Recorded observation |
+|---|---|---|
+| 2026-12-13 | Plan, source and verification review | The review accounted for all 23 declarations against source, live observations and existing owner decisions. The isolated regression run passed all 871 tests across the 29 modules listed in 22-VERIFICATION.md. |
 
 ## Summary
 
