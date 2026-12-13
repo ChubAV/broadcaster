@@ -1,0 +1,606 @@
+# Логические тождества и полные цитаты из живой переписи.
+# Ссылки context указывают на физические планы и соответствующие задачи.
+rows:
+  - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-01-PLAN.md
+    index: 0
+    statement_digest: 5dec9b25e1d0
+    quote: 'MUST NOT класть в полезную нагрузку JWT `password_hash` или любой его фрагмент — только производное
+      HMAC на `settings.secret_key` (D-02: нагрузка читается без ключа)'
+    context: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-01-PLAN.md#L401-L442
+    rationale: >-
+      Содержимое JWT восстановления читается без ключа. План предписывает единственное представление производного
+      от хеша значения через HMAC, чтобы секретные данные учётки не попали в выданный токен.
+    class: product-invariant
+  - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-01-PLAN.md
+    index: 1
+    statement_digest: 707c119f0425
+    quote: 'MUST NOT заводить колонку, таблицу или ревизию Alembic «токен использован» и MUST NOT менять схему
+      базы (D-02: вариант ОТВЕРГНУТ ВЛАДЕЛЬЦЕМ)'
+    context: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-01-PLAN.md#L281-L344
+    rationale: >-
+      Для починки RESET-01 по D-02 выбрана замена механизма токена в двух обработчиках и сервисе. Условие приёмки
+      этого изменения исключает миграции и правки моделей, а будущие изменения схемы лежат за пределами запрета.
+    class: plan-file-scope
+  - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-01-PLAN.md
+    index: 2
+    statement_digest: a8096342c03d
+    quote: MUST NOT возвращать различение существующей и несуществующей учётки на шагах восстановления — ни текстом,
+      ни кодом ответа, ни числом запросов к базе (quick 261124-ei9, D-02)
+    context: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-01-PLAN.md#L281-L351
+    rationale: >-
+      Замена вопроса об учётке чтением хеша при подтверждении должна оставить одинаковый наблюдаемый отказ и прежнюю
+      симметрию запросов. Это граница защиты от различения адресов на шагах восстановления.
+    class: product-invariant
+  - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-01-PLAN.md
+    index: 3
+    statement_digest: 22a900a5613b
+    quote: MUST NOT удалять или ослаблять правило Фазы 14 и его летопись «КОГДА CR-02 БУДУТ ЧИНИТЬ…» — только
+      переписать на два токена с прежними утверждениями (D-05, критерий 5 роадмапа)
+    context: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-01-PLAN.md#L309-L351
+    rationale: >-
+      Правило Фазы 14 должно по-прежнему проверять оба транспорта, переход на вход и cookie. Переход на два отдельно
+      восстановленных токена сохраняет предмет и утверждения правила, а докстринг хранит прежнее основание.
+    class: gate-integrity
+  - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-01-PLAN.md
+    index: 4
+    statement_digest: c9075a011ec4
+    quote: MUST NOT трогать ветку короткого пароля `register_complete` и JSON-регистрацию `app/routes/auth.py`
+      (Deferred CONTEXT) и MUST NOT править `.planning/PROJECT.md` (CONTEXT D-02, последний пункт)
+    context: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-01-PLAN.md#L356-L396
+    rationale: >-
+      Исправление короткого пароля относится к forgot_password_reset. Соседняя HTML-регистрация, JSON-обработчики
+      и PROJECT.md вынесены за границы файловых правок плана.
+    class: plan-file-scope
+  - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-02-PLAN.md
+    index: 0
+    statement_digest: 6ce85975f6f6
+    quote: MUST NOT читать объявление, аккаунт, целевую строку расписания или тело формы до сверки источника —
+      отказ по происхождению не должен стать признаком существования строки (канон `ORIGIN_CHECK_BOUNDARY`, D-03)
+    context: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-02-PLAN.md#L330-L433
+    rationale: >-
+      Для трёх изменяющих POST расписаний проверка источника после прав обязана предшествовать чтению формы и
+      целевых записей. Так отказ не выдаёт существование объявления, аккаунта или расписания.
+    class: product-invariant
+  - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-02-PLAN.md
+    index: 1
+    statement_digest: c6a6baa5d696
+    quote: 'MUST NOT отказывать запросу без `Origin` и без `Sec-Fetch-Site` и MUST NOT менять логику `is_same_origin`
+      (D-01: граница не меняется, критерий 1 роадмапа)'
+    context: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-02-PLAN.md#L379-L433
+    rationale: >-
+      D-01 сохраняет совместимость клиентов без обоих заголовков и прежнее определение своего источника. В задаче
+      3 в common.py допускается дописать докстринг, сохраняя наблюдаемое поведение is_same_origin.
+    class: product-invariant
+  - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-02-PLAN.md
+    index: 2
+    statement_digest: eb4c42777f35
+    quote: MUST NOT ставить новым записям `DECISION_OWNER_D08` или `DECISION_OWNER_D01_F14` и MUST NOT заводить
+      второе изъятие в `DESTRUCTIVE_ROUTE_OWNERSHIP_EXEMPTIONS` (D-01; распаковка `(ADMIN_MODULE,)` уронит ввоз
+      двух модулей)
+    context: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-02-PLAN.md#L292-L319
+    rationale: >-
+      Новые выходы принадлежат состоянию D-01 Фазы 21. Ограничение запрещает приписывать им старые решения и расширять
+      одноэлементное исключение механизма проверки прав.
+    class: gate-integrity
+  - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-03-PLAN.md
+    index: 0
+    statement_digest: ee2016a80a06
+    quote: MUST NOT ставить сверку ниже первого обращения к базе, вопроса об учётке, разбора токена или постановки
+      письма — сверка первая инструкция тела (D-03, quick 261124-ei9)
+    context: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-03-PLAN.md#L234-L347
+    rationale: >-
+      Первая инструкция в теле входа и четырёх шагов регистрации отсекает чужой источник до любого чтения или
+      побочного эффекта. Размещение здесь закрепляет границу доступа к данным.
+    class: product-invariant
+  - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-03-PLAN.md
+    index: 1
+    statement_digest: d743242adffe
+    quote: MUST NOT различать в ответе на чужой источник занятый и свободный адрес и MUST NOT сообщать причину
+      отказа (пустое тело)
+    context: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-03-PLAN.md#L292-L347
+    rationale: >-
+      Внешний отказ по источнику должен иметь пустое тело и не выдавать состояние адреса. Сценарий регистрации
+      явно сравнивает занятый и свободный адрес.
+    class: product-invariant
+  - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-03-PLAN.md
+    index: 2
+    statement_digest: 0fb26e71a0d1
+    quote: MUST NOT отказывать запросу без обоих заголовков источника и MUST NOT менять тексты отказов, порядок
+      прочих проверок, хеширование и набор атрибутов cookie сессии (D-01; CONTEXT §Phase Boundary)
+    context: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-03-PLAN.md#L234-L347
+    rationale: >-
+      Допуск без заголовков, ответы и свойства сессии читаются как сохраняемый контракт входа и регистрации. Указание
+      сохранить порядок проверок и хеширование читается также как граница точечной вставки гарда. Рекомендован
+      продуктовый класс, поскольку допуск клиентов, тексты и cookie наблюдаемы после релиза. Этот выбор требует
+      правил на весь контракт, тогда как класс границы правок требует соблюдения объёма этого изменения.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: product-invariant
+  - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-04-PLAN.md
+    index: 0
+    statement_digest: 13fce8d0edda
+    quote: MUST NOT ставить сверку выше зависимости `forbid_when_impersonating` или снимать зависимость — порядок
+      «зависимость → сверка» сохраняется (D-03)
+    context: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-04-PLAN.md#L293-L345
+    rationale: >-
+      Во всех четырёх шагах сброса зависимость чужой личности должна ответить до проверки источника в теле. План
+      прямо задаёт разницу наблюдаемых отказов при одновременном выполнении обоих условий.
+    class: product-invariant
+  - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-04-PLAN.md
+    index: 1
+    statement_digest: e523a93c5ef6
+    quote: MUST NOT ставить сверку ниже вопроса об учётке, разбора токена, чтения пользователя или постановки
+      письма на шагах восстановления, и MUST NOT различать в ответе на чужой источник известный и неизвестный
+      адрес (D-03, quick 261124-ei9)
+    context: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-04-PLAN.md#L242-L345
+    rationale: >-
+      Восстановление отказывает до чтения учётки, разбора токена и почты. Одинаковый ответ известному и неизвестному
+      адресу служит наблюдаемой частью той же границы.
+    class: product-invariant
+  - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-04-PLAN.md
+    index: 2
+    statement_digest: e9777174ab6d
+    quote: MUST NOT исключать `stop_impersonation` из вселенной авторизации и MUST NOT заводить изъятие по имени
+      для любого POST `app/pages/auth.py` — вселенная — все POST модуля (D-06, критерий 2)
+    context: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-04-PLAN.md#L349-L399
+    rationale: >-
+      Вселенная правила авторизации измеряется по всем POST модуля, включая stop_impersonation. Изъятие имени
+      сократило бы область доказательства.
+    class: gate-integrity
+  - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-04-PLAN.md
+    index: 3
+    statement_digest: f65ea068bfca
+    quote: MUST NOT стирать прежние абзацы докстринга `is_same_origin` и правила границы — только датированные
+      пометки поколения (идиома D-30/D-32)
+    context: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-04-PLAN.md#L349-L399
+    rationale: >-
+      Датированные пометки в двух докстрингах описывают переход на новое поколение гейта и оставляют читаемой
+      прежнюю границу, которая действовала до Фазы 21.
+    class: superseded-text-kept
+  - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-01-PLAN.md
+    index: 0
+    statement_digest: f72e019631de
+    quote: 'MUST NOT проверять цену при старте приложения — ни валидатором `Settings`, ни в `create_app`, ни в
+      обработчике запуска (Фаза 5, `05-28-PLAN.md`, `05-34-PLAN.md`; D-01: проверка идёт в работе и видит текущее
+      значение)'
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-01-PLAN.md#L378-L426
+    rationale: >-
+      Старый контракт Фазы 5 допускает запуск сервиса при плохой цене. PAY-04 проверяет текущее значение только
+      при создании платежа, сохраняя изоляцию остальных функций работающего приложения.
+    class: product-invariant
+  - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-01-PLAN.md
+    index: 1
+    statement_digest: 41e4d164fdb2
+    quote: 'MUST NOT проверять цену в `handle_webhook` и на пути зачисления (D-01; D-29 Фазы 5: деньги, уже списанные
+      ЮKassa, обязаны дать месяц)'
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-01-PLAN.md#L378-L426
+    rationale: >-
+      Успешное списание у платёжного провайдера должно зачислить месяц независимо от правдоподобия суммы. Вебхук
+      и вызванный им путь начисления отделены от проверки новой покупки.
+    class: product-invariant
+  - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-01-PLAN.md
+    index: 2
+    statement_digest: 0d74d52fe672
+    quote: 'MUST NOT заводить порог или вторую цену настройкой `Settings`/`.env` и MUST NOT выводить порог из
+      истории оплат (D-02: оба варианта ОТВЕРГНУТЫ ВЛАДЕЛЬЦЕМ)'
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-01-PLAN.md#L378-L426
+    rationale: >-
+      По D-02 владелец уже закрыл выбор источника порога, что даёт прочтение как ограничения полномочий исполнителя.
+      Рекомендован продуктовый класс, поскольку план закрепляет устройство конфигурации и принятия оплаты после
+      реализации. Он требует доказать единственный источник цены, константу и независимость от истории, а класс
+      решения фиксировал бы границу полномочий.
+    candidates:
+      - product-invariant
+      - owner-decision-reserved
+    recommendation: product-invariant
+  - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-01-PLAN.md
+    index: 3
+    statement_digest: 3e3cf85f4890
+    quote: MUST NOT выносить на экран цену, порог или текст исключения в отказе — только код реестра `PAYMENT_DISABLED`
+      (T-05-47); MUST NOT заводить новый код реестра уведомлений для этого отказа
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-01-PLAN.md#L283-L301
+    rationale: >-
+      Сведения о цене и пороге адресованы журналу, а человеку показывается существующий PAYMENT_DISABLED. Код
+      отказа и отсутствие внутренних деталей на экране составляют контракт ответа.
+    class: product-invariant
+  - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-02-PLAN.md
+    index: 0
+    statement_digest: 0fec6ced1eff
+    quote: MUST NOT хранить ключ идемпотентности в базе, выводить его детерминированно из резерва или повторять
+      запрос ЮKassa тем же ключом при следующей попытке (Open Question 1, вариант B — ОТВЕРГНУТО ВЛАДЕЛЬЦЕМ 2026-11-25)
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-02-PLAN.md#L288-L337
+    rationale: >-
+      Вариант B уже отвергнут владельцем и закрыт для выбора исполнителем. Строка также задаёт долговременную
+      семантику следующей попытки и обращения с ключом, поэтому рекомендован продуктовый класс. При нём нужны
+      проверки свежести ключа, источника и отсутствия записи в БД, а класс решения обслуживал бы запрет на пересмотр
+      B.
+    candidates:
+      - product-invariant
+      - owner-decision-reserved
+    recommendation: product-invariant
+  - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-02-PLAN.md
+    index: 1
+    statement_digest: de4e2c2ab288
+    quote: MUST NOT делать второй сетевой вызов к ЮKassa на денежном пути после таймаута или отмены — ни GET платежа,
+      ни его отмену (вариант C — ОТВЕРГНУТО ВЛАДЕЛЬЦЕМ 2026-11-25; D-02 Фазы 8)
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-02-PLAN.md#L288-L337
+    rationale: >-
+      Запрет ссылается на отвергнутый вариант C и потому читается как сохранение решения владельца. Рекомендация
+      продуктового класса опирается на конкретный контракт исходящих действий после обоих исходов. Он требует
+      проверки отсутствия GET и отмены, а класс решения сохранял бы границу выбора протокола.
+    candidates:
+      - product-invariant
+      - owner-decision-reserved
+    recommendation: product-invariant
+  - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-02-PLAN.md
+    index: 2
+    statement_digest: 4703d4675438
+    quote: MUST NOT трогать дозапись идентификатора и коммит после успешного вызова SDK (CR-01 Фазы 08 / WR-03
+      р.7 / WR-04 р.6 — отложено владельцем, вне границы фазы)
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-02-PLAN.md#L70-L85
+    rationale: >-
+      PAY-03 меняет ожидание, таймаут и отмену около вызова SDK. Работа над дозаписью и успешным коммитом привязана
+      к названным CR-01, WR-03 и WR-04 и оставлена на отдельное решение.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-02-PLAN.md
+    index: 3
+    statement_digest: 12b78638f785
+    quote: MUST NOT отправлять вызов SDK в исполнитель по умолчанию цикла событий и MUST NOT распознавать таймаут
+      по типу исключения SDK или `requests` (D-03; RESEARCH Pitfall 4 — сетевые отказы SDK приходят как `AttributeError`)
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-02-PLAN.md#L288-L386
+    rationale: >-
+      Выделенный пул изолирует оплату от прочей работы цикла. План отличает таймаут ожидания приложения от вида
+      ошибки транспорта SDK как часть обработки денежного пути.
+    class: product-invariant
+  - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-03-PLAN.md
+    index: 0
+    statement_digest: ae12aafd60d2
+    quote: MUST NOT заводить задачу Celery, принимающую образ, монтирования, команду, окружение или сеть аргументами
+      — такая задача вернула бы `web` root-эквивалент через очередь (D-07; RESEARCH Anti-Patterns)
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-03-PLAN.md#L377-L427
+    rationale: >-
+      Граница рабочего API ограничивает полномочия процесса web: запуск принимает идентификатор аккаунта, а конфигурацию
+      контейнера выбирает серверная сторона. Запрет относится и к появлению универсальной задачи.
+    class: product-invariant
+  - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-03-PLAN.md
+    index: 1
+    statement_digest: 1ce07fbb6c8d
+    quote: MUST NOT ждать готовности воркера внутри задачи Celery (`celery-worker-default --concurrency=2`, RESEARCH
+      Pitfall 8) и MUST NOT ждать её в цикле событий `web` блокирующим сном или синхронным получением результата
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-03-PLAN.md#L377-L427
+    rationale: >-
+      Задача запуска должна быстро освободить слот Celery, а ожидание готовности в web должно уступать цикл событий.
+      Обе части определяют доступность приложения при подъёме воркера.
+    class: product-invariant
+  - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-03-PLAN.md
+    index: 2
+    statement_digest: 4aead16feaa1
+    quote: MUST NOT ввозить SDK Docker или модули менеджеров контейнеров в `app/services/worker_control.py` и
+      в модули, которые ввозит `app.pages` (OPS-01, D-07)
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-03-PLAN.md#L377-L427
+    rationale: >-
+      Разделение процесса web и исполнителя включает границу импортов Docker и контейнерных менеджеров. Шов отдаёт
+      адрес и ставит задачу; менеджеры принадлежат стороне Celery.
+    class: product-invariant
+  - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-03-PLAN.md
+    index: 3
+    statement_digest: e73977c5e929
+    quote: MUST NOT снимать `ensure_wa_container` / `ensure_max_container` и ленивый путь Docker мессенджеров
+      — им пользуются задачи Celery и скрипты на стороне `celery-worker-default`, где сокет остаётся (D-07)
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-03-PLAN.md#L246-L317
+    rationale: >-
+      Перенос вызовов из web ограничивает объём переделки и оставляет прежние адаптеры за её границей. Рекомендован
+      продуктовый класс, поскольку сохранение ленивого Docker-пути нужно действующим задачам и скриптам. Такой
+      класс требует правила на резервный путь обоих каналов, класс объёма фиксировал бы лишь предмет переноса.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: product-invariant
+  - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-03-PLAN.md
+    index: 4
+    statement_digest: 131da2a3d7e4
+    quote: 'MUST NOT пускать суиту к настоящей очереди Celery из `.env`: постановка задачи из теста без собственной
+      подделки очереди — через шов `worker_control` или прямым `celery.send_task` / `.delay` / `.apply_async`
+      — обязана отказывать на автофикстуре (замер планировщика 2026-11-25)'
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-03-PLAN.md#L268-L315
+    rationale: >-
+      Автофикстура ограждает реальный брокер из окружения от побочных эффектов тестов. Поддельная очередь и memory-брокер
+      служат локальными средствами проверки, а опасность касается среды прогона.
+    class: live-environment-safety
+  - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-04-PLAN.md
+    index: 0
+    statement_digest: 4debfc5aa1d3
+    quote: MUST NOT ослаблять, удалять или переписывать утверждения разбора дерева `test_the_container_api_lives_only_in_the_restart_handler`
+      (граница D-07/D-11 Фазы 6); допускается только датированный абзац докстринга о поколении
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-04-PLAN.md#L239-L264
+    rationale: >-
+      При переводе обработчика на очередь сохраняется сила действующего AST-правила. Датированный абзац уточняет
+      поколение интерфейса и допустим при прежних утверждениях.
+    class: gate-integrity
+  - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-04-PLAN.md
+    index: 1
+    statement_digest: 061982693496
+    quote: MUST NOT заводить новый код реестра уведомлений для отказа исполнителя — оба отказа говорят словами
+      `WORKER_RESTART_FAILED`, причину различает журнал (Open Question 2, решено в пределах дискреции)
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-04-PLAN.md#L239-L264
+    rationale: >-
+      Падение задачи и остановившийся исполнитель должны приводить к одному пользовательскому коду. Различение
+      причин перенесено в поле журнала, часть отказа в интерфейсе остаётся общей.
+    class: product-invariant
+  - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-04-PLAN.md
+    index: 2
+    statement_digest: e81c04b57982
+    quote: MUST NOT добавлять в `web` остановку воркера (в том числе на удалении аккаунта — критерий 5 держится
+      простоем воркера, D-08) и MUST NOT снимать сверку источника первой строкой обработчика перезапуска или брать
+      канал из формы (T-06-RST1, T-06-RST2)
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-04-PLAN.md#L221-L335
+    rationale: >-
+      Запрет сохраняет три свойства рабочих маршрутов: остановка после удаления остаётся за простоем воркера,
+      сверка источника открывает тело перезапуска, канал определяется по аккаунту.
+    class: product-invariant
+  - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-04-PLAN.md
+    index: 3
+    statement_digest: 718d474cce09
+    quote: MUST NOT ждать результата задачи перезапуска в цикле событий — только в пуле потоков и только со сроком
+      (RESEARCH Pitfall 8)
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-04-PLAN.md#L221-L282
+    rationale: >-
+      Ожидание результата перезапуска ограничено временем и выполняется вне цикла событий. Эта граница защищает
+      другие запросы в том же процессе, если результат очереди задержан.
+    class: product-invariant
+  - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-05-PLAN.md
+    index: 0
+    statement_digest: 1dfa7affb03b
+    quote: MUST NOT перезапускать, пересобирать или выкатывать боевые контейнеры и MUST NOT запускать рецепты
+      `just prod-*` — выкат правки compose есть шаг владельца (CONTEXT D-07)
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-05-PLAN.md#L182-L228
+    rationale: >-
+      Операции с живыми контейнерами входят в отдельный шаг выката владельца. Исполнитель плана работает с файлами
+      Compose, локальными тестами и сухим выводом рецепта.
+    class: live-environment-safety
+  - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-05-PLAN.md
+    index: 1
+    statement_digest: d669af02fdef
+    quote: MUST NOT заменять сокет у `web` посредником сокета, переменной `DOCKER_HOST` или иным путём к демону
+      — посредник, разрешающий `POST /containers/create`, остаётся root-эквивалентом (D-07)
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-05-PLAN.md#L182-L270
+    rationale: >-
+      Граница доступа к демону относится к возможностям web даже после удаления прямого монтирования сокета. Проверка
+      составов Compose должна учитывать альтернативные способы вернуть такой доступ.
+    class: product-invariant
+  - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-05-PLAN.md
+    index: 2
+    statement_digest: 3852e7eb605d
+    quote: MUST NOT снимать сокет с `celery-worker-default` и MUST NOT менять команду, `--forwarded-allow-ips=*`,
+      `expose` и `healthcheck` сервиса `web` (критерий 4 судит только `web`; гейты, читающие compose)
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-05-PLAN.md#L182-L228
+    rationale: >-
+      Изменение прав только у web определяет объём правки Compose, что даёт класс области плана. Сохранение работоспособности
+      исполнителя и параметров входа web действует после релиза, поэтому рекомендован продуктовый класс. Он требует
+      проверок сокета, команды, прокси, порта и проверки здоровья, а класс объёма ограничил бы изменение этим
+      коммитом.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: product-invariant
+  - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-05-PLAN.md
+    index: 3
+    statement_digest: 37adb92eab6e
+    quote: MUST NOT добавлять зависимость в `pyproject.toml` ради разбора YAML — PyYAML доступен транзитивно,
+      прецедент `tests/test_pages/test_https_asset_scheme.py` (фаза новых зависимостей не вводит)
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-05-PLAN.md#L182-L215
+    rationale: >-
+      Разбор Compose повторно использует доступный транзитивный PyYAML. Ограничение запрещает добавлять собственную
+      зависимость ради теста.
+    class: vendored-runtime-and-dependencies
+  - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-06-PLAN.md
+    index: 0
+    statement_digest: 4a4417b4896e
+    quote: MUST NOT превращать отказ шва в повторе синхронизации в 500 и MUST NOT снимать передачу синхронизации
+      в очередь при лежащем воркере — повтор сохраняет прежнюю семантику «мост не ответил — синхронизация всё
+      равно передана» (D-08)
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-06-PLAN.md#L228-L279
+    rationale: >-
+      При недоступности воркера повтор синхронизации продолжает отдавать заявку в очередь. Результат запроса и
+      передача заявки образуют один контракт ветки отказа шва.
+    class: product-invariant
+  - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-06-PLAN.md
+    index: 1
+    statement_digest: 4109541072c4
+    quote: MUST NOT править утверждения соседних правил синхронизации и пар и MUST NOT сдвигать `POST_PAIR_CASES_DECLARED
+      = 81` / `PAIRED_302_ASSERTIONS_DECLARED = 193` — подмены переводятся на шов, утверждения прежние
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-06-PLAN.md#L228-L279
+    rationale: >-
+      Смена подмены на worker_control должна сохранить прежние утверждения о синхронизации и учёт двух чисел проверок
+      POST-пар.
+    class: gate-integrity
+  - plan: .planning/phases/23-razbor-reestra-zapretov/23-02-PLAN.md
+    index: 0
+    statement_digest: e5ccbc920629
+    quote: MUST NOT называть проверку версии зависимости доказательством того, что пользователь увидел уведомление.
+      (D-04, D-08).
+    context: .planning/phases/23-razbor-reestra-zapretov/23-02-PLAN.md#L83-L95
+    rationale: >-
+      При разборе уведомлений и зависимости свидетельство о версии подтверждает состав окружения. Доказательство
+      видимости уведомления требует отдельной проверки пути от полученного ответа до пользовательского результата.
+    class: gate-integrity
+  - plan: .planning/phases/23-razbor-reestra-zapretov/23-03-PLAN.md
+    index: 0
+    statement_digest: cb360653efb4
+    quote: MUST NOT приписывать всем формам поведение одного успешного сценария из пилота. (D-04, D-08).
+    context: .planning/phases/23-razbor-reestra-zapretov/23-03-PLAN.md#L83-L95
+    rationale: >-
+      Для форм группы аккаунтов вывод ограничен проверенными входами, транспортом и исходами. Запрещено переносить
+      успех одного запуска пилота на всю вселенную форм.
+    class: gate-integrity
+  - plan: .planning/phases/23-razbor-reestra-zapretov/23-04-PLAN.md
+    index: 0
+    statement_digest: 617284d23b4a
+    quote: MUST NOT присваивать решение запрету другого плана только из-за совпадения текста с пилотом. (D-04,
+      D-08).
+    context: .planning/phases/23-razbor-reestra-zapretov/23-04-PLAN.md#L67-L95
+    rationale: >-
+      При чтении конца пилота и массового перевода одна и та же формулировка получает отдельные контекст и тождество.
+      Совпадение цитаты само по себе не устанавливает ни покрытие, ни применимость решения.
+    class: gate-integrity
+  - plan: .planning/phases/23-razbor-reestra-zapretov/23-05-PLAN.md
+    index: 0
+    statement_digest: 0b485e6eba37
+    quote: MUST NOT скрывать непроверенный сценарий ошибки за результатом проверки успешной отправки формы. (D-04,
+      D-08).
+    context: .planning/phases/23-razbor-reestra-zapretov/23-05-PLAN.md#L83-L95
+    rationale: >-
+      В партиях с изображениями, QR и авторизацией положительный ответ формы и ветка ошибки требуют отдельных
+      утверждений. Запрет регулирует достоверность вывода о проверке.
+    class: gate-integrity
+  - plan: .planning/phases/23-razbor-reestra-zapretov/23-06-PLAN.md
+    index: 0
+    statement_digest: 5ccd4175fda6
+    quote: MUST NOT выдавать решение владельца об исторических строках Фазы 10 за разрешение на запреты планов
+      Фазы 15. (D-04, D-08).
+    context: .planning/phases/23-razbor-reestra-zapretov/23-06-PLAN.md#L67-L95
+    rationale: >-
+      Историческое решение владельца очерчено запретами Фазы 10. Для запретов планов Фазы 15 нужна применимая
+      к ним область решения, даже если в этих планах создали исходный реестр.
+    class: owner-decision-reserved
+  - plan: .planning/phases/23-razbor-reestra-zapretov/23-07-PLAN.md
+    index: 0
+    statement_digest: 3eb2baf6512c
+    quote: MUST NOT объявлять доказанным ограничение записи исходя только из наличия тестового файла с похожим
+      названием. (D-04, D-08).
+    context: .planning/phases/23-razbor-reestra-zapretov/23-07-PLAN.md#L83-L95
+    rationale: >-
+      При проверке ограничений записи номера тест считается доказательством по входу, ветке и утверждению. Похожее
+      имя файла служит только ориентиром для поиска.
+    class: gate-integrity
+  - plan: .planning/phases/23-razbor-reestra-zapretov/23-08-PLAN.md
+    index: 0
+    statement_digest: 20452a23ac2d
+    quote: MUST NOT стирать ограничения первоначальной формулировки при ссылке на более позднюю проверку преемника.
+      (D-04, D-08).
+    context: .planning/phases/23-razbor-reestra-zapretov/23-08-PLAN.md#L67-L95
+    rationale: >-
+      При сопоставлении прежнего запрета о единственном писателе с более поздним правилом карточка сохраняет исходные
+      ограничения и отдельно указывает, что доказал преемник.
+    class: superseded-text-kept
+  - plan: .planning/phases/23-razbor-reestra-zapretov/23-09-PLAN.md
+    index: 0
+    statement_digest: cd95823fb537
+    quote: MUST NOT объединять гарантии сохранения и показа номера под одним результатом проверки разных сценариев.
+      (D-04, D-08).
+    context: .planning/phases/23-razbor-reestra-zapretov/23-09-PLAN.md#L83-L95
+    rationale: >-
+      Сохранение номера и его видимость проверяются на своих сценариях. Карточка может ссылаться на несколько
+      правил, если каждое связано с конкретным условием.
+    class: gate-integrity
+  - plan: .planning/phases/23-razbor-reestra-zapretov/23-10-PLAN.md
+    index: 0
+    statement_digest: 8ed4840aee94
+    quote: MUST NOT подтверждать покрытие запуском дозаполнения на живой базе или подменять отсутствие правила
+      успешным ручным прогоном. (D-04, D-08).
+    context: .planning/phases/23-razbor-reestra-zapretov/23-10-PLAN.md#L83-L95
+    rationale: >-
+      Для дозаполнения допускается поиск существующих тестов в локальном дереве. Живой прогон выходит за границы
+      работы и не может заменить отсутствующий тест даже при штатном завершении.
+    class: live-environment-safety
+  - plan: .planning/phases/23-razbor-reestra-zapretov/23-11-PLAN.md
+    index: 0
+    statement_digest: 05ab2cb0ca32
+    quote: MUST NOT исключать собственные запреты Фазы 23 из решения на основании того, что их автор одновременно
+      готовит реестр. (D-04, D-08).
+    context: .planning/phases/23-razbor-reestra-zapretov/23-11-PLAN.md#L67-L79
+    rationale: >-
+      В партии отдельно проверяется область Фазы 23, включая ключ самого плана 23-11. Роль автора реестра не меняет
+      тождество запрета и не сокращает живую выборку.
+    class: gate-integrity
+  - plan: .planning/phases/23-razbor-reestra-zapretov/23-12-PLAN.md
+    index: 0
+    statement_digest: 643524efbecc
+    quote: MUST NOT скрывать повторы спорного запрета в группе с отличающимся покрытием или выдавать рекомендуемый
+      вариант за уже выбранный владельцем (D-05, D-06).
+    context: .planning/phases/23-razbor-reestra-zapretov/23-12-PLAN.md#L73-L110
+    rationale: >-
+      Машинная сверка сохраняет каждый спорный ключ и сравнивает предел покрытия до группировки. Вторая задача
+      требует различимого состояния предложения и самостоятельной записи фактически полученного ответа.
+    class: gate-integrity
+  - plan: .planning/phases/23-razbor-reestra-zapretov/23-13-PLAN.md
+    index: 0
+    statement_digest: 1b781686628b
+    quote: MUST NOT запрашивать у владельца согласование классов до разрешения споров или считать молчание выбором
+      рекомендации (D-01, D-05).
+    context: .planning/phases/23-razbor-reestra-zapretov/23-13-PLAN.md#L88-L126
+    rationale: >-
+      При непустой подборке владелец выбирает класс по каждому спору до показа сводки. Пустая подборка подтверждается
+      счётом, а молчание при наличии споров не устанавливает выбор.
+    class: owner-decision-reserved
+  - plan: .planning/phases/23-razbor-reestra-zapretov/23-14-PLAN.md
+    index: 0
+    statement_digest: b14628b2cf9c
+    quote: MUST NOT считать обсуждение формы ответа, прецедент Фазы 15, продолжение сессии или молчание согласием
+      владельца на какие-либо классы (D-02).
+    context: .planning/phases/23-razbor-reestra-zapretov/23-14-PLAN.md#L97-L139
+    rationale: >-
+      Для применения каждого решения нужен ответ владельца на конкретную версию предложения и уточнённые исключения.
+      Прецедент, обсуждение формата и ход сессии не устанавливают полномочий изменить реестр.
+    class: owner-decision-reserved
+  - plan: .planning/phases/23-razbor-reestra-zapretov/23-15-PLAN.md
+    index: 0
+    statement_digest: 97fcab06f46e
+    quote: MUST NOT выдавать одноимённый тест, проверку самой переписи или новое правило, написанное ради отчёта,
+      за доказательство поведения продукта (D-08).
+    context: .planning/phases/23-razbor-reestra-zapretov/23-15-PLAN.md#L131-L150
+    rationale: >-
+      При предварительном расчёте диспозиции связь с тестом должна утверждать поведение и проходить сверку определения.
+      Название, успешная перепись или специально добавленное ради отчёта правило не дают такого замера.
+    class: gate-integrity
+  - plan: .planning/phases/23-razbor-reestra-zapretov/23-15-PLAN.md
+    index: 1
+    statement_digest: 4c8674b8a789
+    quote: MUST NOT распространять старое разрешение на новые ключи за пределами согласованной области либо снимать
+      непокрытый остаток разрешением другой строки (D-02, D-03).
+    context: .planning/phases/23-razbor-reestra-zapretov/23-15-PLAN.md#L92-L150
+    rationale: >-
+      Решение ищется по области и классу, а исключения и остатки сохраняют привязку к тождествам. Перенос разрешения
+      между областями или карточками расширял бы полномочие владельца без явного ответа.
+    class: owner-decision-reserved
+  - plan: .planning/phases/23-razbor-reestra-zapretov/23-16-PLAN.md
+    index: 0
+    statement_digest: 104cc2f0243b
+    quote: MUST NOT ослаблять историческое закрывающее правило Фазы 10 ради допустимой находки другой фазы или
+      обходить его списком исключённых тождеств (CENS-04).
+    context: .planning/phases/23-razbor-reestra-zapretov/23-16-PLAN.md#L92-L133
+    rationale: >-
+      Глобальное правило вводит допустимую причину отсутствия вне 10, сохраняя у исторической фазы строгое закрытие
+      и весь состав. Список исключений скрыл бы нарушения этого контроля.
+    class: gate-integrity
+  - plan: .planning/phases/23-razbor-reestra-zapretov/23-16-PLAN.md
+    index: 1
+    statement_digest: d19d3f351dc2
+    quote: MUST NOT выдавать заполнение реестра за доказательство соблюдения всех запретов или править исторические
+      планы и ответы под текущий результат (D-02, D-08).
+    context: .planning/phases/23-razbor-reestra-zapretov/23-16-PLAN.md#L92-L133
+    rationale: >-
+      Применение проверенного кандидата обновляет поля по действующим ответам. Исторический план и подлинный ответ
+      остаются исходными записями, а заполнение полей свидетельствует о состоянии реестра.
+    class: record-immutability
+  - plan: .planning/phases/23-razbor-reestra-zapretov/23-17-PLAN.md
+    index: 0
+    statement_digest: 2e6c3b57d0ad
+    quote: MUST NOT прятать частичные проверки среди полностью покрытых или назначать приоритет по удобству исправления
+      вместо тяжести последствий для продукта (D-08, D-09).
+    context: .planning/phases/23-razbor-reestra-zapretov/23-17-PLAN.md#L109-L127
+    rationale: >-
+      Отчёт обязан включать частичные меры с границей рядом с отсутствующими. Порядок задаётся последствиями для
+      продукта, чтобы полнота и приоритет находок поддавались проверке.
+    class: gate-integrity
+  - plan: .planning/phases/23-razbor-reestra-zapretov/23-17-PLAN.md
+    index: 1
+    statement_digest: c386fd2e26ca
+    quote: MUST NOT выносить вердикт о выполнении фазы от лица независимого верификатора или выдавать список находок
+      за внедрённые правила (D-07).
+    context: .planning/phases/23-razbor-reestra-zapretov/23-17-PLAN.md#L131-L152
+    rationale: >-
+      Исполнитель передаёт документ с находками и инструкцию по обратной ссылке независимому верификатору. Полнота
+      перечня сама по себе не подтверждает закрытие фазы.
+    class: self-certification
