@@ -5293,3 +5293,120 @@ def test_cens_apply(cens_review_union, tmp_path, monkeypatch, capsys):
     registry_path.write_bytes(prepared + b"\n")
     assert tool.main(["--review", "applied"]) == 1
     assert "applied" in capsys.readouterr().err
+
+
+def test_cens_seeded_plan(tmp_path, monkeypatch, capsys):
+    with pytest.raises(SystemExit) as help_exit:
+        tool.main(["--help"])
+    assert help_exit.value.code == 0
+    help_text = capsys.readouterr().out
+    assert "Новый план:" in help_text
+    workflow = help_text.split("Новый план:", 1)[1]
+    steps = ("--seed-registry", "--check", "scope_id", "scope_phases", "scope_digest", "_decision_digest")
+    assert all(step in workflow for step in steps)
+    assert [workflow.index(step) for step in steps] == sorted(workflow.index(step) for step in steps)
+    assert "tests/test_planning/test_plan_prohibitions_census.py" in workflow
+
+    def refuse_draft(*args, **kwargs):
+        pytest.fail("гейт вызвал черновой классификатор")
+
+    monkeypatch.setattr(tool, "_draft_class_candidates", refuse_draft)
+    monkeypatch.setattr(tool, "_draft", refuse_draft)
+    monkeypatch.setattr(tool, "TREE_ROOT", tmp_path)
+    for phase in ("10", "23"):
+        _write_cens_plan(tmp_path, f"{phase}-01", f"Прежний запрет фазы {phase}.")
+    path = _seed_cens_registry(tmp_path)
+    base = tool.load_registry(path)
+    historical, current = base["rows"]
+    for row in base["rows"]:
+        row.update({"class": "gate-integrity", "disposition": PERMITTED, PERMIT_SCOPE_FIELD: "gate-integrity"})
+    base["class_decisions"] = _cens_scope_answer([historical]) + _cens_scope_answer([current], scope_id="23")
+    base_sources = tool._plan_sources(tmp_path)
+    base_records = tool.census(base_sources)
+    base = tool.seed_registry(base_records, base, "1999-01-01")
+    base_bytes = tool.dump_registry(base).encode()
+    path.write_bytes(base_bytes)
+    assert tool.main(["--check"]) == 0, capsys.readouterr()
+
+    phase = str(max(int(tool.phase_of(name)) for name in base_sources) + 1)
+    plan = _write_cens_plan(tmp_path, f"{phase}-01", "Новый запрет с обязательным решением.")
+    logical = plan.relative_to(tmp_path).as_posix()
+    identity = tool.ProhibitionIdentity(logical, 0)
+    archived = tmp_path / tool.ARCHIVED_PHASES_DIRS[-1] / plan.relative_to(tmp_path / tool.LIVE_PHASES_DIR)
+    archived.parent.mkdir(parents=True)
+
+    for location in (plan, archived):
+        if location == archived:
+            plan.rename(archived)
+        path.write_bytes(base_bytes)
+        records = tool.census(tool._plan_sources(tmp_path))
+        record = next(record for record in records if record.identity == identity)
+        assert len(records) == len(base_records) + 1
+        capsys.readouterr()
+        assert tool.main(["--check"]) == 1
+        output = capsys.readouterr().out
+        assert f"запрет без строки реестра: {identity}" in output
+        assert "НАРУШЕНИЯ решений реестра" not in output
+
+        assert tool.main(["--seed-registry"]) == 0
+        document = tool.load_registry(path)
+        registry = tool._registry_rows(document)
+        row = registry[identity]
+        assert document["rows_declared"] == len(registry) == len(records)
+        assert set(registry) == {record.identity for record in records}
+        assert row["statement_digest"] == record.digest
+        assert (row["class"], row["disposition"]) == (tool.SEED_CLASS, tool.SEED_DISPOSITION)
+        assert not tool._agreement_problems(records, document, registry)
+        capsys.readouterr()
+        assert tool.main(["--check"]) == 1
+        output = capsys.readouterr().out
+        problems = _live_decision_offences(tmp_path, records, document)
+        for field in ("class", "disposition"):
+            assert any(line.startswith(f"{identity}:") and f"`{field}`" in line for line in problems), problems
+            assert any(f"{identity}:" in line and f"`{field}`" in line for line in output.splitlines()), output
+        assert {line.split(":")[0] for line in problems if line.startswith(tool.LIVE_PHASES_DIR)} == {str(identity)}
+        assert "запрет без строки реестра" not in output
+
+        # Отдельный ответ для новой области сохраняет прежние области и отпечатки.
+        row.update({"class": "gate-integrity", "disposition": PERMITTED, PERMIT_SCOPE_FIELD: "gate-integrity"})
+        document["class_decisions"] += _cens_scope_answer([row], scope_id=phase)
+        assert tool._decision_digest([row]) == document["class_decisions"][-1]["scope_digest"]
+        path.write_text(tool.dump_registry(document), encoding="utf-8")
+        assert tool.main(["--check"]) == 0
+        assert "биекция с переписью — согласие" in capsys.readouterr().out
+        assert not _live_decision_offences(tmp_path, records, document)
+
+        for field, value in (("class", tool.SEED_CLASS), ("disposition", tool.SEED_DISPOSITION)):
+            broken = copy.deepcopy(document)
+            changed = tool._registry_rows(broken)
+            changed[identity][field] = value
+            assert not tool._agreement_problems(records, broken, changed)
+            path.write_text(tool.dump_registry(broken), encoding="utf-8")
+            assert tool.main(["--check"]) == 1
+            output = capsys.readouterr().out
+            expected = _live_decision_offences(tmp_path, records, broken)
+            assert any(line.startswith(f"{identity}:") and f"`{field}`" in line for line in expected), expected
+            assert any(f"{identity}:" in line and f"`{field}`" in line for line in output.splitlines()), output
+            assert "запрет без строки реестра" not in output
+        path.write_text(tool.dump_registry(document), encoding="utf-8")
+        assert tool.main(["--check"]) == 0
+        capsys.readouterr()
+
+
+def test_cens_seeded_plan_fields_in_every_phase(live_census, registry_document):
+    for field in ("class", "disposition", "unresolved_reason"):
+        document = copy.deepcopy(registry_document)
+        by_phase = {}
+        for row in document["rows"]:
+            by_phase.setdefault(row["phase"], row)
+        assert {"10", "23"} <= by_phase.keys()
+        for row in by_phase.values():
+            if field == "unresolved_reason":
+                row.update(disposition="unresolved", unresolved_reason="неразобрано")
+            else:
+                del row[field]
+        registry = tool._registry_rows(document)
+        assert not tool._agreement_problems(live_census, document, registry)
+        problems = _live_decision_offences(tool.TREE_ROOT, live_census, document)
+        offenders = set(_named(line for line in problems if f"`{field}`" in line))
+        assert {_row_name(row) for row in by_phase.values()} <= offenders
