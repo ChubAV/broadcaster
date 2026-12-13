@@ -27,6 +27,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 from yookassa.domain.notification import WebhookNotificationEventType
 
 from app.models.payment import Payment
@@ -80,12 +81,19 @@ def _sdk(side_effect, timeout: float):
         yield create_mock
 
 
-def _hanging(release: threading.Event, payment_id: str = "yoo_late"):
+def _hanging(
+    release: threading.Event, payment_id: str = "yoo_late", *,
+    finished: threading.Event | None = None,
+):
     """Вызов SDK, который ждёт `release` настоящей блокировкой потока."""
 
     def _create(body, idempotency_key):
-        release.wait(HANG_SECONDS)
-        return _yoo_payment(payment_id)
+        try:
+            release.wait(HANG_SECONDS)
+            return _yoo_payment(payment_id)
+        finally:
+            if finished is not None:
+                finished.set()
 
     return _create
 
@@ -122,11 +130,7 @@ async def _rows(db, user: User) -> list[tuple[str, str | None]]:
 
 
 async def _drain_pool() -> None:
-    """Ждёт, пока пул отработает всё, что стояло в нём до этого вызова.
-
-    Пустое задание ставится ПОСЛЕДНИМ: пул берёт задания по порядку, поэтому оно
-    завершается только после всех, поставленных раньше.
-    """
+    """Дождаться, пока пул возьмёт контрольное задание из очереди."""
     loop = asyncio.get_running_loop()
     await asyncio.wait_for(
         loop.run_in_executor(_YOOKASSA_EXECUTOR, lambda: None), timeout=HANG_SECONDS
@@ -159,6 +163,44 @@ async def test_a_cancelled_call_does_not_leave_a_pending_reserve(db_session):
     assert await _rows(db_session, user) == [("expired", None)], (
         "отмена оставила резерв pending — человек заперт потолком на сутки"
     )
+
+
+@pytest.mark.asyncio
+async def test_cancellation_during_timeout_cleanup_still_expires_the_reserve(db_session):
+    user = await _user(db_session)
+    user_id = user.id
+    cleanup_started = asyncio.Event()
+    release_commit = asyncio.Event()
+    release_sdk = threading.Event()
+    original_commit = db_session.commit
+    commits = 0
+
+    async def commit():
+        nonlocal commits
+        commits += 1
+        if commits == 2:  # The first commit reserves the intent.
+            cleanup_started.set()
+            await release_commit.wait()
+        await original_commit()
+
+    with patch.object(db_session, "commit", side_effect=commit):
+        with _sdk(_hanging(release_sdk), timeout=0.1):
+            task = asyncio.create_task(_subscribe(db_session, user))
+            try:
+                await asyncio.wait_for(cleanup_started.wait(), timeout=3)
+                task.cancel()
+                await asyncio.sleep(0)
+                release_commit.set()
+                with pytest.raises(asyncio.CancelledError):
+                    await task
+            finally:
+                release_commit.set()
+                release_sdk.set()
+
+    await db_session.rollback()
+    async with AsyncSession(bind=db_session.bind) as reader:
+        status = await reader.scalar(select(Payment.status).where(Payment.user_id == user_id))
+    assert status == "expired"
 
 
 @pytest.mark.asyncio
@@ -262,14 +304,16 @@ async def test_a_late_success_writes_nothing_and_an_unknown_webhook_credits_noth
     """
     user = await _user(db_session)
     release = threading.Event()
+    finished = threading.Event()
+    user_id = user.id
 
-    with _sdk(_hanging(release, "yoo_late"), timeout=0.3):
+    with _sdk(_hanging(release, "yoo_late", finished=finished), timeout=0.3):
         try:
             with pytest.raises(PaymentCreationTimeout):
                 await _subscribe(db_session, user)
         finally:
             release.set()
-        await _drain_pool()
+        assert await asyncio.to_thread(finished.wait, HANG_SECONDS)
 
     assert await _rows(db_session, user) == [("expired", None)]
     processed = await handle_webhook(
@@ -281,6 +325,6 @@ async def test_a_late_success_writes_nothing_and_an_unknown_webhook_credits_noth
     granted = await db_session.scalar(
         select(func.count())
         .select_from(Subscription)
-        .where(Subscription.user_id == user.id)
+        .where(Subscription.user_id == user_id)
     )
     assert granted == 0

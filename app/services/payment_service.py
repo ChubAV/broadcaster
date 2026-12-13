@@ -3,9 +3,10 @@ import re
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 
 import structlog
+from anyio import CancelScope
 from requests.adapters import HTTPAdapter
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
@@ -298,7 +299,7 @@ _PRICE_FORMAT = re.compile(r"[0-9]+(\.[0-9]{1,2})?")
 def subscription_price_is_plausible(price: object) -> bool:
     """Правдоподобна ли цена подписки. Исключений не поднимает никогда.
 
-    Порядок: тип -> форма -> `Decimal` -> конечность -> порог. Нестроковое
+    Порядок: тип, длина поля, форма, `Decimal`, порог. Нестроковое
     значение и строка не ASCII-записи цены — `False` до разбора; затем `Decimal`
     без `float` и округления, значение обязано быть конечным и НЕ НИЖЕ порога:
     «строго ниже» (D-02) значит, что `"100.00"` проходит, а `"99.99"` — отказ.
@@ -311,13 +312,11 @@ def subscription_price_is_plausible(price: object) -> bool:
     """
     if not isinstance(price, str):
         return False
+    if len(price) > Payment.__table__.c.amount_value.type.length:
+        return False
     if _PRICE_FORMAT.fullmatch(price) is None:
         return False
-    try:
-        value = Decimal(price)
-    except InvalidOperation:
-        return False
-    return value.is_finite() and value >= MIN_PLAUSIBLE_PRICE
+    return Decimal(price) >= MIN_PLAUSIBLE_PRICE
 
 
 def _configure_yookassa():
@@ -584,6 +583,27 @@ async def _reserve_subscription_intent(
 
     await db.commit()
     return reserved
+
+
+async def _expire_reservation(db: AsyncSession, reserved: Payment | None) -> None:
+    if reserved is None:
+        return
+    reserved.status = STATUS_EXPIRED
+    # Keep the request session open until the commit finishes, even when the
+    # request is cancelled while waiting for the database.
+    cancelled = None
+    with CancelScope(shield=True):
+        commit = asyncio.create_task(db.commit())
+        while True:
+            try:
+                await asyncio.shield(commit)
+                break
+            except asyncio.CancelledError as exc:
+                if commit.cancelled():
+                    raise
+                cancelled = exc
+    if cancelled is not None:
+        raise cancelled
 
 
 async def create_payment(
@@ -908,9 +928,6 @@ async def create_payment(
         # сверки. Детерминированный ключ с повтором и второй сетевой вызов к ЮKassa
         # ОТВЕРГНУТЫ ВЛАДЕЛЬЦЕМ.
         # Свидетели: `test_a_timeout_leaves_an_expired_reserve_and_the_next_attempt_is_free`.
-        if reserved is not None:
-            reserved.status = STATUS_EXPIRED
-            await db.commit()
         logger.error(
             "payment_create_timeout",
             user_id=user_id,
@@ -919,13 +936,11 @@ async def create_payment(
             timeout_seconds=YOOKASSA_CALL_TIMEOUT_SECONDS,
             idempotency_key=idempotency_key,
         )
+        await _expire_reservation(db, reserved)
         raise PaymentCreationTimeout("ЮKassa не ответила вовремя") from timeout
     except asyncio.CancelledError:
         # Отмена во время ожидания SDK обходит except Exception. Освобождаем
         # потолок намерений, прежде чем передать отмену вызывающему коду.
-        if reserved is not None:
-            reserved.status = STATUS_EXPIRED
-            await asyncio.shield(db.commit())
         logger.error(
             "payment_create_cancelled",
             user_id=user_id,
@@ -933,6 +948,7 @@ async def create_payment(
             amount=price,
             idempotency_key=idempotency_key,
         )
+        await _expire_reservation(db, reserved)
         raise
     except Exception as exc:
         # ОТКАЗ SDK ПОСЛЕ РЕЗЕРВА ГАСИТ СВОЮ ЖЕ СТРОКУ, А НЕ УДАЛЯЕТ ЕЁ.
@@ -942,9 +958,7 @@ async def create_payment(
         # платежей. Удаление стёрло бы след, а `pending` заперло бы человека.
         # Закреплено
         # `test_a_failed_subscription_payment_leaves_its_reserve_expired`.
-        if reserved is not None:
-            reserved.status = STATUS_EXPIRED
-            await db.commit()
+        await _expire_reservation(db, reserved)
         # СЛЕД ОБЯЗАТЕЛЕН (T-05-48). Отказ без записи в журнале превращает
         # жалобу «я нажал, ничего не произошло» в непроверяемую: на экране
         # человек видит одну фиксированную строку, и различить по ней сеть,

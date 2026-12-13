@@ -149,7 +149,10 @@ async def test_a_strange_spelling_of_a_price_is_refused_too(
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "price",
-    ["0.05", "1.00", "30.00", "99.99", "0", "0.00", "-5", "NaN", "Infinity", "abc", ""],
+    [
+        "0.05", "1.00", "30.00", "99.99", "0", "0.00", "-5", "NaN", "Infinity",
+        "abc", "", "0" * 50 + "100",
+    ],
 )
 async def test_every_implausible_price_is_refused_before_the_sdk(
     authed_client: AsyncClient,
