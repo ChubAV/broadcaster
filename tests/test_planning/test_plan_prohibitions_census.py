@@ -4192,10 +4192,201 @@ def cens_review(tmp_path, monkeypatch, capsys):
 
 
 def _write_cens_batch(path, rows):
+    _write_cens_review_document(path, {"rows": rows})
+
+
+def _write_cens_review_document(path, document):
     path.write_text(
-        tool.yaml.safe_dump({"rows": rows}, allow_unicode=True, sort_keys=False),
+        tool.yaml.safe_dump(document, allow_unicode=True, sort_keys=False),
         encoding="utf-8",
     )
+
+
+@pytest.fixture
+def cens_review_union(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(tool, "TREE_ROOT", tmp_path)
+    _write_cens_plan(tmp_path, "23-01", "Первый запрет.", "Второй запрет.")
+    for number in ("07-01", "09-07", "09-16", "11-13", "15-01",
+                   "16-01", "16-29", "16-49", "19-01", "21-01", "10-01"):
+        _write_cens_plan(tmp_path, number, f"Запрет плана {number}.")
+    registry_path = _seed_cens_registry(tmp_path)
+    capsys.readouterr()
+
+    phase_dir = tmp_path / tool.REVIEW_PHASE_DIR
+    phase_dir.mkdir(parents=True, exist_ok=True)
+    batches = {batch_id: [] for batch_id in tool.REVIEW_BATCH_IDS}
+    for record in tool.census(tool._plan_sources(tmp_path)):
+        if (batch_id := tool._batch_id(record)) is None:
+            continue
+        batches[batch_id].append({
+            "plan": record.identity.plan_path,
+            "index": record.identity.index,
+            "statement_digest": record.digest,
+            "quote": record.statement,
+            "context": f"{record.identity.plan_path}#L1",
+            "rationale": "Обоснование в изолированном дереве.",
+            "class": "gate-integrity",
+        })
+    for batch_id, rows in batches.items():
+        _write_cens_batch(phase_dir / f"23-BATCH-{batch_id}.yaml", rows)
+    return phase_dir, batches["01"], registry_path
+
+
+def test_cens_union(cens_review_union, capsys):
+    phase_dir, rows, registry_path = cens_review_union
+    path = phase_dir / "23-BATCH-01.yaml"
+    arguments = ["--review", "all"]
+
+    assert tool.main(arguments) == 0, capsys.readouterr().err
+    output = capsys.readouterr().out
+    assert "СВЕРЕНО --review all: записей 12, спорных 0" in output
+    assert "фаза 09: 2" in output and "фаза 10:" not in output
+    assert "gate-integrity: 12" in output
+    assert "product-invariant: 0" in output
+
+    first, second = rows
+    historical = ".planning/phases/10-example/10-01-PLAN.md"
+    for rejected, diagnostic in (
+        ([second], "отсутствуют карточки"),
+        ([first, first], "дважды"),
+        ([{**first, "plan": historical}, second], historical),
+        ([{**first, "quote": "Подменённый текст."}, second], "quote"),
+        ([{**first, "class": "product-invariant"}, second], "evidence"),
+    ):
+        _write_cens_batch(path, rejected)
+        assert tool.main(arguments) == 1
+        assert diagnostic in capsys.readouterr().err
+
+    _write_cens_batch(path, rows)
+    registry = tool.load_registry(registry_path)
+    registry["rows_declared"] -= 1
+    _write_cens_review_document(registry_path, registry)
+    assert tool.main(arguments) == 1
+    assert "rows_declared" in capsys.readouterr().err
+
+
+def _cens_dispute_group(group_id, cards):
+    first = cards[0]
+    return {
+        "id": group_id,
+        "members": [{
+            "key": str(tool.ProhibitionIdentity(card["plan"], card["index"])),
+            "digest": card["statement_digest"],
+            "quote": card["quote"],
+            "context": card["context"],
+        } for card in cards],
+        "behavior": first["evidence"]["behavior"],
+        "candidates": first["candidates"],
+        "recommendation": first["recommendation"],
+        "rationale": "Причина рекомендации для временного примера.",
+        "evidence": first["evidence"],
+    }
+
+
+def _cens_test_answer():
+    return {
+        "by": "Участник из временного дерева",
+        "at": "2026-12-13T10:05Z",
+        "source": "Сообщение в синтетической проверке.",
+        "quote": "Текст синтетического ответа.",
+    }
+
+
+def test_cens_disputes(cens_review_union, tmp_path, capsys):
+    phase_dir, rows, _ = cens_review_union
+    path = phase_dir / "23-DISPUTES.yaml"
+    batch = phase_dir / "23-BATCH-01.yaml"
+    cases, resolved = ["--review", "cases"], ["--review", "resolved"]
+
+    _write_cens_review_document(path, {"groups": []})
+    for arguments in (cases, resolved):
+        assert tool.main(arguments) == 0, capsys.readouterr().err
+        assert "спорных 0" in capsys.readouterr().out
+
+    suite = tmp_path / "tests"
+    suite.mkdir()
+    (suite / "test_sample.py").write_text(
+        "def test_rule():\n    assert True\n", encoding="utf-8"
+    )
+    evidence = {
+        "behavior": "Общее поведение во временной проверке.",
+        "search": "Временный файл проверок.",
+        "finding": "Проверена одна грань поведения.",
+        "disposition": "partially-enforced",
+        "rules": ["tests/test_sample.py::test_rule"],
+        "sites": ["tests/test_sample.py:1"],
+        "coverage_note": "Вторая грань пока не проверена.",
+    }
+    cards = [
+        {
+            **{key: value for key, value in row.items() if key != "class"},
+            "candidates": ["product-invariant", row["class"]],
+            "recommendation": row["class"],
+            "evidence": evidence,
+        }
+        for row in rows
+    ]
+    _write_cens_batch(batch, cards)
+    assert tool.main(["--review", "all"]) == 0
+    output = capsys.readouterr().out
+    assert "спорных 2" in output
+    group = _cens_dispute_group("example", cards)
+    first, second = group["members"]
+    assert first["key"] in output and second["key"] in output
+
+    _write_cens_review_document(path, {"groups": [group]})
+    assert tool.main(cases) == 0
+    capsys.readouterr()
+    assert tool.main(resolved) == 1
+    assert "answer" in capsys.readouterr().err
+
+    for rejected, diagnostic in (
+        ([], "без группы"),
+        ([{**group, "members": [first]}], second["key"]),
+        ([{**group, "members": [first, second, first]}], "дважды"),
+        ([{**group, "members": [first, {**second, "key": "чужой"}]}], "чужой"),
+        ([group, {**group, "id": "лишняя"}], "дважды"),
+        ([{**group, "members": [{**first, "digest": "чужой"}, second]}], "digest"),
+        ([{**group, "members": [{**first, "quote": "Подмена"}, second]}], "quote"),
+        ([{**group, "members": [{**first, "context": "Подмена"}, second]}], "context"),
+        ([{**group, "behavior": "Другое поведение."}], "behavior"),
+        ([{**group, "candidates": ["product-invariant", "plan-file-scope"]}], "candidates"),
+        ([{**group, "evidence": {**evidence, "coverage_note": "Другая граница."}}], "coverage_note"),
+    ):
+        _write_cens_review_document(path, {"groups": rejected})
+        assert tool.main(cases) == 1
+        assert diagnostic in capsys.readouterr().err
+
+    _write_cens_review_document(path, {"groups": [group]})
+    for field in ("behavior", "coverage_note"):
+        _write_cens_batch(batch, [cards[0], {
+            **cards[1], "evidence": {**evidence, field: "Различие второй строки."},
+        }])
+        assert tool.main(cases) == 1
+        assert field in capsys.readouterr().err
+    _write_cens_batch(batch, cards)
+
+    answer = {**_cens_test_answer(), "choice": "product-invariant"}
+    for field, value in (("choice", "plan-file-scope"), ("source", ""), ("at", "2026-02-31T12:00Z")):
+        _write_cens_review_document(path, {"groups": [{**group, "answer": {**answer, field: value}}]})
+        assert tool.main(resolved) == 1
+        assert field in capsys.readouterr().err
+
+    first_group = {**group, "members": [first], "answer": answer}
+    second_group = {**group, "id": "second", "members": [second]}
+    _write_cens_review_document(path, {"groups": [first_group, second_group]})
+    assert tool.main(cases) == 0
+    capsys.readouterr()
+    assert tool.main(resolved) == 1
+    assert "second" in capsys.readouterr().err
+
+    _write_cens_review_document(path, {"groups": [first_group, {**second_group, "answer": answer}]})
+    previous = {item: item.read_bytes() for item in (path, batch)}
+    assert tool.main(resolved) == 0
+    output = capsys.readouterr().out
+    assert "product-invariant: 2" in output and "gate-integrity: 10" in output
+    assert first["key"] in output and second["key"] in output
+    assert all(item.read_bytes() == contents for item, contents in previous.items())
 
 
 def test_cens_batch(cens_review, capsys):
