@@ -4,17 +4,17 @@ milestone: v2.3
 milestone_name: Долги записей и безопасности
 current_phase: 23
 current_phase_name: Разбор реестра запретов
-status: executing
-stopped_at: "Phase 23 wave 7 passed, 23-16 complete, 6619 passed, 2 skipped, 1302 warnings in 650.14s (0:10:50)"
-last_updated: "2026-12-13T21:49:39.016Z"
+status: verifying
+stopped_at: "Phase 23 wave 8 passed, 23-17 complete, 6620 passed, 2 skipped, 1302 warnings in 656.72s (0:10:56)"
+last_updated: "2026-12-13T22:13:29.052Z"
 last_activity: 2026-12-13
 last_activity_desc: Phase 23 execution started
-state_head: a45cef50fc0540a117003e4cfda42ac25e06423e
+state_head: dc62e8f8c9c6d722c6fa030fe41e3d560318d3c8
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 27
-  completed_plans: 26
+  completed_plans: 27
   percent: 67
 ---
 
@@ -44,7 +44,7 @@ See: .planning/PROJECT.md (updated 2026-12-13)
 
 Phase: 23 (Разбор реестра запретов) — EXECUTING
 Plan: 17 of 17
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-13 — Phase 23 execution started
 (предыдущая запись) 2026-12-13 — Phase 22 complete, transitioned to Phase 23
 (предыдущая запись) 2026-12-13 — Волна 3 фазы 22 (22-05) прошла сборку и полный прогон тестов (6588 passed).
@@ -872,8 +872,8 @@ GRP-04…GRP-06, то есть тройной повторный счёт одн
 
 ## Session Continuity
 
-Last session: 2026-12-13T21:49:38.699Z
-Stopped at: Phase 23 wave 7 passed, 23-16 complete, 6619 passed, 2 skipped, 1302 warnings in 650.14s (0:10:50)
+Last session: 2026-12-13T22:13:28.710Z
+Stopped at: Phase 23 wave 8 passed, 23-17 complete, 6620 passed, 2 skipped, 1302 warnings in 656.72s (0:10:56)
 Resume file: .planning/phases/23-razbor-reestra-zapretov/23-17-PLAN.md
 
 **Поправка к handoff, установленная проверкой на входе 2026-09-02:** субагент `a217c9b7b59eb5230` НЕ жив — он умер вместе с прошлой сессией. Его worktree цел: 2 коммита (`2f9875f` = RED_SHA, `c237d00` = сводка-останов) и НЕЗАКОММИЧЕННАЯ правка `modal.html` (+68) по ветви `destroy-guard`. `app/static/css/app.css` пункта 2 задачи 3 НЕ тронут. Устаревший `.planning/milestone.lock` (pid 941133 мёртв) снят.
