@@ -287,7 +287,7 @@ async def test_retry_sync_over_htmx_lands_by_a_location_header(sync_setup):
     assert resp.content == b""
     instance.retry_sync.assert_called_once()
     celery_module.celery.send_task.assert_called_once_with(
-        "app.worker.tasks.sync_wa_groups", args=[account_id]
+        "app.worker.tasks.sync_wa_groups", args=[account_id], ignore_result=True, retry=False
     )
     assert await _status_of(account_id) == "syncing"
 

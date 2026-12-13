@@ -379,12 +379,12 @@ def _sync_patches(factory, messenger_path: str, messenger):
     )
 
 
-async def _run_sync(sync_fn, factory, messenger_path: str, messenger, account_id: int):
+async def _run_sync(sync_fn, factory, messenger_path: str, messenger, account_id: int, **options):
     settings_p, engine_p, factory_p, messenger_p = _sync_patches(
         factory, messenger_path, messenger
     )
     with settings_p, engine_p, factory_p, messenger_p:
-        await sync_fn(account_id)
+        await sync_fn(account_id, **options)
 
 
 def _ready_messenger(groups):
@@ -393,6 +393,26 @@ def _ready_messenger(groups):
         return_value={"state": "ready", "groups": groups}
     )
     return messenger
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("sync_fn,messenger_path,account_type", SYNC_PATHS)
+@pytest.mark.parametrize("reply,expected", [("sync_started", "active"), ("error", "sync_failed")])
+async def test_deferred_retry_starts_fresh_sync_before_polling(
+    db_engine_and_factory, sync_fn, messenger_path, account_type, reply, expected,
+):
+    _, factory = db_engine_and_factory
+    _, account_id = await _make_syncing_account(factory, account_type)
+    messenger = _ready_messenger([{"id": "g1", "name": "Один"}])
+    messenger.retry_sync = AsyncMock(return_value={"status": reply})
+
+    await _run_sync(
+        sync_fn, factory, messenger_path, messenger, account_id, restart_sync=True
+    )
+
+    messenger.retry_sync.assert_awaited_once()
+    assert messenger.get_sync_status.await_count == (1 if reply == "sync_started" else 0)
+    assert (await _account_state(factory, account_id))[0] == expected
 
 
 @pytest.mark.asyncio

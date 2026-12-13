@@ -31,10 +31,11 @@
 """
 
 import asyncio
+from datetime import datetime, timedelta, timezone
+from time import monotonic
 
 import structlog
 from celery.exceptions import TimeoutError as CeleryTimeoutError
-from starlette.concurrency import run_in_threadpool
 
 # Каналы целиком, а не имена функций: клиент канала берётся В МОМЕНТ вызова, поэтому
 # подмена `get_http_client` в суите достаёт и до шва.
@@ -60,17 +61,16 @@ WORKER_ENDPOINT_TEMPLATES = {
     CHANNEL_MAX: "http://max-worker-{account_id}:3000",
 }
 
-# Сколько ждать готовности воркера после постановки задачи — прежний срок
-# `wait_for_container_ready` менеджеров. Читается из модуля в момент вызова.
+# Общий срок проверки готовности, включая постановку задачи.
 WORKER_READY_TIMEOUT_SECONDS = 30.0
 # Шаг опроса `/health` во время ожидания.
 WORKER_READY_POLL_SECONDS = 1.0
 # Срок одного запроса `/health`.
 WORKER_PROBE_TIMEOUT_SECONDS = 2.0
 
-# Сколько администратор ждёт подъёма воркера после нажатия «Перезапустить»: срок
-# `result.get` задачи старта. Читается из модуля в момент вызова (суита сокращает его).
+# Общий срок перезапуска, включая постановку задачи и ожидание её результата.
 WORKER_RESTART_RESULT_TIMEOUT_SECONDS = 20.0
+GROUP_SYNC_PUBLISH_TIMEOUT_SECONDS = 5.0
 
 # Причины отказа — для журнала (на экран не выходят).
 REASON_QUEUE_UNREACHABLE = "queue_unreachable"
@@ -123,11 +123,38 @@ async def _worker_answers(channel: str, endpoint: str) -> bool:
     return response.status_code == 200
 
 
-async def _request_start(channel: str, account_id: int) -> None:
+def _publish_without_result(task_name: str, account_id: int, **options) -> None:
+    # Redis result subscription and destruction both belong to the publisher thread.
+    _task_queue().send_task(task_name, args=[account_id], ignore_result=True, retry=False, **options)
+
+
+async def enqueue_group_sync(channel: str, account_id: int, *, restart_sync: bool = False) -> None:
+    options = {"kwargs": {"restart_sync": True}} if restart_sync else {}
+    try:
+        await asyncio.wait_for(
+            asyncio.to_thread(
+                _publish_without_result, f"app.worker.tasks.sync_{channel}_groups", account_id,
+                **options,
+            ),
+            timeout=GROUP_SYNC_PUBLISH_TIMEOUT_SECONDS,
+        )
+    except Exception as exc:
+        logger.warning(
+            "group_sync_queue_unavailable", channel=channel, account_id=account_id,
+            error_type=type(exc).__name__,
+        )
+        raise WorkerUnavailable(channel, account_id, REASON_QUEUE_UNREACHABLE) from exc
+
+
+async def _request_start(channel: str, account_id: int, remaining: float) -> None:
     """Поставить задачу старта воркера; отказ очереди — `WorkerUnavailable`."""
     try:
-        await run_in_threadpool(
-            _task_queue().send_task, WORKER_START_TASKS[channel], args=[account_id]
+        await asyncio.wait_for(
+            asyncio.to_thread(
+                _publish_without_result, WORKER_START_TASKS[channel], account_id,
+                expires=datetime.now(timezone.utc) + timedelta(seconds=remaining),
+            ),
+            timeout=remaining,
         )
     except Exception as exc:
         logger.warning(
@@ -148,18 +175,34 @@ async def ensure_worker(channel: str, account_id: int) -> str:
     ответил за `WORKER_READY_TIMEOUT_SECONDS`).
     """
     endpoint = worker_endpoint(channel, account_id)
-    if await _worker_answers(channel, endpoint):
-        return endpoint
-
-    await _request_start(channel, account_id)
-
     loop = asyncio.get_running_loop()
     started = loop.time()
     deadline = started + WORKER_READY_TIMEOUT_SECONDS
-    while loop.time() < deadline:
-        await asyncio.sleep(WORKER_READY_POLL_SECONDS)
-        if await _worker_answers(channel, endpoint):
+    try:
+        ready = await asyncio.wait_for(
+            _worker_answers(channel, endpoint), deadline - loop.time()
+        )
+    except TimeoutError:
+        ready = False
+    if ready:
+        return endpoint
+
+    remaining = deadline - loop.time()
+    if remaining > 0:
+        await _request_start(channel, account_id, remaining)
+
+    remaining = deadline - loop.time()
+    while remaining > 0:
+        await asyncio.sleep(min(remaining, WORKER_READY_POLL_SECONDS))
+        try:
+            ready = await asyncio.wait_for(
+                _worker_answers(channel, endpoint), deadline - loop.time()
+            )
+        except TimeoutError:
+            break
+        if ready:
             return endpoint
+        remaining = deadline - loop.time()
 
     logger.warning(
         "worker_unavailable",
@@ -197,21 +240,35 @@ async def restart_worker_container(channel: str, account_id: int) -> str:
     if channel not in WORKER_START_TASKS:
         raise ValueError(f"неизвестный канал воркера: {channel!r}")
 
+    deadline = monotonic() + WORKER_RESTART_RESULT_TIMEOUT_SECONDS
     try:
-        result = await run_in_threadpool(
-            _task_queue().send_task, WORKER_START_TASKS[channel], args=[account_id]
+        return await asyncio.wait_for(
+            asyncio.to_thread(_restart_on_broker, channel, account_id, deadline),
+            timeout=WORKER_RESTART_RESULT_TIMEOUT_SECONDS,
+        )
+    except TimeoutError as exc:
+        raise WorkerUnavailable(channel, account_id, REASON_EXECUTOR_TIMEOUT) from exc
+
+
+def _restart_on_broker(channel: str, account_id: int, deadline: float) -> str:
+    remaining = deadline - monotonic()
+    if remaining <= 0:
+        raise WorkerUnavailable(channel, account_id, REASON_EXECUTOR_TIMEOUT)
+    try:
+        result = _task_queue().send_task(
+            WORKER_START_TASKS[channel], args=[account_id], retry=False,
+            expires=datetime.now(timezone.utc) + timedelta(seconds=remaining),
         )
     except Exception as exc:
         raise WorkerUnavailable(channel, account_id, REASON_QUEUE_UNREACHABLE) from exc
-
     try:
-        endpoint = await run_in_threadpool(
-            result.get, timeout=WORKER_RESTART_RESULT_TIMEOUT_SECONDS
-        )
+        endpoint = result.get(timeout=max(0, deadline - monotonic()))
     except CeleryTimeoutError as exc:
         raise WorkerUnavailable(channel, account_id, REASON_EXECUTOR_TIMEOUT) from exc
     except Exception as exc:
         raise WorkerUnavailable(channel, account_id, REASON_START_FAILED) from exc
+    finally:
+        del result
 
     if not endpoint:
         raise WorkerUnavailable(channel, account_id, REASON_START_FAILED)

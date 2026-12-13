@@ -23,9 +23,10 @@ import ast
 import asyncio
 import contextlib
 import sys
+import threading
 import time
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import ANY, AsyncMock, MagicMock, patch
 
 import httpx
 import pytest
@@ -135,7 +136,10 @@ async def test_tracer_connecting_whatsapp_brings_the_worker_up_through_the_queue
     assert len(rows) == 1 and rows[0].status == "connecting"
     account_id = rows[0].id
 
-    send_task.assert_called_once_with("app.worker.tasks.start_wa_worker", args=[account_id])
+    send_task.assert_called_once_with(
+        "app.worker.tasks.start_wa_worker", args=[account_id],
+        expires=ANY, ignore_result=True, retry=False,
+    )
     first_post = client.post.call_args_list[0]
     assert first_post.args[0] == f"http://wa-worker-{account_id}:3000/api/sessions/{account_id}/start", (
         "запрос старта сессии ушёл не на адрес воркера аккаунта"
@@ -210,7 +214,10 @@ async def test_starting_a_max_connection_brings_the_worker_up_through_the_queue(
     rows = await _accounts_of_type(db_session, "max")
     assert len(rows) == 1
     account_id = rows[0].id
-    send_task.assert_called_once_with("app.worker.tasks.start_max_worker", args=[account_id])
+    send_task.assert_called_once_with(
+        "app.worker.tasks.start_max_worker", args=[account_id],
+        expires=ANY, ignore_result=True, retry=False,
+    )
     assert client.post.call_args_list[0].args[0] == (
         f"http://max-worker-{account_id}:3000/api/sessions/{account_id}/start"
     ), "запрос старта сессии MAX ушёл не на адрес воркера аккаунта"
@@ -315,6 +322,57 @@ async def test_an_unreachable_queue_gives_named_words_at_once(authed_client: Asy
     assert DEAD_WORKER_WORDS in response.text
     assert "wa-worker-" not in response.text and "ConnectionError" not in response.text
     assert _logged_unavailable(log)["reason"] == "queue_unreachable"
+
+
+@pytest.mark.asyncio
+async def test_worker_deadline_includes_queue_publication(monkeypatch):
+    from app.services import worker_control
+
+    release = threading.Event()
+    publishing = threading.Event()
+
+    def blocked_publish(*args, **kwargs):
+        publishing.set()
+        release.wait(5)
+
+    monkeypatch.setattr(worker_control, "WORKER_READY_TIMEOUT_SECONDS", 0.15)
+    with fake_queue() as send_task, worker_http("wa", health=[503]):
+        send_task.side_effect = blocked_publish
+        start = time.monotonic()
+        try:
+            with pytest.raises(worker_control.WorkerUnavailable) as failure:
+                await worker_control.ensure_worker("wa", 1)
+            assert publishing.is_set()
+            assert failure.value.reason == "queue_unreachable"
+            assert time.monotonic() - start < 1
+        finally:
+            release.set()
+
+
+@pytest.mark.asyncio
+async def test_restart_uses_one_thread_for_publication_result_and_cleanup():
+    from app.services import worker_control
+
+    calls = []
+
+    class Result:
+        def get(self, timeout):
+            calls.append(threading.get_ident())
+            return "http://worker"
+
+        def __del__(self):
+            calls.append(threading.get_ident())
+
+    def publish(*args, **kwargs):
+        calls.append(threading.get_ident())
+        return Result()
+
+    with fake_queue() as send_task:
+        send_task.side_effect = publish
+        assert await worker_control.restart_worker_container("wa", 1) == "http://worker"
+
+    assert len(calls) == 3 and len(set(calls)) == 1
+    assert calls[0] != threading.get_ident()
 
 
 @pytest.mark.parametrize("channel", ["wa", "max"])
@@ -524,7 +582,10 @@ async def test_retrying_a_sync_does_not_touch_docker(
     assert [call.args[0] for call in client.post.call_args_list] == [
         f"http://{channel}-worker-{account_id}:3000/api/sessions/{account_id}/retry-sync"
     ], "запрос retry-sync ушёл не на адрес воркера аккаунта"
-    send_task.assert_called_once_with(f"app.worker.tasks.sync_{channel}_groups", args=[account_id])
+    send_task.assert_called_once_with(
+        f"app.worker.tasks.sync_{channel}_groups", args=[account_id],
+        ignore_result=True, retry=False,
+    )
     db_session.expire_all()
     assert (await db_session.get(MessengerAccount, account_id)).status == "syncing"
     assert response.headers["location"] == f"/accounts/{account_id}/groups"
@@ -545,7 +606,25 @@ async def test_a_retry_with_no_worker_still_hands_the_sync_to_the_queue(
 
     assert not client.post.called, "запрос retry-sync ушёл, хотя воркера нет"
     assert not docker.called, "повтор без воркера полез в Docker"
-    send_task.assert_called_once_with(f"app.worker.tasks.sync_{channel}_groups", args=[account_id])
+    send_task.assert_called_once_with(
+        f"app.worker.tasks.sync_{channel}_groups", args=[account_id],
+        kwargs={"restart_sync": True}, ignore_result=True, retry=False,
+    )
     db_session.expire_all()
     assert (await db_session.get(MessengerAccount, account_id)).status == "syncing"
     assert response.headers["location"] == f"/accounts/{account_id}/groups"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("channel", ["wa", "max"])
+async def test_retry_stays_available_after_queue_publication_fails(
+    channel: str, authed_client: AsyncClient, db_session: AsyncSession, owner: User,
+):
+    account_id = await seed_account(db_session, owner.id, channel, status="sync_failed")
+    with worker_down("queue_unreachable"), fake_queue() as send_task:
+        send_task.side_effect = ConnectionError("queue unavailable")
+        response = await authed_client.post(f"/accounts/{account_id}/retry-sync")
+
+    assert response.headers["location"] == f"/accounts/{account_id}/groups"
+    db_session.expire_all()
+    assert (await db_session.get(MessengerAccount, account_id)).status == "sync_failed"

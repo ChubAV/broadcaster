@@ -95,7 +95,7 @@ async def test_a_wa_connection_stores_the_number_the_worker_reported(
 
     assert send_task.call_count == 1
     assert send_task.call_args.args == (SYNC_TASK,)
-    assert send_task.call_args.kwargs == {"args": [aid]}
+    assert send_task.call_args.kwargs == {"args": [aid], "ignore_result": True, "retry": False}
     assert get_mock.await_count == 2
     assert [call.args[0] for call in get_mock.await_args_list] == [
         f"{WORKER}/api/sessions/{aid}/status"
@@ -123,7 +123,7 @@ def _assert_connected_and_syncing(response, row, send_task, account_id: int) -> 
     assert row.credentials == str(account_id)
     assert send_task.call_count == 1
     assert send_task.call_args.args == (SYNC_TASK,)
-    assert send_task.call_args.kwargs == {"args": [account_id]}
+    assert send_task.call_args.kwargs == {"args": [account_id], "ignore_result": True, "retry": False}
 
 
 @pytest.mark.asyncio
@@ -322,7 +322,7 @@ async def test_entered_a_scanned_b_shows_b(
 
     assert send_task.call_count == 1
     assert send_task.call_args.args == (MAX_SYNC_TASK,)
-    assert send_task.call_args.kwargs == {"args": [aid]}
+    assert send_task.call_args.kwargs == {"args": [aid], "ignore_result": True, "retry": False}
     assert get_mock.await_count == 2
 
     listing = await authed_client.get("/accounts")
@@ -365,7 +365,7 @@ def _assert_max_connected_and_syncing(response, row, send_task, account_id: int)
     assert row.credentials == str(account_id)
     assert send_task.call_count == 1
     assert send_task.call_args.args == (MAX_SYNC_TASK,)
-    assert send_task.call_args.kwargs == {"args": [account_id]}
+    assert send_task.call_args.kwargs == {"args": [account_id], "ignore_result": True, "retry": False}
 
 
 @pytest.mark.asyncio

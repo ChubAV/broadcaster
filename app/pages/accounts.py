@@ -782,12 +782,7 @@ async def accounts_connect_wa_status(
             reported_phone = await messenger.get_own_phone()
             await capture_connect_phone(db, account_id, reported_phone)
             account.credentials = session_id
-            account.status = "syncing"
-            await db.commit()
-
-            # Dispatch background Celery task to poll bridge and save groups
-            from app.worker.celery_app import celery
-            celery.send_task("app.worker.tasks.sync_wa_groups", args=[account_id])
+            await _queue_account_sync(db, account)
 
             return _connect_status("connected", "WhatsApp")
 
@@ -1058,12 +1053,7 @@ async def accounts_connect_max_status(
             reported_phone = await messenger.get_own_phone()
             await capture_connect_phone(db, account_id, reported_phone, entered_phone)
             account.credentials = session_id
-            account.status = "syncing"
-            await db.commit()
-
-            # Dispatch background Celery task to sync groups
-            from app.worker.celery_app import celery
-            celery.send_task("app.worker.tasks.sync_max_groups", args=[account_id])
+            await _queue_account_sync(db, account)
 
             return _connect_status("connected", "MAX")
 
@@ -1165,30 +1155,41 @@ async def accounts_retry_sync(
     if not account:
         return await respond(request, redirect="/accounts")
 
-    endpoint = None
+    restart_sync = True
     try:
         endpoint = await worker_control.ensure_worker(account.type, account.id)
     except worker_control.WorkerUnavailable:
-        # Задача синхронизации продолжит работу и при недоступном воркере.
+        # Фоновая задача сама запустит повтор после получения адреса воркера.
         pass
-    if endpoint is not None:
+    else:
         session_id = str(account.id)
         if account.type == "max":
             messenger = MaxMessenger(session_id=session_id, bridge_url=endpoint)
         else:
             messenger = WhatsAppMessenger(session_id=session_id, bridge_url=endpoint)
-        await messenger.retry_sync()
+        reply = await messenger.retry_sync()
+        restart_sync = reply.get("status") not in {"already_syncing", "sync_started", "ok"}
 
-    account.status = "syncing"
-    await db.commit()
-
-    # Dispatch background Celery task to poll bridge and save groups
-    from app.worker.celery_app import celery
-    task_name = "app.worker.tasks.sync_max_groups" if account.type == "max" else "app.worker.tasks.sync_wa_groups"
-    celery.send_task(task_name, args=[account.id])
+    await _queue_account_sync(db, account, restart_sync=restart_sync)
 
     # Повторный запуск нажимают с экрана групп аккаунта — туда же и возвращаем.
     return await respond(request, redirect=f"/accounts/{account_id}/groups")
+
+
+async def _queue_account_sync(
+    db: AsyncSession, account: MessengerAccount, *, restart_sync: bool = False,
+) -> None:
+    account.status = "syncing"
+    await db.commit()
+    try:
+        await worker_control.enqueue_group_sync(account.type, account.id, restart_sync=restart_sync)
+    except worker_control.WorkerUnavailable:
+        # Keep the retry action available if no polling task can be queued.
+        await db.refresh(account, ["status"])
+        if account.status == "syncing":
+            await record_sync_failure(db, account, UNEXPECTED_FAILURE_MESSAGE)
+            account.status = "sync_failed"
+            await db.commit()
 
 
 # Аккаунты, синхронизация которых идёт прямо сейчас в ЭТОМ процессе. Реестр —

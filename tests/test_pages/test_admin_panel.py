@@ -22,7 +22,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, call, patch
+from unittest.mock import ANY, AsyncMock, MagicMock, call, patch
 
 import pytest
 from httpx import AsyncClient
@@ -753,7 +753,7 @@ async def test_restart_starts_the_container_of_the_accounts_own_channel(
 
     assert response.status_code == 302
     assert queue.send_task.call_args_list == [
-        call("app.worker.tasks.start_wa_worker", args=[account.id])
+        call("app.worker.tasks.start_wa_worker", args=[account.id], expires=ANY, retry=False)
     ], "перезапуск не ушёл в очередь"
 
 
@@ -769,7 +769,7 @@ async def test_restart_of_a_max_account_goes_to_the_max_manager(
         await admin_client.post(_restart_url(account.id), follow_redirects=False)
 
     assert queue.send_task.call_args_list == [
-        call("app.worker.tasks.start_max_worker", args=[account.id])
+        call("app.worker.tasks.start_max_worker", args=[account.id], expires=ANY, retry=False)
     ], "перезапуск MAX не ушёл в очередь своего канала"
 
 

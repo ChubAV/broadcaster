@@ -514,7 +514,9 @@ def _max_messenger(account_id: int):
     return MaxMessenger(session_id=str(account_id))
 
 
-async def _sync_groups_async(account_id: int, *, messenger_type: str, messenger_factory):
+async def _sync_groups_async(
+    account_id: int, *, messenger_type: str, messenger_factory, restart_sync: bool = False,
+):
     """Опрашивает воркера до завершения синка и записывает состав групп.
 
     `messenger_type` — и литерал переинвентаризации, и корень имён событий лога
@@ -527,7 +529,24 @@ async def _sync_groups_async(account_id: int, *, messenger_type: str, messenger_
     session_factory = get_session_factory(engine)
 
     try:
+        async with session_factory() as session:
+            account = await session.get(MessengerAccount, account_id)
+            if account is None or account.type != messenger_type or account.status != "syncing":
+                return
         messenger = messenger_factory(account_id)
+        if restart_sync:
+            reply = await messenger.retry_sync()
+            if reply.get("status") not in {"already_syncing", "sync_started"}:
+                async with session_factory() as session:
+                    account = await session.get(MessengerAccount, account_id)
+                    if account and account.status == "syncing":
+                        await record_sync_failure(
+                            session, account, _bridge_failure_message("failed")
+                        )
+                        account.status = "sync_failed"
+                        await session.commit()
+                log.warning("sync_retry_refused")
+                return
 
         for attempt in range(MAX_POLLS):
             sync_data = await messenger.get_sync_status()
@@ -616,17 +635,17 @@ async def _sync_groups_async(account_id: int, *, messenger_type: str, messenger_
         await engine.dispose()
 
 
-async def _sync_wa_groups_async(account_id: int):
+async def _sync_wa_groups_async(account_id: int, *, restart_sync: bool = False):
     """WA-обёртка общей реализации."""
     await _sync_groups_async(
-        account_id, messenger_type="wa", messenger_factory=_wa_messenger
+        account_id, messenger_type="wa", messenger_factory=_wa_messenger, restart_sync=restart_sync
     )
 
 
-async def _sync_max_groups_async(account_id: int):
+async def _sync_max_groups_async(account_id: int, *, restart_sync: bool = False):
     """MAX-обёртка общей реализации."""
     await _sync_groups_async(
-        account_id, messenger_type="max", messenger_factory=_max_messenger
+        account_id, messenger_type="max", messenger_factory=_max_messenger, restart_sync=restart_sync
     )
 
 
@@ -635,9 +654,9 @@ async def _sync_max_groups_async(account_id: int):
     bind=True,
     max_retries=1,
 )
-def sync_wa_groups(self, account_id: int):
+def sync_wa_groups(self, account_id: int, *, restart_sync: bool = False):
     """Background task: poll bridge until group sync completes, save to DB."""
-    asyncio.run(_sync_wa_groups_async(account_id))
+    asyncio.run(_sync_wa_groups_async(account_id, restart_sync=restart_sync))
 
 
 @shared_task(
@@ -645,9 +664,9 @@ def sync_wa_groups(self, account_id: int):
     bind=True,
     max_retries=1,
 )
-def sync_max_groups(self, account_id: int):
+def sync_max_groups(self, account_id: int, *, restart_sync: bool = False):
     """Background task: poll MAX worker until group sync completes, save to DB."""
-    asyncio.run(_sync_max_groups_async(account_id))
+    asyncio.run(_sync_max_groups_async(account_id, restart_sync=restart_sync))
 
 
 def _require_account_id(account_id: object) -> int:
