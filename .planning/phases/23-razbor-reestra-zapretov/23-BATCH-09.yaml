@@ -1,0 +1,875 @@
+# plan хранит логическое тождество, context указывает на физический план и строки.
+# Споры D-04 сохраняют исходные тождества и рекомендацию для общей сверки.
+rows:
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-49-PLAN.md
+    index: 0
+    statement_digest: a749d3a4d299
+    quote: "MUST NOT расширять реестры исключений ради зелени: `PHONE_WRITER_EXCEPTIONS` — ровно модуль-писатель,\
+      \ `PHONE_LOG_EXCEPTIONS = {}`, потолок 0 (D-13, D-17)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-49-PLAN.md#L233-L267
+    rationale: >-
+      Потолки исключений сохраняют сопоставимость матриц писателя и приватности при добавлении форм коллизии и чтения
+      из объекта модуля.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-49-PLAN.md
+    index: 1
+    statement_digest: 84e3a78c394e
+    quote: "MUST NOT сужать заявления шапок, писать `overrides`, реализовывать отвергнутые владельцем варианты О-20\
+      \ (а′), О-20 (б), О-21 (б) и О-22 (б); MUST NOT снимать или упрощать строку словаря, форму, значение, носитель\
+      \ или ячейку матрицы, давшие промах или расхождение, — каждый промах закрывается правкой предиката циклом\
+      \ RED/GREEN (О-20 (а); запреты 16-09 №2, 16-12 №2, 16-29 №2, 16-43 №2, 16-44 №2)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-49-PLAN.md#L233-L267
+    rationale: >-
+      Промах новой ячейки обязан остаться входом RED, а исправление меняет предикат. Сужение шапки и отвергнутые
+      варианты здесь перечислены как способы подменить меру.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-49-PLAN.md
+    index: 2
+    statement_digest: 91238c1290b7
+    quote: "MUST NOT держать в модуле гейта свой словарь форм, значений, соперников или носителей и свою сборку\
+      \ ячеек — ячейку собирает `binding_form_source` общего модуля; MUST NOT дублировать в правиле-паритете API\
+      \ значений писателя своей таблицей (О-12 (а), О-16 (а), свойство 5; О-18 (а), свойство 3)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-49-PLAN.md#L312-L339
+    rationale: >-
+      Общий binding_form_source задаёт корпус обеих матриц, а правило-паритет потребляет таблицу API писателя. Независимые
+      копии позволили бы проверкам согласиться на разных входах.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-49-PLAN.md
+    index: 3
+    statement_digest: f955ac4b90a2
+    quote: "MUST NOT закрывать партию без итоговой сверки «база ↔ HEAD» по обеим осям против базы партии, `fb8fef72`,\
+      \ `1c243203` и `2f8c1656` на своём и чужих корпусах с нулём регрессий, `HEAD_WRONG=0` и `EXTERNAL … defects=0`,\
+      \ и MUST NOT утверждать в летописях свойство гейтов шире корпуса меры (О-20 (а), свойства 7, 8; О-21 (а),\
+      \ свойства 3, 7)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-49-PLAN.md#L427-L469
+    rationale: >-
+      Правило связывает итог раунда с измеренными осями, базами и внешними корпусами и ограничивает выводы летописи
+      этими прогонами.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-50-PLAN.md
+    index: 0
+    statement_digest: 10831ffa4d5e
+    quote: "MUST NOT ставить находке `fixed` раньше, чем существует её исправляющий коммит — предок `HEAD` с темой\
+      \ `feat(<план>)` исполнившего плана партии раунда 9, — и без названного коммита в клетке Source (договор 16-10\
+      \ / 16-15 / 16-20 / 16-25 / 16-30 / 16-35 / 16-40 / 16-45, решение владельца О-4)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-50-PLAN.md#L163-L174
+    rationale: >-
+      Строка CR-04 и следующие четыре переходят в fixed только после атрибуции реального исправления по теме, предку
+      HEAD и хешу в Source. Предмет ограничения — статус ревью.
+    class: self-certification
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-50-PLAN.md
+    index: 1
+    statement_digest: 53e27fdb03d8
+    quote: "MUST NOT менять пятьдесят одну прежнюю строку диспозиции (46 `fixed`, 5 `deferred`) и метку инструмента\
+      \ «(not in the current review)» в них; прежние строки переносятся байт в байт такими, какими стоят на `1163ae39`"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-50-PLAN.md#L207-L233
+    rationale: >-
+      Добавление пяти диспозиций сохраняет 51 ранее записанную строку, её состояние и служебную метку в версии 1163ae39.
+    class: record-immutability
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-50-PLAN.md
+    index: 2
+    statement_digest: 6267106ce259
+    quote: "MUST NOT править формулировки запретов планов 16-46…16-50 после засева реестра и шапку реестра руками\
+      \ — покраснеют правила отпечатка `test_every_statement_digest_matches_the_statement_found_by_identity` и идемпотентности\
+      \ засева `test_reconcile_seed_of_the_registry_is_idempotent_by_identity`"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-50-PLAN.md#L223-L237
+    rationale: >-
+      После засева документы сохраняют формулировки, от которых рассчитаны отпечатки, а генерируемая шапка остаётся
+      результатом засева.
+    class: record-immutability
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-51-PLAN.md
+    index: 0
+    statement_digest: d34f5bdc7e9d
+    quote: "MUST NOT расширять `PHONE_WRITER_EXCEPTIONS` и MUST NOT давать коду `app/` и `scripts/` иной, кроме\
+      \ модуля-писателя, способ войти в разрешение `writer_scope()` (D-13; правило статического гейта — план 16-55)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-51-PLAN.md#L296-L331
+    rationale: >-
+      Рекомендуется gate-integrity по связи потолка исключений со статическим правилом 16-55 на входы writer_scope.
+      Возможное продуктовое прочтение защищает саму монополию писателя при работе приложения и требует доказать
+      ограничение путей выдачи разрешения, включая границы защиты ORM.
+    candidates:
+      - product-invariant
+      - gate-integrity
+    recommendation: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-51-PLAN.md
+    index: 1
+    statement_digest: 92349649d693
+    quote: "MUST NOT ослаблять тест гонки и правила CHECK ради зелени: отрицание `read_check_write` по-прежнему\
+      \ затирает ручной номер в позиции 2, правила CHECK по-прежнему доходят до базы и получают `IntegrityError`;\
+      \ удалять, пропускать или переписывать их утверждения нельзя (D-08, D-03)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-51-PLAN.md#L397-L437
+    rationale: >-
+      Отрицательный контроль должен достичь потери в позиции 2, а проверки CHECK — самой базы. Разрешение в тестах
+      исключает ложный отказ защиты перед точкой проверяемого эффекта.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-51-PLAN.md
+    index: 2
+    statement_digest: 7bd32ba43856
+    quote: "MUST NOT класть номер в текст отказа защиты и в журнал и MUST NOT отказывать законной записи прочих\
+      \ колонок `MessengerAccount` (D-11; замер планирования — ноль отказов на 55 суитах)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-51-PLAN.md#L397-L437
+    rationale: >-
+      На исполнении отказ охраняемой записи безопасен для приватности, а защита пропускает обычные поля аккаунта.
+      Значение имеет и фактический журнал, и судьба чужого поля после операции.
+    class: product-invariant
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-51-PLAN.md
+    index: 3
+    statement_digest: 8718540ae8b4
+    quote: "MUST NOT менять смысл операторов писателя: условная запись автоисточника одним оператором, очистка одним\
+      \ оператором по обеим колонкам, прежнее число операторов, которое меряет тест гонки (D-07, D-16)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-51-PLAN.md#L296-L331
+    rationale: >-
+      Гонка зависит от одного условного UPDATE для автоисточника, а корректная очистка меняет пару полей одним оператором.
+      Подключение ORM-защиты должно сохранить оба свойства.
+    class: product-invariant
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-52-PLAN.md
+    index: 0
+    statement_digest: fc10760e7311
+    quote: "MUST NOT маскировать цепочку цифр, которую нормализатор фазы номером не признаёт: ID групп Telegram\
+      \ `-100…`, JID групп WhatsApp, метки времени остаются видны (О-24 (а); вариант (б) «любые 11–15 цифр» отвергнут\
+      \ владельцем)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-52-PLAN.md#L280-L314
+    rationale: >-
+      Фильтр журнала оставляет идентификаторы групп и время пригодными для диагностики, когда нормализатор отвергает
+      их как номер. Это видно в выводе независимо от выбора формы проверки.
+    class: product-invariant
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-52-PLAN.md
+    index: 1
+    statement_digest: d6b8a3bb5473
+    quote: "MUST NOT допускать, чтобы процессор или фильтр поднимали исключение, роняли запись или меняли тип аргумента\
+      \ подстановки так, что отчёт `--- Logging error ---` печатает аргументы с номером (D-11)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-52-PLAN.md#L280-L314
+    rationale: >-
+      Путь через процессор и фильтр обязан доставить запись, сохранив допустимую подстановку. Ошибка форматирования
+      может сама открыть приватный аргумент.
+    class: product-invariant
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-52-PLAN.md
+    index: 2
+    statement_digest: ee08c1e45dbd
+    quote: "MUST NOT ослаблять D-11 для мест вызова: маска на исполнении — последний рубеж, а не разрешение; правило\
+      \ (в) гейта приватности и его таблицы этот план не правит, модули гейтов не трогает (запреты 16-04 №1, 16-09\
+      \ №2)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-52-PLAN.md#L354-L391
+    rationale: >-
+      Рекомендуется gate-integrity по привязке к сохранению правила (в), его таблиц и прежней области правки. Продуктовое
+      прочтение D-11 запрещает передавать номер с места вызова даже при включённой маске и требует доказательств
+      на местах передачи, а не только маскировки на выходе.
+    candidates:
+      - product-invariant
+      - gate-integrity
+    recommendation: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-53-PLAN.md
+    index: 0
+    statement_digest: 9fc5d4e39991
+    quote: "MUST NOT расширять реестры исключений ради зелени: `DYNAMIC_CONSTRUCT_EXCEPTIONS` — ровно шесть записей\
+      \ замера с причиной, потолок 6; `PHONE_WRITER_EXCEPTIONS` — ровно писатель; `PHONE_LOG_EXCEPTIONS = {}`, потолок\
+      \ 0 (D-13, D-17; свойства 1, 6 О-23)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-53-PLAN.md#L294-L331
+    rationale: >-
+      У канала запрета шесть измеренных исключений с причинами, а отдельные реестры писателя и приватности сохраняют
+      прежние потолки.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-53-PLAN.md
+    index: 1
+    statement_digest: d5111d1e222f
+    quote: "MUST NOT держать в модуле гейта свою копию канала запрета или его видов и MUST NOT судить конструкцию\
+      \ по написанию получателя (псевдоним `sys`, имя объекта модуля) вместо имени самой конструкции — канал один,\
+      \ в общем модуле, и судит по имени конструкции (О-23 (а), свойство 1; О-12 (а))"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-53-PLAN.md#L215-L250
+    rationale: >-
+      Оба гейта используют единый классификатор конструкций. Псевдоним получателя в контрольной форме не должен
+      подменять критерий распознавания конструкции.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-53-PLAN.md
+    index: 2
+    statement_digest: c08e17820577
+    quote: "MUST NOT переписывать предикаты распознавания прежних раундов и ослаблять прежние строки таблиц, матрицы\
+      \ и правила обоих гейтов и паритета; MUST NOT писать `overrides` и реализовывать отвергнутые владельцем варианты\
+      \ (б) решений О-10…О-23 (свойство 6 О-23)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-53-PLAN.md#L215-L250
+    rationale: >-
+      Новая ветвь запрета добавляется к прежним проверкам. Сравнение AST и паритет удерживают прежние таблицы, предикаты
+      и контрольные случаи.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-54-PLAN.md
+    index: 0
+    statement_digest: 7a16b713c72b
+    quote: "MUST NOT расширять реестры исключений ради зелени: `PHONE_LOG_EXCEPTIONS = {}`, потолок 0; `DYNAMIC_CONSTRUCT_EXCEPTIONS`\
+      \ — шесть записей плана 16-53, потолок 6 (D-17; свойства 1, 6 О-23)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-54-PLAN.md#L192-L216
+    rationale: >-
+      Новые формы CR-05, WR-32 и WR-33 должны обнаруживаться каналом при нуле исключений журнала и шести исключениях
+      динамики.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-54-PLAN.md
+    index: 1
+    statement_digest: e6d5cdfdd686
+    quote: "MUST NOT писать `overrides`, называть форму, видимую в исходнике, в «ГРАНИЦЕ СРЕДСТВА» вместо поимки\
+      \ или запрета и угадывать журнал по имени метода; MUST NOT утверждать в шапке полноту распознавания написаний\
+      \ динамики (О-23 (а), свойства 1, 5; запреты 16-09 №2, 16-18 №2, 16-29 №2 в их связывающей части)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-54-PLAN.md#L304-L357
+    rationale: >-
+      Шапка описывает фактическую границу канала и предикатов Python. Видимая форма требует находки или запрета,
+      а имя метода само не доказывает, что это журнал.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-54-PLAN.md
+    index: 2
+    statement_digest: 1ce43e444702
+    quote: "MUST NOT ослаблять прежние строки и правила (прежний ответ по наличию и числу мест, матрица, правило\
+      \ шапки, правило-паритет, гейт писателя), MUST NOT править предикаты распознавания и JS-половину гейта приватности\
+      \ (свойство 6 О-23)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-54-PLAN.md#L304-L357
+    rationale: >-
+      Финальная шапка и проверки перенастройки добавляются с сохранением старого результата обнаружения и счёта,
+      а также матриц и JS-ветви.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-55-PLAN.md
+    index: 0
+    statement_digest: 3e4210a22cf7
+    quote: "MUST NOT расширять `PHONE_WRITER_EXCEPTIONS` (ровно модуль-писатель, в нём 6 сырых) и `DYNAMIC_CONSTRUCT_EXCEPTIONS`\
+      \ (шесть записей плана 16-53, потолок 6) ради зелени (D-13; свойства 1, 6 О-23)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-55-PLAN.md#L202-L223
+    rationale: >-
+      Формы последнего раунда должны пройти прежнюю меру при шести сырых операторах в единственном модуле писателя
+      и неизменном потолке канала.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-55-PLAN.md
+    index: 1
+    statement_digest: 85ca7fbd2887
+    quote: "MUST NOT писать `overrides`, называть в «ГРАНИЦЕ ПРЕДИКАТА» форму, видимую в исходнике, вместо поимки\
+      \ или запрета, и утверждать в шапке полноту распознавания написаний динамики; MUST NOT сводить формы цены\
+      \ к одной находке правкой предиката без решения владельца — цена называется по механизму, а не меняется (О-23\
+      \ (а), свойства 1, 4, 5; решение 2026-10-21 «Принять как цену»)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-55-PLAN.md#L257-L286
+    rationale: >-
+      Таблица WR-34 закрепляет измеренные числа по механизмам. Шапка должна назвать эту принятую цену и предел предиката
+      без корректировки счёта ради отчёта.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-55-PLAN.md
+    index: 2
+    statement_digest: 6db6dbf44200
+    quote: "MUST NOT ослаблять прежние строки и правила обоих гейтов и паритета и MUST NOT править предикаты распознавания\
+      \ прежних раундов (свойство 6 О-23)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-55-PLAN.md#L319-L378
+    rationale: >-
+      Новый канал и проверки входа в область разрешения идут поверх старых предикатов. Сравнение AST и прогоны удерживают
+      ранее измеренный результат обоих гейтов и паритета.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-56-PLAN.md
+    index: 0
+    statement_digest: 7a42f2cc0b41
+    quote: "MUST NOT ставить находке `fixed` раньше, чем существует её исправляющий коммит — предок `HEAD` с темой\
+      \ `feat(<план>)` исполнившего плана партии раунда 10, — и без названного коммита в клетке Source; MUST NOT\
+      \ ставить `skipped` без цитаты решения владельца (договор 16-10 … 16-50, решение владельца О-4)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-56-PLAN.md#L224-L253
+    rationale: >-
+      Закрытие пяти строк требует предков HEAD с нужной темой и атрибуцией в Source. Для WR-35 отдельным основанием
+      skipped служит дословное решение владельца.
+    class: self-certification
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-56-PLAN.md
+    index: 1
+    statement_digest: 856110d180ce
+    quote: "MUST NOT менять пятьдесят шесть прежних строк диспозиции (51 `fixed`, 5 `deferred`) и метку инструмента\
+      \ «(not in the current review)» в них; прежние строки переносятся байт в байт такими, какими стоят на `0f341ea2`"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-56-PLAN.md#L224-L253
+    rationale: >-
+      Добавление шести диспозиций сохраняет 56 старых строк и метки ревью по байтам версии 0f341ea2.
+    class: record-immutability
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-56-PLAN.md
+    index: 2
+    statement_digest: 91892c8d7155
+    quote: "MUST NOT править формулировки запретов планов 16-01…16-56 после засева реестра и шапку реестра руками\
+      \ — согласование с О-23 (а) записывается таблицей, а не переписыванием прежних запретов (правила `test_every_statement_digest_matches_the_statement_found_by_identity`,\
+      \ `test_reconcile_seed_of_the_registry_is_idempotent_by_identity`)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-56-PLAN.md#L232-L257
+    rationale: >-
+      Таблица согласования фиксирует новую область О-23 рядом со старым текстом. Отпечатки запретов и генерируемая
+      шапка реестра остаются воспроизводимыми.
+    class: record-immutability
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-57-PLAN.md
+    index: 0
+    statement_digest: 780eefa42547
+    quote: "MUST NOT выключать маску ради зелени и MUST NOT обходить конвейер журнала: `worker_hijack_root_logger=False`\
+      \ без получателя сигнала (Celery поставит свой обработчик рядом, без маски), второй обработчик или форматтер\
+      \ вне `app/logging_config.py`, правка `NumberMaskingFilter` и `mask_numbers` в этом плане — нельзя (D-11;\
+      \ правило `test_no_logging_reconfiguration_outside_the_logging_config`, план 16-54)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-57-PLAN.md#L282-L319
+    rationale: >-
+      Рекомендуется product-invariant, поскольку уход записи из штатного конвейера проявляется открытым номером
+      в Worker, beat и пуле. Прочтение plan-file-scope опирается на запрет правки фильтра и маски в этом плане и
+      проверяло бы границы патча без вывода о журнале процессов.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: product-invariant
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-57-PLAN.md
+    index: 1
+    statement_digest: 3ca1ec9eacf6
+    quote: "MUST NOT поднимать в правилах брокер, Redis, настоящий пул или живую базу и MUST NOT читать живой `.env`:\
+      \ зонд идёт в отдельном процессе из пустого рабочего каталога с `DATABASE_URL` SQLite в памяти и тестовым\
+      \ `SECRET_KEY`; признак живости в зонде отключается отсоединением получателей, а не правкой продукта"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-57-PLAN.md#L238-L319
+    rationale: >-
+      Зонд отделяет настройки реального приложения от теста пустым рабочим каталогом, SQLite в памяти и отключением
+      получателей. Брокер, Redis и живой пул в эту проверку не входят.
+    class: live-environment-safety
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-57-PLAN.md
+    index: 2
+    statement_digest: 25a5d54d5452
+    quote: "MUST NOT менять конфигурацию приложения Celery (`app.conf.update`: очереди, маршруты, расписание beat),\
+      \ обработчики признака живости и ранний получатель `worker_init`; MUST NOT класть номер в текст правил и сообщений,\
+      \ кроме константы зонда, которая проверяется на отсутствие в выводе (D-11)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-57-PLAN.md#L282-L367
+    rationale: >-
+      План меняет приём сигнала настройки журнала, сохраняя очереди, маршруты, beat и прежние обработчики. Единственный
+      диагностический номер ограничен тестовым зондом и проверяется по выводу.
+    class: plan-file-scope
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-58-PLAN.md
+    index: 0
+    statement_digest: 7b4219373cc0
+    quote: "MUST NOT расширять `PHONE_WRITER_EXCEPTIONS`, MUST NOT давать коду `app/` и `scripts/` иной, кроме модуля-писателя,\
+      \ вход в `writer_scope()` и MUST NOT отказывать законной записи прочих колонок `MessengerAccount` — создание\
+      \ без номера, правка `status` через сессию, соединение и `bulk_*`, удаление (D-13; замер планирования — ноль\
+      \ отказов на законных путях)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-58-PLAN.md#L256-L322
+    rationale: >-
+      Рекомендуется product-invariant, потому что защита фактически должна пропускать создание без номера, status
+      и удаление при разных способах записи. Прочтение gate-integrity охраняет исключения и статический вход в writer_scope,
+      но само по себе не доказывает, что законная транзакция проходит.
+    candidates:
+      - product-invariant
+      - gate-integrity
+    recommendation: product-invariant
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-58-PLAN.md
+    index: 1
+    statement_digest: d381859569ab
+    quote: "MUST NOT ослаблять тест гонки, правила CHECK и прежние строки `FOREIGN_WRITES` / `LEGITIMATE_WRITES`\
+      \ / `ROUND_TEN_WRITER_FORMS` ради зелени и MUST NOT обходить новую линию в тестах иначе, чем входом в `writer_scope()`\
+      \ с названной причиной (D-07, D-08, D-03)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-58-PLAN.md#L256-L322
+    rationale: >-
+      Расширенная защита не должна превратить тесты гонки и CHECK в ранний отказ. В старых наборах сохраняются входы
+      и утверждения, а тестовое разрешение имеет названную причину.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-58-PLAN.md
+    index: 2
+    statement_digest: ab2e8f44aa4f
+    quote: "MUST NOT класть номер и значение колонки в текст отказа и в журнал, MUST NOT судить таблицу по тождеству\
+      \ объекта вместо имени и MUST NOT молча пропускать вставку, значение колонки номера в которой на курсоре не\
+      \ судимо, — она отказывает в закрытую и названа ценой (D-11)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-58-PLAN.md#L256-L322
+    rationale: >-
+      Движок обязан распознать таблицу по имени, безопасно отказать несудимой вставке и сохранить приватность диагностики.
+      Это свойства курсорной ветви, дополненной после ORM-защиты.
+    class: product-invariant
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-59-PLAN.md
+    index: 0
+    statement_digest: 711b04522c63
+    quote: "MUST NOT расширять реестр `DYNAMIC_CONSTRUCT_EXCEPTIONS`, поднимать потолок `DYNAMIC_CONSTRUCT_EXCEPTIONS_CEILING`\
+      \ и закреплять за записью больше конструкций, чем стоит у владельца на дереве `19c99ffb` (по одной у каждой\
+      \ из шести); подъём — решение владельца (D-13, D-17)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-59-PLAN.md#L166-L192
+    rationale: >-
+      Уточнение исключения закрепляет по одной измеренной конструкции на шесть ключей. Изменение потолка и числа
+      конструкций поменяло бы заявленную меру и требует отдельного решения.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-59-PLAN.md
+    index: 1
+    statement_digest: 43f17405a943
+    quote: "MUST NOT менять `dynamic_construct_findings`, виды `DYNAMIC_CONSTRUCT_KINDS`, имена `BANNED_*` и предикаты\
+      \ распознавания гейтов; MUST NOT снимать или переписывать строки `DYNAMIC_CONSTRUCT_CASES`, `JUDGEABLE_TWINS`,\
+      \ `ROUND_TEN_BANNED_FORMS` — правка только сужает исключение (О-23 (а), свойство 6)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-59-PLAN.md#L226-L258
+    rationale: >-
+      Сверка на 130 прежних формах ограничивает изменение применением исключения. Предикаты, виды, двойники и ожидаемые
+      находки должны оставаться пригодными для сравнения.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-60-PLAN.md
+    index: 0
+    statement_digest: b777f4a07347
+    quote: "MUST NOT маскировать то, что нормализатор фазы номером не признаёт, кроме двух названных цен — лишней\
+      \ маски О-24 (а) (`NAMED_COST_SUBSTRINGS`) и отказа в закрытую сверх `MASK_JUDGMENT_BUDGET`; MUST NOT менять\
+      \ ответ `MASKED_SUBSTRINGS`, `VISIBLE_SUBSTRINGS`, `NAMED_COST_SUBSTRINGS` (О-24 (а); вариант (б) «любые 11–15\
+      \ цифр» ОТВЕРГНУТ ВЛАДЕЛЬЦЕМ)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-60-PLAN.md#L218-L256
+    rationale: >-
+      Распознавание сохраняет маски, видимые значения и названные ложные срабатывания. Дополнительное закрытое редактирование
+      допускается только после исчерпания бюджета.
+    class: product-invariant
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-60-PLAN.md
+    index: 1
+    statement_digest: e9e251a7ae4f
+    quote: "MUST NOT обрезать и отбрасывать поля и записи журнала ради скорости, MUST NOT поднимать исключение из\
+      \ процессора и фильтра и MUST NOT отключать маску на длинном поле (отказ в открытую) — сверх бюджета только\
+      \ отказ в закрытую (D-11)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-60-PLAN.md#L218-L256
+    rationale: >-
+      Длинное поле должно пройти через журнал без утраты записи. При исчерпании бюджета защищается кандидат и сохраняется
+      остальной вывод, включая ветвь форматтера.
+    class: product-invariant
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-60-PLAN.md
+    index: 2
+    statement_digest: 087fd5ebf2b6
+    quote: "MUST NOT менять нормализатор `app/services/phone.py`, модули гейтов и предикаты распознавания; MUST\
+      \ NOT перенастраивать журнал вне `app/logging_config.py` (правило `test_no_logging_reconfiguration_outside_the_logging_config`,\
+      \ D-11)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-60-PLAN.md#L299-L321
+    rationale: >-
+      Рекомендуется plan-file-scope, поскольку расширяется маска с прежним нормализатором и гейтами. Требование
+      о единственном месте перенастройки допускает отдельное продуктовое прочтение D-11, при котором необходимо
+      подтвердить сохранение конвейера и выявление альтернативной перенастройки.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: plan-file-scope
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-61-PLAN.md
+    index: 0
+    statement_digest: 57d97b167ee1
+    quote: "MUST NOT включать `active_history` у слушателей колонок номера и MUST NOT разрешать запись при незагруженном\
+      \ или истёкшем старом значении — сравнение только с уже загруженным значением; MUST NOT ослаблять `remove`\
+      \ и `modified` (D-13)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-61-PLAN.md#L173-L197
+    rationale: >-
+      Слушатель set разрешает равенство с загруженным значением без дополнительного чтения. Истёкшее или отсутствующее
+      значение и события remove/modified сохраняют запрет записи вне писателя.
+    class: product-invariant
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-61-PLAN.md
+    index: 1
+    statement_digest: 005143ee1df2
+    quote: "MUST NOT менять смысл, число и порядок операторов писателя и точки ожидания, которые меряет тест гонки\
+      \ (`run_interleaved` подменяет `execute`); MUST NOT добавлять `await session.flush()` в писатель вместо параметра\
+      \ исполнения (D-07, D-08, D-16)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-61-PLAN.md#L237-L259
+    rationale: >-
+      Рекомендуется product-invariant, потому что лишний flush в привилегированном участке меняет судьбу чужих отложенных
+      изменений и порядок записи. Прочтение gate-integrity защищает точки перехвата execute и счётчики гонки, оставляя
+      исход чужой операции за пределами меры.
+    candidates:
+      - product-invariant
+      - gate-integrity
+    recommendation: product-invariant
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-61-PLAN.md
+    index: 2
+    statement_digest: 6e1851c5e5d4
+    quote: "MUST NOT выдавать строку `GUARD_BOUNDARY_WRITES` за поведение «как задумано» без причины и рубежа в\
+      \ шапке и MUST NOT удалять строку, если она начала отказывать, без правки шапки (О-25 (а), свойство 5; урок\
+      \ «тесты фазы закрепляют старые дефекты»)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-61-PLAN.md#L285-L329
+    rationale: >-
+      Таблица измеренной границы и шапка должны объяснять каждый намеренно наблюдаемый проход. При изменении результата
+      корректируются выводы о рубежах и соответствующая строка.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-62-PLAN.md
+    index: 0
+    statement_digest: c77b52a3ff68
+    quote: "MUST NOT удалять правило шапки и MUST NOT стирать прежнюю фразу — снятое утверждение переходит в летопись\
+      \ с названной причиной (D-30, D-32; урок «тесты фазы закрепляют старые дефекты»), а правило закрепляет новое\
+      \ утверждение по замеру"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-62-PLAN.md#L225-L268
+    rationale: >-
+      Обобщение про первый рубеж переносится в летопись с причиной после появления четвёртой линии защиты. Правило
+      шапки закрепляет новые границы.
+    class: superseded-text-kept
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-62-PLAN.md
+    index: 1
+    statement_digest: dbe422652ff9
+    quote: "MUST NOT менять предикаты распознавания, канал, `LITERAL_FORM_CASES`, `LEGITIMATE_CASES`, матрицы и\
+      \ `PHONE_WRITER_EXCEPTIONS`; MUST NOT сужать заявление шапки сверх замера и MUST NOT писать `overrides` (О-23\
+      \ (а), свойство 6; О-25 (а), свойство 7)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-62-PLAN.md#L225-L268
+    rationale: >-
+      При уточнении шапки по десяти старым формам сравнение с базой сохраняет AST предикатов, корпус, канал и реестр
+      исключений.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-63-PLAN.md
+    index: 0
+    statement_digest: 2ad5d793545b
+    quote: "MUST NOT удалять правило шапки и MUST NOT стирать прежние формулировки границы маски — снятое переходит\
+      \ в летопись с причиной (D-30, D-32); MUST NOT писать `overrides`"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-63-PLAN.md#L210-L245
+    rationale: >-
+      Границы процессов, знаков и стоимости уточняются в действующей шапке, а прежние утверждения остаются в летописях
+      CR-06, WR-39 и CR-07 с объяснением.
+    class: superseded-text-kept
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-63-PLAN.md
+    index: 1
+    statement_digest: ce87caeb4b31
+    quote: "MUST NOT менять предикаты распознавания, канал, таблицы контроля, JS-половину гейта, `PHONE_LOG_EXCEPTIONS`\
+      \ и его потолок; MUST NOT называть в границе видимую форму вместо поимки или запрета (16-18 №2, 16-29 №2 —\
+      \ группа У таблицы 16-56)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-63-PLAN.md#L210-L245
+    rationale: >-
+      Шапка описывает измеренную границу маски, сохраняя прежний статический ответ для видимых форм, включая JS
+      и пустой реестр исключений журнала.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-64-PLAN.md
+    index: 0
+    statement_digest: 4ef2e54bfcc7
+    quote: "MUST NOT ставить находке `fixed` раньше, чем существует её исправляющий коммит — предок `HEAD` с темой\
+      \ `feat(<план>)` исполнившего плана партии раунда 11, — и без названного коммита в клетке Source (договор\
+      \ 16-10 … 16-56, решение владельца О-4)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-64-PLAN.md#L170-L180
+    rationale: >-
+      Присвоение fixed десяти находкам раунда 11 опирается на проверенные коммиты исправлений, названные в Source.
+    class: self-certification
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-64-PLAN.md
+    index: 1
+    statement_digest: 56a50a3ceafa
+    quote: "MUST NOT менять шестьдесят две прежние строки диспозиции (56 `fixed`, 5 `deferred`, 1 `skipped`) и метку\
+      \ инструмента «(not in the current review)» в них; прежние строки переносятся байт в байт такими, какими стоят\
+      \ на `19c99ffb`"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-64-PLAN.md#L212-L241
+    rationale: >-
+      Добавление десяти строк сохраняет байты 62 старых диспозиций, в том числе skipped и прежние пометы инструмента.
+    class: record-immutability
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-64-PLAN.md
+    index: 2
+    statement_digest: e64ec4d6604a
+    quote: "MUST NOT править формулировки запретов планов 16-01…16-64 после засева реестра и шапку реестра руками\
+      \ (правила `test_every_statement_digest_matches_the_statement_found_by_identity`, `test_reconcile_seed_of_the_registry_is_idempotent_by_identity`)"
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-64-PLAN.md#L226-L245
+    rationale: >-
+      Формулировки уже засеянных планов держат отпечатки, а шапка реестра остаётся производной от штатного засева.
+    class: record-immutability
+  - plan: .planning/phases/17-pokaz-nomera-na-vseh-ekranah/17-01-PLAN.md
+    index: 0
+    statement_digest: 8633bb28d7f9
+    quote: "MUST NOT маскировать номер на экранах самого пользователя и MUST NOT показывать там `mask_phone`: пользователь\
+      \ узнаёт аккаунт по полному номеру `+7 999 123-45-67` — ради этого веха (REQUIREMENTS «Out of Scope»: маскирование\
+      \ на экранах пользователя)"
+    context: .planning/milestones/v2.2-phases/17-pokaz-nomera-na-vseh-ekranah/17-01-PLAN.md#L258-L338
+    rationale: >-
+      Путь от хранимой колонки до подписи показывает цифры номера самому владельцу. Проверка журнала или чистого
+      форматтера не заменяет проверку результата на пользовательском экране.
+    class: product-invariant
+  - plan: .planning/phases/17-pokaz-nomera-na-vseh-ekranah/17-01-PLAN.md
+    index: 1
+    statement_digest: f1d2e91e88fd
+    quote: "MUST NOT писать в колонку `phone` из продуктового кода фазы и MUST NOT входить в `writer_scope()` из\
+      \ `app/` или `scripts/`: Фаза 17 номер только читает; номер в тестовых фикстурах ставит только писатель Фазы\
+      \ 16 (`fill_reported_phone`), «как есть» — только тест внутри `writer_scope()`"
+    context: .planning/milestones/v2.2-phases/17-pokaz-nomera-na-vseh-ekranah/17-01-PLAN.md#L258-L321
+    rationale: >-
+      Рекомендуется plan-file-scope, поскольку фаза 17 добавляет чтение, а в тестах источник номера определён отдельно.
+      Прочтение product-invariant связывает запрет с продолжающейся монополией писателя и требует доказать отсутствие
+      записи на путях показа и прямого входа в разрешение.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: plan-file-scope
+  - plan: .planning/phases/17-pokaz-nomera-na-vseh-ekranah/17-01-PLAN.md
+    index: 2
+    statement_digest: 831c00cf1dbd
+    quote: "MUST NOT показывать `#id` у аккаунта с уникальной подписью на экранах пользователя (D-03): различитель\
+      \ — только у двойников, иначе подпись снова становится «Telegram #5», от которой уходит веха"
+    context: .planning/milestones/v2.2-phases/17-pokaz-nomera-na-vseh-ekranah/17-01-PLAN.md#L378-L413
+    rationale: >-
+      Уникальная подпись владельца исключает идентификатор, а совпадение готовой подписи внутри канала добавляет
+      различитель. У админской подписи другой договор.
+    class: product-invariant
+  - plan: .planning/phases/17-pokaz-nomera-na-vseh-ekranah/17-02-PLAN.md
+    index: 0
+    statement_digest: 1db866a8827b
+    quote: "MUST NOT считать признак двойника по странице из 30 или по порции подгрузки: один и тот же аккаунт выглядел\
+      \ бы на разных экранах по-разному, и пользователь удалил бы не тот (D-13, D-14)"
+    context: .planning/milestones/v2.2-phases/17-pokaz-nomera-na-vseh-ekranah/17-02-PLAN.md#L251-L294
+    rationale: >-
+      Двойник за границей страницы должен сохранить идентификатор на обеих порциях. От этого зависит совпадение
+      подписи карточки, опроса и модалки удаления.
+    class: product-invariant
+  - plan: .planning/phases/17-pokaz-nomera-na-vseh-ekranah/17-02-PLAN.md
+    index: 1
+    statement_digest: 77ea11cdaf7c
+    quote: "MUST NOT перестраивать обработчики `app/pages/accounts.py` сверх добавления контекста и ввоза: файл\
+      \ после Фазы 17 правят Фазы 18 и 19 (STATE.md:73), чужие перестройки им пришлось бы разбирать"
+    context: .planning/milestones/v2.2-phases/17-pokaz-nomera-na-vseh-ekranah/17-02-PLAN.md#L212-L229
+    rationale: >-
+      Фаза добавляет контекст и импорты в действующие обработчики. Перестройка этих обработчиков затрагивает конкретных
+      следующих владельцев, фазы 18 и 19.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/17-pokaz-nomera-na-vseh-ekranah/17-03-PLAN.md
+    index: 0
+    statement_digest: fbcdc471ec7c
+    quote: "MUST NOT выводить `credentials` аккаунта в разметку под видом «телефона»: для Telegram там строка сессии,\
+      \ для WhatsApp — идентификатор сессии; номер берётся только из колонки `phone`"
+    context: .planning/milestones/v2.2-phases/17-pokaz-nomera-na-vseh-ekranah/17-03-PLAN.md#L184-L210
+    rationale: >-
+      Публичный для владельца экран групп берёт подпись из phone. Примесь credentials изменила бы смысл подписи
+      и раскрыла данные сессии даже при правильном HTML-экранировании.
+    class: product-invariant
+  - plan: .planning/phases/17-pokaz-nomera-na-vseh-ekranah/17-03-PLAN.md
+    index: 1
+    statement_digest: 38a8e93e2f75
+    quote: "MUST NOT добавлять на страницу второй `<h1>` ради подписи: заголовок раздела рисует шелл (контракт «страница\
+      \ → шелл», `test_shell.py:747`)"
+    context: .planning/milestones/v2.2-phases/17-pokaz-nomera-na-vseh-ekranah/17-03-PLAN.md#L184-L210
+    rationale: >-
+      Шапка групп отдаёт заголовок шеллу и оставляет карточке h2. Второй h1 меняет структуру страницы и её семантику
+      для навигации.
+    class: product-invariant
+  - plan: .planning/phases/17-pokaz-nomera-na-vseh-ekranah/17-04-PLAN.md
+    index: 0
+    statement_digest: d551df3b6b8c
+    quote: "MUST NOT подписывать «Номер неизвестен» запись истории, у которой аккаунта уже нет (группа удалена каскадом\
+      \ вместе с аккаунтом): «неизвестен» — состояние живого аккаунта, приписать его удалённому значит соврать (D-15)"
+    context: .planning/milestones/v2.2-phases/17-pokaz-nomera-na-vseh-ekranah/17-04-PLAN.md#L233-L278
+    rationale: >-
+      Отсутствие связи истории с живым аккаунтом означает отсутствие подписи. «Номер неизвестен» имеет другой смысл
+      и применяется к живому аккаунту с пустым номером.
+    class: product-invariant
+  - plan: .planning/phases/17-pokaz-nomera-na-vseh-ekranah/17-04-PLAN.md
+    index: 1
+    statement_digest: be11b0b4c9da
+    quote: "MUST NOT расширять `retry_availability` картой номеров и MUST NOT читать аккаунты отдельным запросом\
+      \ на каждую запись: карта — отдельная функция, один запрос на порцию (D-18, `test_history_retry.py:1776`)"
+    context: .planning/milestones/v2.2-phases/17-pokaz-nomera-na-vseh-ekranah/17-04-PLAN.md#L233-L278
+    rationale: >-
+      Рекомендуется product-invariant по требованию постоянного числа запросов на порцию. Прочтение plan-file-scope
+      ограничивает правку существующего retry_availability и предписывает отдельную функцию, не порождая само по
+      себе обязанности доказать сложность чтения.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: product-invariant
+  - plan: .planning/phases/17-pokaz-nomera-na-vseh-ekranah/17-05-PLAN.md
+    index: 0
+    statement_digest: 4e0941584e82
+    quote: "MUST NOT убирать `#id` с админских экранов и MUST NOT прятать его у недвойников: администратор работает\
+      \ по идентификатору (логи, контейнеры, очередь), номер ему — подсказка (D-04, D-17)"
+    context: .planning/milestones/v2.2-phases/17-pokaz-nomera-na-vseh-ekranah/17-05-PLAN.md#L235-L287
+    rationale: >-
+      Рабочая навигация админа сохраняет отдельный идентификатор воркера, очереди и карточки пользователя даже при
+      уникальной подписи.
+    class: product-invariant
+  - plan: .planning/phases/17-pokaz-nomera-na-vseh-ekranah/17-05-PLAN.md
+    index: 1
+    statement_digest: a9abb4a02042
+    quote: "MUST NOT добавлять номер в тексты админ-инцидентов (`app/application/admin/incidents.py`): вне объёма\
+      \ вехи (REQUIREMENTS «Out of Scope»)"
+    context: .planning/milestones/v2.2-phases/17-pokaz-nomera-na-vseh-ekranah/17-05-PLAN.md#L59-L65
+    rationale: >-
+      Фаза дополняет подписи трёх админских поверхностей. Генератор текстов инцидентов явно исключён из этой вехи.
+    class: plan-file-scope
+  - plan: .planning/phases/17-pokaz-nomera-na-vseh-ekranah/17-06-PLAN.md
+    index: 0
+    statement_digest: 25eb74e44e08
+    quote: "MUST NOT делать для ячейки «Номер» исключение из обезвреживания формул `export_cell` (T-04-16): знак\
+      \ «+» снимается ДО `export_cell`, а не обходом защиты (D-05, D-09)"
+    context: .planning/milestones/v2.2-phases/17-pokaz-nomera-na-vseh-ekranah/17-06-PLAN.md#L231-L286
+    rationale: >-
+      Файл истории должен обезвредить формульные значения именно в добавленной ячейке номера. Снятие ведущего плюса
+      у номера входит в подготовку значения до общей защиты.
+    class: product-invariant
+  - plan: .planning/phases/17-pokaz-nomera-na-vseh-ekranah/17-06-PLAN.md
+    index: 1
+    statement_digest: 8afa93f94e06
+    quote: "MUST NOT удалять, переименовывать или сдвигать колонку идентификатора аккаунта «Аккаунт»: внешние таблицы\
+      \ пользователя и правила `test_export_carries_the_account_of_the_group` опираются на её место (PHONE-07: `account_id`\
+      \ сохраняется)"
+    context: .planning/milestones/v2.2-phases/17-pokaz-nomera-na-vseh-ekranah/17-06-PLAN.md#L169-L224
+    rationale: >-
+      Позиция заголовка «Аккаунт» и соответствующее значение account_id сохраняют схему внешних таблиц при вставке
+      соседнего столбца номера.
+    class: product-invariant
+  - plan: .planning/phases/17-pokaz-nomera-na-vseh-ekranah/17-07-PLAN.md
+    index: 0
+    statement_digest: 792729d43bd8
+    quote: "MUST NOT строить карту номеров админской порции по администратору вместо просматриваемого пользователя\
+      \ и MUST NOT читать аккаунты всех пользователей: в карту входят только аккаунты `user_id` из адреса (D-14,\
+      \ PHONE-06)"
+    context: .planning/milestones/v2.2-phases/17-pokaz-nomera-na-vseh-ekranah/17-07-PLAN.md#L216-L260
+    rationale: >-
+      Граница данных подгрузки задаётся просматриваемым user_id. Админские и чужие аккаунты не участвуют ни в чтении,
+      ни в признаке двойника этого пользователя.
+    class: product-invariant
+  - plan: .planning/phases/17-pokaz-nomera-na-vseh-ekranah/17-07-PLAN.md
+    index: 1
+    statement_digest: ae2207d165cd
+    quote: "MUST NOT прятать `#id` в админской истории у недвойников: админ работает по идентификатору (D-17)"
+    context: .planning/milestones/v2.2-phases/17-pokaz-nomera-na-vseh-ekranah/17-07-PLAN.md#L161-L210
+    rationale: >-
+      Карточки и фильтр админской истории сохраняют явный идентификатор и у уникального аккаунта. Это отдельная
+      поверхность со своей картой и шаблоном.
+    class: product-invariant
+  - plan: .planning/phases/17-pokaz-nomera-na-vseh-ekranah/17-08-PLAN.md
+    index: 0
+    statement_digest: 919e9eca843e
+    quote: "MUST NOT заводить исключение гейта на ФАЙЛ вместо вхождения: в `history_card.html` рядом стоят идентификатор\
+      \ группы (законно) и прежнее место аккаунта — исключение на файл пропустило бы возврат `#` аккаунта (D-19,\
+      \ RESEARCH Pitfall 5)"
+    context: .planning/milestones/v2.2-phases/17-pokaz-nomera-na-vseh-ekranah/17-08-PLAN.md#L284-L319
+    rationale: >-
+      Ключ исключения учитывает конкретное вхождение. Законная подпись группы в history_card.html не должна скрыть
+      новое вхождение идентификатора аккаунта там же.
+    class: gate-integrity
+  - plan: .planning/phases/17-pokaz-nomera-na-vseh-ekranah/17-08-PLAN.md
+    index: 1
+    statement_digest: 64cc89e529e5
+    quote: "MUST NOT распознавать отдельные написания сверх двух классов и форм-двойников знака и MUST NOT писать\
+      \ `overrides` ради зелёного гейта: оставшиеся формы называются границей в шапке, их держит проход по результату\
+      \ (урок Фазы 16, О-23 / О-26 PROJECT.md)"
+    context: .planning/milestones/v2.2-phases/17-pokaz-nomera-na-vseh-ekranah/17-08-PLAN.md#L284-L319
+    rationale: >-
+      Шапка признаёт предел синтаксического сканера и отдаёт остальные формы проверке результата. Подгонка исключений
+      превратила бы этот предел в молчаливый пропуск.
+    class: gate-integrity
+  - plan: .planning/phases/17-pokaz-nomera-na-vseh-ekranah/17-09-PLAN.md
+    index: 0
+    statement_digest: 48c94173cec7
+    quote: "MUST NOT объявлять адресом прохода весь документ, весь `<main>` или любой контейнер шире подписи: объявленный\
+      \ адрес — элемент подписи или плоский приёмник того же аккаунта; иначе проход зеленеет вакуумом"
+    context: .planning/milestones/v2.2-phases/17-pokaz-nomera-na-vseh-ekranah/17-09-PLAN.md#L190-L214
+    rationale: >-
+      Разрешённый DOM-адрес ограничен элементом подписи данного аккаунта. Разрешение на весь main скрыло бы посторонний
+      текст и сломало отрицательный контроль прохода.
+    class: gate-integrity
+  - plan: .planning/phases/17-pokaz-nomera-na-vseh-ekranah/17-09-PLAN.md
+    index: 1
+    statement_digest: 1ed4b8694b23
+    quote: "MUST NOT создавать скрипт посева в `scripts/`, тест на него и `17-UAT.md`, и MUST NOT писать команды\
+      \ с `writer_scope()` в `app/` или `scripts/`: решения владельца О-1 (б) и О-2 Б (2026-11-20); обход пишет\
+      \ `/gsd-verify-work`"
+    context: .planning/milestones/v2.2-phases/17-pokaz-nomera-na-vseh-ekranah/17-09-PLAN.md#L311-L348
+    rationale: >-
+      Задача готовит контракт CSS и бриф. Реальный обход закреплён за gsd-verify-work, а решения владельца исключают
+      отдельный скрипт посева и вход в область писателя в продуктовом дереве.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/18-ruchnaya-pravka-nomera/18-01-PLAN.md
+    index: 0
+    statement_digest: 4566e1fe723d
+    quote: "MUST NOT включать признак ручного номера в ключ двойника `_twin_key`: ручной и автоматический одинаковые\
+      \ номера обязаны остаться двойниками и оба нести `#id` (D-10, D-14 Фазы 17)"
+    context: .planning/milestones/v2.2-phases/18-ruchnaya-pravka-nomera/18-01-PLAN.md#L314-L368
+    rationale: >-
+      Источник номера не делит одинаковые подписи одного мессенджера на разные ключи. Оба аккаунта получают идентификатор
+      даже при разных значениях флага.
+    class: product-invariant
+  - plan: .planning/phases/18-ruchnaya-pravka-nomera/18-01-PLAN.md
+    index: 1
+    statement_digest: 2fe23e7a7a87
+    quote: "MUST NOT печатать пометку «указан вручную» в плоских формах — `text`, `plain`, `plain_with_id`, `<title>`,\
+      \ `<option>`, тело модалки удаления, CSV: там только простой текст подписи (D-10)"
+    context: .planning/milestones/v2.2-phases/18-ruchnaya-pravka-nomera/18-01-PLAN.md#L376-L435
+    rationale: >-
+      Ручная пометка относится к разметке. Плоские значения остаются пригодны для заголовка окна, фильтра, модалки
+      и экспорта без служебного текста.
+    class: product-invariant
+  - plan: .planning/phases/18-ruchnaya-pravka-nomera/18-01-PLAN.md
+    index: 2
+    statement_digest: 1c6740c46701
+    quote: "MUST NOT давать полю `AccountRow.phone_is_manual` умолчание: забытый конструктор обязан падать `TypeError`\
+      \ громко, а не молча терять пометку (scope_note, решение планировщика)"
+    context: .planning/milestones/v2.2-phases/18-ruchnaya-pravka-nomera/18-01-PLAN.md#L314-L355
+    rationale: >-
+      Строка для подписи требует явной передачи флага. Пропущенный аргумент должен вызвать TypeError до того, как
+      UI потеряет признак ручного номера.
+    class: product-invariant
+  - plan: .planning/phases/18-ruchnaya-pravka-nomera/18-01-PLAN.md
+    index: 3
+    statement_digest: 1a2f07d5b17c
+    quote: "MUST NOT писать в колонки `phone` / `phone_is_manual` из продуктового кода плана и MUST NOT входить\
+      \ в `writer_scope()` из `app/` или `scripts/`: план флаг только читает; ручной номер в тестах ставит только\
+      \ `set_manual_phone` (D-02, D-13 Фазы 16)"
+    context: .planning/milestones/v2.2-phases/18-ruchnaya-pravka-nomera/18-01-PLAN.md#L314-L355
+    rationale: >-
+      Рекомендуется plan-file-scope, потому что изменения идут по цепочке чтения флага, а номер для теста задаёт
+      существующий писатель. Продуктовое прочтение требует подтвердить монополию писателя и отсутствие записи на
+      путях показа отметки.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: plan-file-scope
+  - plan: .planning/phases/18-ruchnaya-pravka-nomera/18-02-PLAN.md
+    index: 0
+    statement_digest: 18735ae9e135
+    quote: "MUST NOT писать в колонки `phone` / `phone_is_manual` мимо `set_manual_phone`: ни присваиванием атрибуту,\
+      \ ни `update(...)`, ни сырым SQL (`text(...)`, вызов драйвера), ни DML внутри CTE, ни `INSERT OR REPLACE`;\
+      \ имена таблиц и колонок — в регистре модели (границы Фазы 16 CR-09, WR-40, IN-29, T-16-145; адресат — писатели\
+      \ фаз 17–20)"
+    context: .planning/milestones/v2.2-phases/18-ruchnaya-pravka-nomera/18-02-PLAN.md#L364-L463
+    rationale: >-
+      Путь ручной правки обязан менять пару колонок централизованным писателем. Граница включает ORM, SQL и составные
+      DML, поэтому успешное сохранение через форму само по себе её не доказывает.
+    class: product-invariant
+  - plan: .planning/phases/18-ruchnaya-pravka-nomera/18-02-PLAN.md
+    index: 1
+    statement_digest: be65618c5f55
+    quote: "MUST NOT передавать в вызовы журнала, `print`, адрес перенаправления или текст уведомления номер, присланный\
+      \ текст, возвращённое писателем значение или подпись: журналу — только `account_id` и `phone_set`; на маску\
+      \ журнала (WR-41, WR-42) не полагаться — она последний рубеж (D-16, PHONE-21)"
+    context: .planning/milestones/v2.2-phases/18-ruchnaya-pravka-nomera/18-02-PLAN.md#L364-L455
+    rationale: >-
+      Приватность зависит от аргументов вызова и ответа до обработчика маски. Логи, print, адрес и уведомление имеют
+      другие допустимые данные, чем поле эхопоказа 422.
+    class: product-invariant
+  - plan: .planning/phases/18-ruchnaya-pravka-nomera/18-02-PLAN.md
+    index: 2
+    statement_digest: 9e377e5de4ba
+    quote: "MUST NOT ставить маршруту зависимость запрета имперсонации и MUST NOT различать в ответе чужой и несуществующий\
+      \ аккаунт (D-05, D-06)"
+    context: .planning/milestones/v2.2-phases/18-ruchnaya-pravka-nomera/18-02-PLAN.md#L364-L463
+    rationale: >-
+      Редактирование под имперсонацией входит в договор маршрута, а ответ не должен раскрывать существование чужого
+      аккаунта.
+    class: product-invariant
+  - plan: .planning/phases/18-ruchnaya-pravka-nomera/18-02-PLAN.md
+    index: 3
+    statement_digest: 8188faff09eb
+    quote: "MUST NOT показывать `PHONE_ERROR_BLANK` из формы, MUST NOT удалять константу из `app/services/phone.py`\
+      \ и MUST NOT ставить полю `required` — пустое поле означает очистку (D-09)"
+    context: .planning/milestones/v2.2-phases/18-ruchnaya-pravka-nomera/18-02-PLAN.md#L364-L455
+    rationale: >-
+      Пустое поле обязано очистить номер и ручной флаг. Наличие константы для иных вызовов нормализатора и отсутствие
+      required защищают обе стороны этого договора.
+    class: product-invariant
+  - plan: .planning/phases/18-ruchnaya-pravka-nomera/18-02-PLAN.md
+    index: 4
+    statement_digest: 1cc7695d47da
+    quote: "MUST NOT откатывать сессию на ветках отказа писателя и MUST NOT строить в обработчике собственное перенаправление:\
+      \ писатель падает до обращения к базе, откат истекает `user` (500 `MissingGreenlet`), а собственный редирект\
+      \ краснит G-2 (Pitfall 1, §2 RESEARCH)"
+    context: .planning/milestones/v2.2-phases/18-ruchnaya-pravka-nomera/18-02-PLAN.md#L364-L463
+    rationale: >-
+      Рекомендуется product-invariant, поскольку откат на отказе может превратить 422 в 500, а иной редирект меняет
+      контракт двух транспортов. Прочтение gate-integrity опирается на правило G-2 и проверяет общий путь ответа,
+      но не подтверждает сохранность состояния сессии на ошибке.
+    candidates:
+      - product-invariant
+      - gate-integrity
+    recommendation: product-invariant
+  - plan: .planning/phases/18-ruchnaya-pravka-nomera/18-02-PLAN.md
+    index: 5
+    statement_digest: 15c242a3f373
+    quote: "MUST NOT заводить путь удаления и повторной вставки аккаунта, сравнение с сохранённым номером в обработчике,\
+      \ JS-маску ввода, SMS-подтверждение, `UNIQUE` или отказ по дубликату номера (STATE.md advisory Фазы 16; решение\
+      \ владельца 2026-11-21; D-15; анти-функции REQUIREMENTS)"
+    context: .planning/milestones/v2.2-phases/18-ruchnaya-pravka-nomera/18-02-PLAN.md#L490-L551
+    rationale: >-
+      Рекомендуется product-invariant по наблюдаемому сохранению дубликата, существующего аккаунта и повторной отправке
+      того же номера. Прочтение owner-decision-reserved сохраняет принятое решение о ненужных механизмах и не требует
+      продуктовой проверки каждого исключённого решения.
+    candidates:
+      - product-invariant
+      - owner-decision-reserved
+    recommendation: product-invariant
+  - plan: .planning/phases/18-ruchnaya-pravka-nomera/18-03-PLAN.md
+    index: 0
+    statement_digest: 734010403b7f
+    quote: "MUST NOT заводить новый маршрут показа поля номера или новый ключ контекста ради ссылки: якорь `#phone`\
+      \ на экране групп и `acct_label.phone_text` уже есть (D-12)"
+    context: .planning/milestones/v2.2-phases/18-ruchnaya-pravka-nomera/18-03-PLAN.md#L212-L238
+    rationale: >-
+      Ссылка использует существующий экран групп, якорь и контекст подписи. Новый маршрут или контекст вышли бы
+      за задачу шаблонного входа к форме.
+    class: plan-file-scope
+  - plan: .planning/phases/18-ruchnaya-pravka-nomera/18-03-PLAN.md
+    index: 1
+    statement_digest: 349dc9ad532d
+    quote: "MUST NOT прятать ссылку в ветках `syncing` и `sync_failed` и MUST NOT оформлять её формой: условная\
+      \ ветка оставила бы номер синхронизирующегося аккаунта без входа, а форма сдвинула бы счётчики форм и порядковые\
+      \ ключи модалок"
+    context: .planning/milestones/v2.2-phases/18-ruchnaya-pravka-nomera/18-03-PLAN.md#L245-L298
+    rationale: >-
+      Вход к номеру доступен из обоих состояний синхронизации, включая опрос. Элемент остаётся ссылкой, чтобы не
+      менять формы карточки и привязку модалок.
+    class: product-invariant
