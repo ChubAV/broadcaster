@@ -76,7 +76,7 @@
   "graphify": {
     "enabled": false
   },
-  "runtime": "claude",
+  "runtime": "codex",
   "mode": "yolo",
   "granularity": "standard"
 }

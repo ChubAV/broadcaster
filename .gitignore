@@ -50,6 +50,7 @@ celerybeat.pid
 .claude/
 .codex/
 AGENTS.md
+!/AGENTS.md
 
 # graphify knowledge graph (generated, ~59MB — rebuild with `graphify update .`)
 graphify-out/
