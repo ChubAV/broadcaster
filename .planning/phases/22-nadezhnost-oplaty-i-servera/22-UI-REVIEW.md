@@ -1,9 +1,9 @@
 # Phase 22 — UI Review
 
-**Audited:** 2026-12-13  
-**Baseline:** Abstract standards and Phase 22 context / plans; no UI-SPEC.md exists.  
-**Scope:** Static repository evidence for billing failures, worker restart, and account sync. No template or static asset changed in `af9f29e4..HEAD`.  
-**Screenshots:** Not captured — backend/deployment scope; the requested review is static repository evidence.  
+**Audited:** 2026-12-13
+**Baseline:** Abstract standards and Phase 22 context / plans; no UI-SPEC.md exists.
+**Scope:** Static repository evidence for billing failures, worker restart, and account sync. No template or static asset changed in `af9f29e4..HEAD`.
+**Screenshots:** Not captured — backend/deployment scope; the requested review is static repository evidence.
 **Interaction captures:** off (workflow.ui_interaction_capture is false)
 
 ---
@@ -20,14 +20,6 @@
 | 6. Experience Design | 3/4 | Failure and redirect paths preserve existing HTMX/non-HTMX response conventions; the worker outage distinction is lost in the account sync notice. |
 
 **Overall:** Not scored / 24; four visual pillars are not applicable to this phase.
-
----
-
-## Top 3 Priority Fixes
-
-1. **Name worker unavailability in the direct group-sync failure summary** — the account records `UNEXPECTED_FAILURE_MESSAGE` for every unexpected exception, including `WorkerUnavailable` (`app/pages/accounts.py:1396-1423`, `app/application/accounts/group_resync.py:93-95`), so the user sees “internal error” rather than a worker outage. Add a dedicated sanitized message for `WorkerUnavailable`, while keeping exception details in logs.
-2. **No additional frontend fix is evidenced in this phase.** Billing and admin restart use established notice codes and copy; no changed template or static asset warrants a visual change.
-3. **Owner rollout remains the live interaction check.** Confirm the worker-unavailable paths against a real Celery executor during rollout; this audit used repository/test evidence only and does not make a live availability claim.
 
 ---
 
