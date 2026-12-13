@@ -5,11 +5,11 @@ milestone_name: Долги записей и безопасности
 current_phase: 23
 current_phase_name: Разбор реестра запретов
 status: planning
-stopped_at: Phase 22 complete, ready to plan Phase 23
-last_updated: "2026-12-13T16:07:35.717Z"
+stopped_at: Собран контекст Фазы 23
+last_updated: "2026-12-13T16:46:03.361Z"
 last_activity: 2026-12-13
 last_activity_desc: Phase 22 complete, transitioned to Phase 23
-state_head: d6f3b001bd389c78f0bd374a49a1de31de3fc050
+state_head: e66d9c3670c2971876b27127d29a69528dc891f3
 progress:
   total_phases: 3
   completed_phases: 2
@@ -869,9 +869,9 @@ GRP-04…GRP-06, то есть тройной повторный счёт одн
 
 ## Session Continuity
 
-Last session: 2026-12-13
-Stopped at: Phase 22 complete, ready to plan Phase 23
-Resume file: None
+Last session: 2026-12-13T16:46:03.047Z
+Stopped at: Собран контекст Фазы 23
+Resume file: .planning/phases/23-razbor-reestra-zapretov/23-CONTEXT.md
 
 **Поправка к handoff, установленная проверкой на входе 2026-09-02:** субагент `a217c9b7b59eb5230` НЕ жив — он умер вместе с прошлой сессией. Его worktree цел: 2 коммита (`2f9875f` = RED_SHA, `c237d00` = сводка-останов) и НЕЗАКОММИЧЕННАЯ правка `modal.html` (+68) по ветви `destroy-guard`. `app/static/css/app.css` пункта 2 задачи 3 НЕ тронут. Устаревший `.planning/milestone.lock` (pid 941133 мёртв) снят.
 
