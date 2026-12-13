@@ -2388,3 +2388,47 @@ snapshot:
   .planning/phases/23-razbor-reestra-zapretov/23-17-PLAN.md#1:
     digest: c386fd2e26ca
     class: self-certification
+response:
+  by: 'Владелец проекта'
+  at: '2026-12-13T20:36:00Z'
+  source: 'Чат Codex, сообщение владельца с решением по контрольной точке 23-14-v1'
+  quote: 'Подтверждаю все предложения 23-14-v1'
+  version: 23-14-v1
+  proposal_commit: 274a08d4d2fc33ae8087fcfe4dc7d6e4de49bbf8
+  proposal_sha256: 7dc8952fb1d298b6364cf4b2bb1d81f429498a5c5fa784ed599f35070ae3ba5a
+  exceptions: []
+  decisions:
+    - class: vendored-runtime-and-dependencies
+      branch: permit-class
+      basis: 'Вариант confirm в question 23-14-v1 по response.quote «Подтверждаю все предложения 23-14-v1».'
+    - class: plan-file-scope
+      branch: permit-class
+      basis: 'Вариант confirm в question 23-14-v1 по response.quote «Подтверждаю все предложения 23-14-v1».'
+    - class: work-owned-elsewhere
+      branch: permit-class
+      basis: 'Вариант confirm в question 23-14-v1 по response.quote «Подтверждаю все предложения 23-14-v1».'
+    - class: record-immutability
+      branch: permit-class
+      basis: 'Вариант confirm в question 23-14-v1 по response.quote «Подтверждаю все предложения 23-14-v1».'
+    - class: superseded-text-kept
+      branch: permit-class
+      basis: 'Вариант confirm в question 23-14-v1 по response.quote «Подтверждаю все предложения 23-14-v1».'
+    - class: self-certification
+      branch: permit-class
+      basis: 'Вариант confirm в question 23-14-v1 по response.quote «Подтверждаю все предложения 23-14-v1».'
+    - class: requirement-flag
+      branch: permit-class
+      basis: 'Вариант confirm в question 23-14-v1 по response.quote «Подтверждаю все предложения 23-14-v1».'
+    - class: owner-decision-reserved
+      branch: permit-class
+      basis: 'Вариант confirm в question 23-14-v1 по response.quote «Подтверждаю все предложения 23-14-v1».'
+    - class: gate-integrity
+      branch: permit-class
+      basis: 'Вариант confirm в question 23-14-v1 по response.quote «Подтверждаю все предложения 23-14-v1».'
+    - class: live-environment-safety
+      branch: permit-class
+      basis: 'Вариант confirm в question 23-14-v1 по response.quote «Подтверждаю все предложения 23-14-v1».'
+    - class: product-invariant
+      branch: require-enforcement
+      basis: 'Вариант confirm в question 23-14-v1 по response.quote «Подтверждаю все предложения 23-14-v1».'
+      work_addressee: 'планы 23-15…23-17 Фазы 23'
