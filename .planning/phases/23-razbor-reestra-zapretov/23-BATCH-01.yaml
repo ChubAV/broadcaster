@@ -1,5 +1,10 @@
 # plan хранит логическое тождество, context указывает на физический план и раздел.
 # Для context подходят #L12, #L12-L18 и точное имя раздела или задачи после #.
+# Для product-invariant и candidates поле evidence содержит behavior, search,
+# finding и disposition. У enforced и partially-enforced списки rules
+# (tests/…py::test_…) и sites (tests/…py:строка) идут в одном порядке.
+# У partially-enforced добавляется coverage_note.
+# У unresolved указан unresolved_reason: «правила нет».
 rows:
   - plan: .planning/phases/23-razbor-reestra-zapretov/23-01-PLAN.md
     index: 0

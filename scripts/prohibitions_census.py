@@ -1503,12 +1503,13 @@ REVIEW_BATCH_ENDS = (
     ("10", 20, None), ("11", 23, None),
 )
 REVIEW_BATCH_IDS = ("01", *(batch_id for batch_id, _, _ in REVIEW_BATCH_ENDS))
+RULE_MISSING_REASON = "правила нет"
 
 
 def _batch_id(record: ProhibitionRecord) -> str | None:
     path = record.identity.plan_path
     phase = _phase_number_of(path)
-    if phase == int(DECISION_SCOPE_PHASE):
+    if phase == int(HISTORIC_PHASE):
         return None
     plan = plan_number_of(path)
     if (phase, plan) == (23, 1):
@@ -1540,7 +1541,8 @@ def _review_text(fields: Mapping, field: str) -> str:
 def _review_context(root: Path, logical_path: str, context: str) -> None:
     path, _, section = context.partition("#")
     suffix = Path(logical_path).relative_to(LIVE_PHASES_DIR).as_posix()
-    if path not in {f"{directory}/{suffix}" for directory in (LIVE_PHASES_DIR, *ARCHIVED_PHASES_DIRS)}:
+    physical_paths = {f"{directory}/{suffix}" for directory in (LIVE_PHASES_DIR, *ARCHIVED_PHASES_DIRS)}
+    if path not in physical_paths:
         raise CensusError(f"`context`: нужен физический путь исходного плана, получено {path!r}")
     physical_plan = root / path
     if not physical_plan.is_file() or not section.strip():
@@ -1561,7 +1563,7 @@ def _review_context(root: Path, logical_path: str, context: str) -> None:
 
 
 def _review_card(
-    root: Path, row: Mapping, record: ProhibitionRecord, registry_row: Mapping,
+    root: Path, row: Mapping, record: ProhibitionRecord, registered: Mapping,
 ) -> None:
     allowed = {
         "plan", "index", "statement_digest", "quote", "context", "rationale",
@@ -1570,7 +1572,7 @@ def _review_card(
     if unknown := sorted(row.keys() - allowed):
         raise CensusError(f"недопустимые поля карточки: {unknown}")
     if row.get("statement_digest") != record.digest or (
-        row.get("statement_digest") != registry_row.get("statement_digest")
+        row.get("statement_digest") != registered.get("statement_digest")
     ):
         raise CensusError("`statement_digest` не совпадает с переписью и реестром")
     if row.get("quote") != record.statement:
@@ -1596,11 +1598,57 @@ def _review_card(
         raise CensusError("`recommendation` должна называть один из `candidates`")
 
 
+def _review_evidence(root: Path, evidence: object) -> None:
+    """Проверить форму замера и снять текущие координаты названных правил."""
+    if not isinstance(evidence, dict):
+        raise CensusError("`evidence` должно быть отображением с результатом поиска")
+    for field in ("behavior", "search", "finding"):
+        _review_text(evidence, field)
+    disposition = _review_text(evidence, "disposition")
+    fields = {"behavior", "search", "finding", "disposition"}
+    if disposition == SEED_DISPOSITION:
+        fields.add(UNRESOLVED_REASON_FIELD)
+    elif disposition in COVERAGE_DISPOSITIONS:
+        fields.update(("rules", "sites"))
+        if disposition == PARTIALLY_ENFORCED:
+            fields.add(COVERAGE_NOTE_FIELD)
+    else:
+        raise CensusError(f"недопустимая диспозиция `evidence`: {disposition!r}")
+    if unknown := sorted(evidence.keys() - fields):
+        raise CensusError(f"недопустимые поля `evidence` для {disposition}: {unknown}")
+    if disposition == SEED_DISPOSITION:
+        if evidence.get(UNRESOLVED_REASON_FIELD) != RULE_MISSING_REASON:
+            raise CensusError(f"`unresolved_reason` должно быть «{RULE_MISSING_REASON}»")
+        return
+    if disposition == PARTIALLY_ENFORCED:
+        _review_text(evidence, COVERAGE_NOTE_FIELD)
+
+    rules = evidence.get("rules")
+    if not isinstance(rules, list) or not rules:
+        raise CensusError("`rules`: нужен непустой список ссылок на тесты")
+    suite_root = root.resolve() / "tests"
+    for reference in rules:
+        if not isinstance(reference, str) or not re.fullmatch(r"tests/.+\.py::test_\w+", reference):
+            raise CensusError(f"`rules`: нужна ссылка `tests/…py::test_…`, получено {reference!r}")
+        source = Path(reference.rpartition(RULE_REFERENCE_SEPARATOR)[0])
+        try:
+            within_suite = (root / source).resolve().is_relative_to(suite_root)
+        except (OSError, RuntimeError, ValueError) as error:
+            raise CensusError(f"`rules`: невозможно прочитать ссылку `{reference}`") from error
+        if ".." in source.parts or not within_suite:
+            raise CensusError(f"`rules`: ссылка `{reference}` должна оставаться внутри tests/")
+    sites = [site for _, site in _measured_rules(rules, [], suite_root)]
+    if evidence.get("sites") != sites:
+        raise CensusError(f"`sites`: ожидаются координаты правил по порядку: {sites}")
+
+
 def _review_batch(
     root: Path,
     batch_id: str,
     records: Iterable[ProhibitionRecord],
     registry: Mapping[ProhibitionIdentity, dict],
+    *,
+    require_evidence: bool = False,
 ) -> dict[ProhibitionIdentity, dict]:
     """Прочитать одну карточку на каждое тождество партии и сверить её с источниками."""
     if batch_id not in REVIEW_BATCH_IDS:
@@ -1623,6 +1671,9 @@ def _review_batch(
             raise CensusError(f"{path.name}: {identity} вне партии {batch_id} или реестра")
         try:
             _review_card(root, row, expected[identity], registry[identity])
+            needs_proof = "candidates" in row or row.get("class") == PRODUCT_INVARIANT
+            if "evidence" in row or (require_evidence and needs_proof):
+                _review_evidence(root, row.get("evidence"))
         except CensusError as error:
             raise CensusError(f"{path.name}: {identity}: {error}") from error
         cards[identity] = row
@@ -1724,16 +1775,18 @@ def _check(root: Path) -> int:
     return 0
 
 
-def _review(root: Path, batch_id: str) -> int:
+def _review(root: Path, batch_id: str, *, require_evidence: bool = False) -> int:
     records = census(_plan_sources(root))
     document = load_registry(root / REGISTRY_RELATIVE_PATH)
     registry = _registry_rows(document)
     if problems := _agreement_problems(records, document, registry):
         raise CensusError("расхождение переписи с реестром:\n" + "\n".join(problems))
-    cards = _review_batch(root, batch_id, records, registry)
+    cards = _review_batch(root, batch_id, records, registry, require_evidence=require_evidence)
     counts = Counter(card["class"] for card in cards.values() if "class" in card)
     disputed = len(cards) - sum(counts.values())
-    print(f"СВЕРЕНО --review {batch_id}: записей {len(cards)}, спорных {disputed}")
+    measured = sum("evidence" in card for card in cards.values())
+    mode = f"--review {batch_id}" + (" --evidence" if require_evidence else "")
+    print(f"СВЕРЕНО {mode}: записей {len(cards)}, спорных {disputed}, с evidence {measured}")
     for name, count in sorted(counts.items()):
         print(f"  {name}: {count}")
     return 0
@@ -2026,6 +2079,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--phase", help="только эта фаза (с --list), например 10")
     parser.add_argument("--class", dest="klass", help="только этот класс (с --list)")
     parser.add_argument(
+        "--evidence", action="store_true", help="обязательная сверка доказательств (с --review)",
+    )
+    parser.add_argument(
         "--disposition",
         choices=(*COVERAGE_DISPOSITIONS, PERMITTED),
         help="мера покрытия либо разрешение строки `permitted` (с --record)",
@@ -2055,6 +2111,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--phase применим только с --list")
     if arguments.klass is not None and not arguments.list:
         parser.error("--class применим только с --list")
+    if arguments.evidence and arguments.review is None:
+        parser.error("--evidence применим только с --review")
     record_flags = (
         arguments.disposition is not None
         or arguments.rule is not None
@@ -2075,7 +2133,7 @@ def main(argv: list[str] | None = None) -> int:
         if arguments.check:
             return _check(TREE_ROOT)
         if arguments.review is not None:
-            return _review(TREE_ROOT, arguments.review)
+            return _review(TREE_ROOT, arguments.review, require_evidence=arguments.evidence)
         if arguments.list:
             return _list(TREE_ROOT, arguments.phase, arguments.klass)
         if arguments.breakdown:
