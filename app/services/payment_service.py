@@ -6,11 +6,13 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 
 import structlog
+from requests.adapters import HTTPAdapter
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import set_committed_value
 from yookassa import Configuration, Payment as YooPayment
+from yookassa.client import ApiClient
 from yookassa.domain.notification import WebhookNotificationEventType
 
 from app.application.analytics.send_analytics import normalize_utc
@@ -145,6 +147,9 @@ PENDING_INTENT_TTL_HOURS = 24
 # Свидетели: `test_tracer_health_answers_while_the_sdk_call_hangs`,
 # `test_a_timeout_leaves_an_expired_reserve_and_the_next_attempt_is_free`.
 YOOKASSA_CALL_TIMEOUT_SECONDS = 15.0
+# Сроки подключения и чтения на попытку. Configuration.timeout в SDK
+# задаёт задержку между повторами, а не HTTP-таймаут.
+YOOKASSA_HTTP_TIMEOUT = (5.0, 10.0)
 
 # ОТДЕЛЬНЫЙ ПУЛ ПОТОКОВ ДЛЯ ВЫЗОВА SDK, А НЕ ИСПОЛНИТЕЛЬ ЦИКЛА ПО УМОЛЧАНИЮ.
 # Подготовка изображений (`app/services/image_upload.py`) делит общий пул цикла:
@@ -1425,3 +1430,31 @@ def _apply_extension(
         yookassa_id=db_payment.yookassa_payment_id,
         period_was_live=period_is_live,
     )
+
+
+class _TimeoutAdapter(HTTPAdapter):
+    def send(self, request, **kwargs):
+        if kwargs.get("timeout") is None:
+            kwargs["timeout"] = YOOKASSA_HTTP_TIMEOUT
+        return super().send(request, **kwargs)
+
+
+def _install_yookassa_http_timeout() -> None:
+    original_get_session = ApiClient.get_session
+    if getattr(original_get_session, "_broadcaster_http_timeout", False):
+        return
+
+    def get_session(self):
+        session = original_get_session(self)
+        adapter = session.get_adapter("https://")
+        session.mount("https://", _TimeoutAdapter(max_retries=adapter.max_retries))
+        adapter.close()
+        return session
+
+    get_session._broadcaster_http_timeout = True
+    ApiClient.get_session = get_session
+
+
+# У SDK остаётся его политика повторов и тот же Idempotence-Key. Изменения
+# в создании сессии проверяет tests/test_services/test_yookassa_http_timeout.py.
+_install_yookassa_http_timeout()
