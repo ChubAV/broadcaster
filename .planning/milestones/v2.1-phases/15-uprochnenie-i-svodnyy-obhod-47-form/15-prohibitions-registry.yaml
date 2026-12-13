@@ -81,8 +81,8 @@
 # не меняется; вариант "живой реестр v2.2" владелец отверг. `rows_declared`: 741 (засев
 # 2026-09-25 по планам вехи v2.1) → 754 (засев 2026-10-08).
 
-measured: '2026-11-25'
-rows_declared: 1057
+measured: '2026-12-13'
+rows_declared: 1077
 class_decisions:
 - {decision_branch: require-enforcement, decided_by: chubav, decided_on: '2026-09-24', decision_basis: 'выбор варианта на чекпойнте плана 15-12 (задача 3), AskUserQuestion 2026-09-24T16:45Z; основания своими словами владелец не дал — слова выбранного варианта принадлежат оркестратору, а не владельцу, и записаны дословно в 15-12-SUMMARY.md', decision_scope: product-invariant, decision_covers_prohibitions: 70, work_addressee: 'планы 15-24…15-32 Фазы 15 — гэп-закрытие критерия 6 (б), решение владельца Г-1, 2026-09-25; прежде: «будущие фазы — так называет адресата план 15-12 (задача 3), номера фазы не называя; владелец фазы не назвал, и назначить её может только он» — верно на день ответа 2026-09-24'}
 - {permit_branch: permit-class, permitted_by: chubav, permitted_on: '2026-09-24', permit_basis: 'выбор варианта на чекпойнте плана 15-12 (задача 3), AskUserQuestion 2026-09-24T16:45Z; основания своими словами владелец не дал — слова выбранного варианта принадлежат оркестратору, а не владельцу, и записаны дословно в 15-12-SUMMARY.md', permit_scope: gate-integrity, permit_applies_to_phase: false, permit_applies_to_milestone: false, permit_covers_prohibitions: 61}
@@ -1156,3 +1156,23 @@ rows:
 - {plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-05-PLAN.md, index: 3, phase: '22', statement_digest: 37adb92eab6e, class: unclassified, disposition: unresolved}
 - {plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-06-PLAN.md, index: 0, phase: '22', statement_digest: 4a4417b4896e, class: unclassified, disposition: unresolved}
 - {plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-06-PLAN.md, index: 1, phase: '22', statement_digest: 4109541072c4, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/23-razbor-reestra-zapretov/23-01-PLAN.md, index: 0, phase: '23', statement_digest: 6b462cfdb9c8, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/23-razbor-reestra-zapretov/23-02-PLAN.md, index: 0, phase: '23', statement_digest: e5ccbc920629, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/23-razbor-reestra-zapretov/23-03-PLAN.md, index: 0, phase: '23', statement_digest: cb360653efb4, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/23-razbor-reestra-zapretov/23-04-PLAN.md, index: 0, phase: '23', statement_digest: 617284d23b4a, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/23-razbor-reestra-zapretov/23-05-PLAN.md, index: 0, phase: '23', statement_digest: 0b485e6eba37, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/23-razbor-reestra-zapretov/23-06-PLAN.md, index: 0, phase: '23', statement_digest: 5ccd4175fda6, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/23-razbor-reestra-zapretov/23-07-PLAN.md, index: 0, phase: '23', statement_digest: 3eb2baf6512c, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/23-razbor-reestra-zapretov/23-08-PLAN.md, index: 0, phase: '23', statement_digest: 20452a23ac2d, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/23-razbor-reestra-zapretov/23-09-PLAN.md, index: 0, phase: '23', statement_digest: cd95823fb537, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/23-razbor-reestra-zapretov/23-10-PLAN.md, index: 0, phase: '23', statement_digest: 8ed4840aee94, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/23-razbor-reestra-zapretov/23-11-PLAN.md, index: 0, phase: '23', statement_digest: 05ab2cb0ca32, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/23-razbor-reestra-zapretov/23-12-PLAN.md, index: 0, phase: '23', statement_digest: 643524efbecc, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/23-razbor-reestra-zapretov/23-13-PLAN.md, index: 0, phase: '23', statement_digest: 1b781686628b, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/23-razbor-reestra-zapretov/23-14-PLAN.md, index: 0, phase: '23', statement_digest: b14628b2cf9c, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/23-razbor-reestra-zapretov/23-15-PLAN.md, index: 0, phase: '23', statement_digest: 97fcab06f46e, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/23-razbor-reestra-zapretov/23-15-PLAN.md, index: 1, phase: '23', statement_digest: 4c8674b8a789, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/23-razbor-reestra-zapretov/23-16-PLAN.md, index: 0, phase: '23', statement_digest: 104cc2f0243b, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/23-razbor-reestra-zapretov/23-16-PLAN.md, index: 1, phase: '23', statement_digest: d19d3f351dc2, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/23-razbor-reestra-zapretov/23-17-PLAN.md, index: 0, phase: '23', statement_digest: 2e6c3b57d0ad, class: unclassified, disposition: unresolved}
+- {plan: .planning/phases/23-razbor-reestra-zapretov/23-17-PLAN.md, index: 1, phase: '23', statement_digest: c386fd2e26ca, class: unclassified, disposition: unresolved}

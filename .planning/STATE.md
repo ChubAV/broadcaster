@@ -4,18 +4,18 @@ milestone: v2.3
 milestone_name: Долги записей и безопасности
 current_phase: 23
 current_phase_name: Разбор реестра запретов
-status: planning
-stopped_at: Собран контекст Фазы 23
-last_updated: "2026-12-13T16:46:03.361Z"
+status: executing
+stopped_at: Фаза 23 спланирована
+last_updated: "2026-12-13T17:17:57.201Z"
 last_activity: 2026-12-13
-last_activity_desc: Phase 22 complete, transitioned to Phase 23
-state_head: e66d9c3670c2971876b27127d29a69528dc891f3
+last_activity_desc: Фаза 23 спланирована, 17 планов в 8 волнах
+state_head: bc2f3f9ce8a1de6970f484d4b478e4ffef6a701a
 progress:
   total_phases: 3
   completed_phases: 2
-  total_plans: 10
+  total_plans: 27
   completed_plans: 10
-  percent: 67
+  percent: 37
 ---
 
 # Project State
@@ -42,10 +42,11 @@ See: .planning/PROJECT.md (updated 2026-12-13)
 
 ## Current Position
 
-Phase: 23 — Разбор реестра запретов
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-13 — Phase 22 complete, transitioned to Phase 23
+Phase: 23 (Разбор реестра запретов) — READY TO EXECUTE
+Plan: 0 of 17
+Status: Ready to execute
+Last activity: 2026-12-13 — Фаза 23 спланирована. 17 планов в 8 волнах, проверка пройдена после одной ревизии. Исследование и стратегия Nyquist пропущены по решению владельца. Реестр засеян до 1077 строк.
+(предыдущая запись) 2026-12-13 — Phase 22 complete, transitioned to Phase 23
 (предыдущая запись) 2026-12-13 — Волна 3 фазы 22 (22-05) прошла сборку и полный прогон тестов (6588 passed).
 (предыдущая запись) 2026-12-13 — Волна 2 фазы 22 (22-02, 22-04 и 22-06) прошла сборку и полный прогон тестов (6554 passed).
 (предыдущая запись) 2026-11-25 — Исполнение фазы 22 начато (`/gsd-execute-phase 22`): волна 1 — 22-01 ‖ 22-03; волна 2 — 22-02 ‖ 22-04 ‖ 22-06; волна 3 — 22-05 (параллельно, worktree харнесса от HEAD; все `type: tdd`); ветка `gsd/phase-22-nadezhnost-oplaty-i-servera` создана от вершины ветки фазы 21 (`af9f29e4`) по выбору владельца — фаз 21 и 22 нет в `origin/master`, а шаг ветвления workflow отводит ветку от него
@@ -56,7 +57,7 @@ Last activity: 2026-12-13 — Phase 22 complete, transitioned to Phase 23
 (устарело, предмет — планирование фазы 21) 2026-11-24 — Фаза 21 спланирована (`/gsd-plan-phase 21`): разведка `21-RESEARCH.md`, карта проверок `21-VALIDATION.md`, карта шаблонов `21-PATTERNS.md`; 4 плана, все `type: tdd`: волна 1 — 21-01 (RESET-01/02: отпечаток пароля в токене, тот же токен на коротком пароле, правило Фазы 14 на двух токенах) ‖ 21-02 (ORIG-02: три POST расписаний, состояние решения `DECISION_OWNER_D01_F21`, новый гейт `test_origin_guard_on_form_routes.py`); волна 2 — 21-03 (ORIG-01: вход и четыре шага регистрации); волна 3 — 21-04 (ORIG-01: четыре шага восстановления, вселенная гейта 10 POST `auth.py`); проверка планов пройдена после одной ревизии (0 блокеров, 0 предупреждений; ревизия сузила истину 6 плана 21-01 до проверяемой по дереву блокировки строки); решения владельца прогона — разведка перед планированием; реестр запретов пересеян
 (устарело, предмет — создание роадмапа v2.3) 2026-11-24 — Роадмап вехи v2.3 создан: 3 фазы (21…23), 11/11 требований отображено
 
-Progress: [███████░░░] 67%
+Progress: [████░░░░░░] 37%
 
 **Порядок исполнения:** 21 → 22 → 23, строго последовательно. Фазы 21 и 22 по коду независимы; Фаза 23 идёт последней по реестру — биекция переписи засевает строки запретов каждого нового плана, и разбор с закрытием гейта на всех фазах (CENS-04) делается один раз, после планов фаз 21–22.
 
@@ -655,6 +656,8 @@ Decisions are logged in PROJECT.md Key Decisions table.
 
 ### Blockers/Concerns
 
+- [Phase 23]: Исходный прогон `uv run pytest tests/test_planning -q` даёт 217 успешных тестов, 2 пропуска и 1 отказ. `test_the_declared_vocabularies_and_exemptions_agree` в `tests/test_planning/test_the_walkthrough_cannot_self_certify.py` видит 12 отчётов UAT без таблиц отметок при объявленных 11. Отказ воспроизводится на исходном коммите `bc2f3f9c`. Расхождение внесено отчётом `22-UAT.md` из предыдущей фазы. Его надо учесть при полном прогоне Фазы 23.
+
 - [Phase 22]: При занятой очереди `default` запуск воркера может достичь таймаута (CR-04). Поток SDK ЮKassa при сетевом зависании может пережить таймаут запроса (CR-08). Оба ограничения описаны в `22-REVIEW-DISPOSITION.md`.
 
 - ⚠️ [Phase 21] Код-ревью: IN-01, IN-02 (info) стоят `open` в `21-REVIEW-DISPOSITION.md`; токены восстановления, выпущенные до выката фазы 21, будут отклонены (окно ≤ 30 мин, AR-21-01) — код фазы уже стоит в боевом `web-broadcaster` (проверено 2026-11-25 по `password_fingerprint_matches` в контейнере)
@@ -869,9 +872,9 @@ GRP-04…GRP-06, то есть тройной повторный счёт одн
 
 ## Session Continuity
 
-Last session: 2026-12-13T16:46:03.047Z
-Stopped at: Собран контекст Фазы 23
-Resume file: .planning/phases/23-razbor-reestra-zapretov/23-CONTEXT.md
+Last session: 2026-12-13T17:17:56.893Z
+Stopped at: Фаза 23 спланирована
+Resume file: .planning/phases/23-razbor-reestra-zapretov/23-01-PLAN.md
 
 **Поправка к handoff, установленная проверкой на входе 2026-09-02:** субагент `a217c9b7b59eb5230` НЕ жив — он умер вместе с прошлой сессией. Его worktree цел: 2 коммита (`2f9875f` = RED_SHA, `c237d00` = сводка-останов) и НЕЗАКОММИЧЕННАЯ правка `modal.html` (+68) по ветви `destroy-guard`. `app/static/css/app.css` пункта 2 задачи 3 НЕ тронут. Устаревший `.planning/milestone.lock` (pid 941133 мёртв) снят.
 
