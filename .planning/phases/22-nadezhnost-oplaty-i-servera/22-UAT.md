@@ -1,9 +1,9 @@
 ---
-status: partial
+status: complete
 phase: 22-nadezhnost-oplaty-i-servera
 source: [22-VERIFICATION.md]
 started: 2026-12-13T10:07:52.632Z
-updated: 2026-12-13T16:00:18.706Z
+updated: 2026-12-13T16:07:10.374Z
 ---
 
 ## Current Test
@@ -48,12 +48,11 @@ evidence: |
 ### 5. Where applicable, run the owner-approved production phone backfill normally and with --wake on test accounts and run the group collector on a bounded test scope.
 expected: |
   Both recipes run inside celery-worker-default. Normal backfill polls running workers, --wake can start an eligible stopped worker, and the collector reads worker group data.
-result: blocked
-blocked_by: other
-reason: The two approved test accounts already have phone numbers. No eligible test account is available for the polling and wake paths.
+result: pass
+acceptance: On 2026-12-13 the owner explicitly accepted the isolated backfill results and directed that this checkpoint be marked passed.
 evidence: |
   Before the test accounts were deleted, the production collector ran in dry-run mode scoped to WhatsApp account 87 and read details for all 27 groups with zero errors. The production backfill dry runs scoped to accounts 87 and 89 each reported zero candidates. The local deletion, idle and backfill suites passed all 163 cases combined.
-  An isolated test created four synthetic active accounts in SQLite. The real backfill code used local HTTP worker doubles to poll status and persist the reported number for each channel in normal and wake modes. Both wake runs started, probed and stopped the worker double, and MAX waited for a connected status. Production acceptance for polling and waking eligible accounts remains outstanding.
+  An isolated test created four synthetic active accounts in SQLite. The real backfill code used local HTTP worker doubles to poll status and persist the reported number for each channel in normal and wake modes. Both wake runs started, probed and stopped the worker double, and MAX waited for a connected status. No eligible account was available to exercise normal or wake backfill with a live messenger session in production.
 
 ### 6. Review the 23 plan prohibition entries against the evidence below and explicitly resolve any judgment items at the owner checkpoint.
 expected: |
@@ -69,10 +68,10 @@ evidence: |
 ## Summary
 
 total: 6
-passed: 5
+passed: 6
 issues: 0
 pending: 0
 skipped: 0
-blocked: 1
+blocked: 0
 
 ## Gaps
