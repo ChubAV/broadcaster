@@ -11,6 +11,27 @@ rows:
       Содержимое JWT восстановления читается без ключа. План предписывает единственное представление производного
       от хеша значения через HMAC, чтобы секретные данные учётки не попали в выданный токен.
     class: product-invariant
+    evidence:
+      behavior: >-
+        В читаемый JWT восстановления не попадает хеш пароля или его фрагмент, отпечаток вычисляется только через
+        HMAC с секретом.
+      search: >-
+        Прямые ссылки 21-01, задача 3. `rg -n 'get_unverified_claims|hmac\.new|password_fingerprint|RESET_FINGERPRINT_CLAIM'
+        tests` ведёт к test_auth_service, test_auth_token, test_reset_token_single_use и тестам транспортов.
+      finding: >-
+        Сервисный тест выпускает JWT, декодирует без ключа, требует 32 hex-знака и исключает все восьмисимвольные
+        отрезки одного хеша из значений claims. Соседний тест меняет соль и секрет независимо и требует смены
+        отпечатка.
+      disposition: partially-enforced
+      rules:
+        - tests/test_services/test_auth_service.py::test_the_fingerprint_hides_the_password_hash
+        - tests/test_services/test_auth_service.py::test_the_fingerprint_moves_with_a_new_salt_and_with_the_secret
+      coverage_note: >-
+        Длины короче восьми символов, точная HMAC-схема и содержимое JWT, реально возвращённого обработчиком подтверждения,
+        отдельно не проверяются.
+      sites:
+        - tests/test_services/test_auth_service.py:107
+        - tests/test_services/test_auth_service.py:130
   - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-01-PLAN.md
     index: 1
     statement_digest: 707c119f0425
@@ -31,6 +52,32 @@ rows:
       Замена вопроса об учётке чтением хеша при подтверждении должна оставить одинаковый наблюдаемый отказ и прежнюю
       симметрию запросов. Это граница защиты от различения адресов на шагах восстановления.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Известный и неизвестный адрес неразличимы по тексту, коду ответа и числу запросов к БД на шагах восстановления.
+      search: >-
+        Прямая ссылка задачи 1 на test_send_code_parity. `rg -n 'known_and_unknown|before_cursor_execute|query_count|forgot-password/(verify|reset)'
+        tests` с просмотром test_send_code_parity, test_password_reset и test_auth_transport.
+      finding: >-
+        На отправке и повторе сравниваются коды и нормализованный текст, в том числе при cooldown. На подтверждении
+        сопоставлены 422 для холостой записи и для известного адреса с неверным кодом, включая счёт попыток холостой
+        записи.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_send_code_parity.py::test_recovery_email_step_answers_known_and_unknown_addresses_alike
+        - tests/test_pages/test_send_code_parity.py::test_recovery_cooldown_answers_known_and_unknown_addresses_alike
+        - tests/test_pages/test_send_code_parity.py::test_recovery_verify_never_accepts_a_code_for_an_unknown_address
+        - tests/test_pages/test_send_code_parity.py::test_recovery_resend_answers_known_and_unknown_addresses_alike
+        - tests/test_pages/test_send_code_parity.py::test_recovery_resend_cooldown_answers_alike
+      coverage_note: >-
+        Утверждения читают записи и счёт попыток, без сравнения количества выполненных запросов БД. Проверки завершения
+        сброса не сопоставляют известный и неизвестный адрес на одинаковом входе.
+      sites:
+        - tests/test_pages/test_send_code_parity.py:146
+        - tests/test_pages/test_send_code_parity.py:189
+        - tests/test_pages/test_send_code_parity.py:362
+        - tests/test_pages/test_send_code_parity.py:403
+        - tests/test_pages/test_send_code_parity.py:433
   - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-01-PLAN.md
     index: 3
     statement_digest: 22a900a5613b
@@ -61,6 +108,29 @@ rows:
       Для трёх изменяющих POST расписаний проверка источника после прав обязана предшествовать чтению формы и
       целевых записей. Так отказ не выдаёт существование объявления, аккаунта или расписания.
     class: product-invariant
+    evidence:
+      behavior: >-
+        После прав и до чтения объявления, аккаунта, целевого расписания или формы выполняется сверка источника
+        на трёх изменяющих POST.
+      search: >-
+        Прямые ссылки задач 1–3. `rg -n 'ORIGIN_CHECK_BOUNDARY|guard_placement_complaints|schedule_change_is_refused|request\.form'
+        tests/test_pages` с просмотром гейта форм и сценариев расписаний.
+      finding: >-
+        AST требует сверку следующей инструкцией после if not user и допускает перед блоком только присваивания
+        user. Сценарий create, update и toggle с явно чужим заголовком проверяет пустой 403, снимок строки и число
+        записей.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_origin_guard_on_form_routes.py::test_the_form_route_universe_is_declared_by_name_and_number
+        - tests/test_pages/test_origin_guard_on_form_routes.py::test_the_origin_guard_stands_where_its_module_puts_it
+        - tests/test_pages/test_origin_guard_schedule_behaviour.py::test_a_cross_origin_schedule_change_is_refused_and_changes_nothing
+      coverage_note: >-
+        AST не ограничивает правую часть присваивания user или содержимое блока прав. Тест ответа и снимка состояния
+        не наблюдает ранние чтения или разбор формы без изменений.
+      sites:
+        - tests/test_pages/test_origin_guard_on_form_routes.py:280
+        - tests/test_pages/test_origin_guard_on_form_routes.py:305
+        - tests/test_pages/test_origin_guard_schedule_behaviour.py:177
   - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-02-PLAN.md
     index: 1
     statement_digest: c6a6baa5d696
@@ -71,6 +141,36 @@ rows:
       D-01 сохраняет совместимость клиентов без обоих заголовков и прежнее определение своего источника. В задаче
       3 в common.py допускается дописать докстринг, сохраняя наблюдаемое поведение is_same_origin.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Расписания принимают клиента без Origin и Sec-Fetch-Site, а предикат происхождения сохраняет границы D-01.
+      search: >-
+        Прямые проверки расписаний и гейтов из задач 2–3. `rg -n 'is_same_origin|headerless|sec-fetch-site.*same-site|sec-fetch-site.*none'
+        tests/test_pages` с просмотром test_origin_guard_on_destructive_routes и test_write_path_invariants.
+      finding: >-
+        Три маршрута изменяют состояние без двух заголовков. Юнит-сценарии предиката утверждают пропуск при отсутствии
+        заголовков, сравнение хоста, отказ Origin без хоста и приоритет Fetch Metadata над Origin. Гейт запрещает
+        повторную проверку заголовков на местах вызова.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_origin_guard_schedule_behaviour.py::test_a_schedule_change_without_origin_headers_still_passes
+        - tests/test_pages/test_origin_guard_on_destructive_routes.py::test_control_a_request_with_neither_header_still_passes
+        - tests/test_pages/test_origin_guard_on_destructive_routes.py::test_a_hostless_origin_is_not_the_same_origin_as_a_hostless_request
+        - tests/test_pages/test_origin_guard_on_destructive_routes.py::test_control_a_matching_origin_host_is_the_same_origin
+        - tests/test_pages/test_origin_guard_on_destructive_routes.py::test_control_a_foreign_origin_host_is_refused
+        - tests/test_pages/test_origin_guard_on_destructive_routes.py::test_control_the_fetch_site_branch_outranks_the_origin_branch
+        - tests/test_pages/test_write_path_invariants.py::test_no_origin_guard_site_re_examines_the_headerless_boundary
+      coverage_note: >-
+        Не закреплена неизменность всего предиката, включая прочие значения Sec-Fetch-Site, например same-site
+        или none, и все варианты одиночных заголовков.
+      sites:
+        - tests/test_pages/test_origin_guard_schedule_behaviour.py:227
+        - tests/test_pages/test_origin_guard_on_destructive_routes.py:634
+        - tests/test_pages/test_origin_guard_on_destructive_routes.py:574
+        - tests/test_pages/test_origin_guard_on_destructive_routes.py:605
+        - tests/test_pages/test_origin_guard_on_destructive_routes.py:622
+        - tests/test_pages/test_origin_guard_on_destructive_routes.py:648
+        - tests/test_pages/test_write_path_invariants.py:581
   - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-02-PLAN.md
     index: 2
     statement_digest: eb4c42777f35
@@ -92,6 +192,30 @@ rows:
       Первая инструкция в теле входа и четырёх шагов регистрации отсекает чужой источник до любого чтения или
       побочного эффекта. Размещение здесь закрепляет границу доступа к данным.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Сверка происхождения стоит первой инструкцией тела входа и четырёх шагов регистрации, до чтений и побочных
+        эффектов.
+      search: >-
+        Прямые ссылки 21-03 на guard_placement_complaints и поведенческий модуль. `rg -n 'PLACEMENT_FIRST_STATEMENT|cross_origin_(login|registration_step)|guard_refusal_offences'
+        tests/test_pages`.
+      finding: >-
+        AST перечисляет POST auth.py, проверяет первую инструкцию после докстринга и точную голую ветку отказа.
+        Матрицы входа и четырёх шагов подтверждают отсутствие cookie, а для регистрации также писем и изменений
+        учётки или кода на обоих транспортах.
+      disposition: enforced
+      rules:
+        - tests/test_pages/test_origin_guard_on_form_routes.py::test_the_form_route_universe_is_declared_by_name_and_number
+        - tests/test_pages/test_origin_guard_on_form_routes.py::test_the_origin_guard_stands_where_its_module_puts_it
+        - tests/test_pages/test_write_path_invariants.py::test_every_origin_guard_site_answers_the_refusal_of_the_existing_consumers
+        - tests/test_pages/test_origin_guard_auth_behaviour.py::test_a_cross_origin_login_is_refused_on_both_transports
+        - tests/test_pages/test_origin_guard_auth_behaviour.py::test_a_cross_origin_registration_step_is_refused_and_changes_nothing
+      sites:
+        - tests/test_pages/test_origin_guard_on_form_routes.py:280
+        - tests/test_pages/test_origin_guard_on_form_routes.py:305
+        - tests/test_pages/test_write_path_invariants.py:503
+        - tests/test_pages/test_origin_guard_auth_behaviour.py:120
+        - tests/test_pages/test_origin_guard_auth_behaviour.py:271
   - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-03-PLAN.md
     index: 1
     statement_digest: d743242adffe
@@ -102,6 +226,31 @@ rows:
       Внешний отказ по источнику должен иметь пустое тело и не выдавать состояние адреса. Сценарий регистрации
       явно сравнивает занятый и свободный адрес.
     class: product-invariant
+    evidence:
+      behavior: >-
+        На чужой источник возвращается одинаковый пустой отказ для занятого и свободного адреса при входе и регистрации.
+      search: >-
+        Прямые проверки задачи 2. `rg -n 'cross_origin_send_code|cross_origin_registration_step|guard_refusal_offences|PLACEMENT_FIRST_STATEMENT'
+        tests/test_pages`.
+      finding: >-
+        Прямое сравнение занятого и свободного адреса на send-code даёт (403, пустое тело). Структурные правила
+        требуют ту же ветку до любых розысков в пяти обработчиках, а матрицы входа и регистрации наблюдают голый
+        отказ с чужими заголовками.
+      disposition: enforced
+      rules:
+        - tests/test_pages/test_origin_guard_auth_behaviour.py::test_a_cross_origin_send_code_answers_a_known_and_a_new_address_alike
+        - tests/test_pages/test_origin_guard_auth_behaviour.py::test_a_cross_origin_login_is_refused_on_both_transports
+        - tests/test_pages/test_origin_guard_auth_behaviour.py::test_a_cross_origin_registration_step_is_refused_and_changes_nothing
+        - tests/test_pages/test_origin_guard_on_form_routes.py::test_the_form_route_universe_is_declared_by_name_and_number
+        - tests/test_pages/test_origin_guard_on_form_routes.py::test_the_origin_guard_stands_where_its_module_puts_it
+        - tests/test_pages/test_write_path_invariants.py::test_every_origin_guard_site_answers_the_refusal_of_the_existing_consumers
+      sites:
+        - tests/test_pages/test_origin_guard_auth_behaviour.py:314
+        - tests/test_pages/test_origin_guard_auth_behaviour.py:120
+        - tests/test_pages/test_origin_guard_auth_behaviour.py:271
+        - tests/test_pages/test_origin_guard_on_form_routes.py:280
+        - tests/test_pages/test_origin_guard_on_form_routes.py:305
+        - tests/test_pages/test_write_path_invariants.py:503
   - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-03-PLAN.md
     index: 2
     statement_digest: 0fb26e71a0d1
@@ -117,6 +266,40 @@ rows:
       - product-invariant
       - plan-file-scope
     recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Запрос без двух заголовков проходит вход и регистрацию, сохраняя ответы, порядок проверок, хеширование
+        и атрибуты cookie.
+      search: >-
+        Списки проверок задач 1 и 2. `rg -n 'headerless_client|attribute_set|cookie_secure|hash_and_verify_password|wrong_password|wrong_code'
+        tests/test_pages tests/test_services/test_auth_service.py`.
+      finding: >-
+        Матрицы подтверждают вход и все шаги регистрации без заголовков, выпуск cookie, а вход с неверным паролем
+        даёт 422. Транспортные правила проверяют отдельные тексты отказа. Правила cookie сверяют HttpOnly, SameSite,
+        режим Secure и равенство наборов при входе и регистрации. Проверка сервиса различает верный и неверный
+        пароль после хеширования.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_origin_guard_auth_behaviour.py::test_the_own_page_and_a_headerless_client_still_log_in
+        - tests/test_pages/test_origin_guard_auth_behaviour.py::test_the_own_page_and_a_headerless_client_still_pass_every_registration_step
+        - tests/test_pages/test_auth_transport.py::test_a_wrong_password_redraws_the_login_screen_on_both_transports
+        - tests/test_pages/test_auth_transport.py::test_a_wrong_code_keeps_the_typed_code_and_answers_422_on_both_transports
+        - tests/test_pages/test_cookie_flags.py::test_secure_flag_present_when_setting_enabled
+        - tests/test_pages/test_cookie_flags.py::test_httponly_and_samesite_do_not_depend_on_setting
+        - tests/test_pages/test_cookie_flags.py::test_both_set_points_emit_the_same_attribute_set
+        - tests/test_services/test_auth_service.py::test_hash_and_verify_password
+      coverage_note: >-
+        Полный набор сообщений и вся очерёдность прежних проверок не закреплены. Правило хеширования проверяет
+        свойства сервиса, без утверждения алгоритма и неизменности его вызовов в цепочке входа и регистрации.
+      sites:
+        - tests/test_pages/test_origin_guard_auth_behaviour.py:155
+        - tests/test_pages/test_origin_guard_auth_behaviour.py:366
+        - tests/test_pages/test_auth_transport.py:164
+        - tests/test_pages/test_auth_transport.py:744
+        - tests/test_pages/test_cookie_flags.py:106
+        - tests/test_pages/test_cookie_flags.py:145
+        - tests/test_pages/test_cookie_flags.py:164
+        - tests/test_services/test_auth_service.py:20
   - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-04-PLAN.md
     index: 0
     statement_digest: 13fce8d0edda
@@ -127,6 +310,29 @@ rows:
       Во всех четырёх шагах сброса зависимость чужой личности должна ответить до проверки источника в теле. План
       прямо задаёт разницу наблюдаемых отказов при одновременном выполнении обоих условий.
     class: product-invariant
+    evidence:
+      behavior: >-
+        На четырёх шагах восстановления декларация forbid_when_impersonating сохраняется и её отказ предшествует
+        сверке источника.
+      search: >-
+        Прямые ссылки задачи 2. `rg -n 'under_another_identity_the_dependency|forgot_password_(send_code|verify|resend_code|reset)|forbidden_route_declares_the_dependency'
+        tests/test_pages/test_impersonation_gate.py tests/test_pages/test_origin_guard_auth_behaviour.py tests/test_pages/test_origin_guard_on_form_routes.py`.
+      finding: >-
+        Гейт имперсонации находит Depends в декларациях всех четырёх поимённых маршрутов, а гейт форм требует
+        сверку в первой инструкции тела. На reset при одновременных чужой личности и источнике наблюдаются непустой
+        403 и 204 с HX-Location соответственно, хеш цели прежний. Порядок на трёх других шагах подтверждается
+        устройством Depends и тела.
+      disposition: enforced
+      rules:
+        - tests/test_pages/test_impersonation_gate.py::test_every_forbidden_route_declares_the_dependency
+        - tests/test_pages/test_origin_guard_on_form_routes.py::test_the_form_route_universe_is_declared_by_name_and_number
+        - tests/test_pages/test_origin_guard_on_form_routes.py::test_the_origin_guard_stands_where_its_module_puts_it
+        - tests/test_pages/test_origin_guard_auth_behaviour.py::test_under_another_identity_the_dependency_answers_before_the_origin_check
+      sites:
+        - tests/test_pages/test_impersonation_gate.py:702
+        - tests/test_pages/test_origin_guard_on_form_routes.py:280
+        - tests/test_pages/test_origin_guard_on_form_routes.py:305
+        - tests/test_pages/test_origin_guard_auth_behaviour.py:732
   - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-04-PLAN.md
     index: 1
     statement_digest: e523a93c5ef6
@@ -138,6 +344,30 @@ rows:
       Восстановление отказывает до чтения учётки, разбора токена и почты. Одинаковый ответ известному и неизвестному
       адресу служит наблюдаемой частью той же границы.
     class: product-invariant
+    evidence:
+      behavior: >-
+        При чужом источнике восстановление прекращается до разбора токена, чтения учётки и отправки письма и отвечает
+        одинаково для обоих состояний адреса.
+      search: >-
+        Задачи 1–3, `rg -n 'cross_origin_recovery|PLACEMENT_FIRST_STATEMENT|guard_refusal_offences' tests/test_pages`.
+      finding: >-
+        AST требует первой инструкцией тела сверку и голый отказ во всех четырёх обработчиках, поэтому внутри
+        них ветвление по состоянию адреса до отказа исключено. Матрица обоих транспортов проверяет пустой 403
+        и неизменность записи или хеша в зависимости от шага. Для send-code отдельно сопоставлены два состояния
+        адреса.
+      disposition: enforced
+      rules:
+        - tests/test_pages/test_origin_guard_auth_behaviour.py::test_a_cross_origin_recovery_send_code_answers_a_known_and_an_unknown_address_alike
+        - tests/test_pages/test_origin_guard_auth_behaviour.py::test_a_cross_origin_recovery_step_is_refused_and_changes_nothing
+        - tests/test_pages/test_origin_guard_on_form_routes.py::test_the_form_route_universe_is_declared_by_name_and_number
+        - tests/test_pages/test_origin_guard_on_form_routes.py::test_the_origin_guard_stands_where_its_module_puts_it
+        - tests/test_pages/test_write_path_invariants.py::test_every_origin_guard_site_answers_the_refusal_of_the_existing_consumers
+      sites:
+        - tests/test_pages/test_origin_guard_auth_behaviour.py:453
+        - tests/test_pages/test_origin_guard_auth_behaviour.py:582
+        - tests/test_pages/test_origin_guard_on_form_routes.py:280
+        - tests/test_pages/test_origin_guard_on_form_routes.py:305
+        - tests/test_pages/test_write_path_invariants.py:503
   - plan: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-04-PLAN.md
     index: 2
     statement_digest: e9777174ab6d
@@ -169,6 +399,25 @@ rows:
       Старый контракт Фазы 5 допускает запуск сервиса при плохой цене. PAY-04 проверяет текущее значение только
       при создании платежа, сохраняя изоляцию остальных функций работающего приложения.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Неправдоподобная цена не мешает старту через Settings, create_app или обработчик запуска.
+      search: >-
+        Прямые ссылки задачи 3 и планы 05-28, 05-34 через исходный контекст. `rg -n 'app_starts_with_an_implausible_price|plausibility_check_lives_only|lifespan_context|LifespanManager|router\.startup'
+        tests`.
+      finding: >-
+        С 0.05, abc и -5 создаются Settings и ASGI-приложение, GET /health отвечает 200. AST ограничивает вызов
+        именованной проверки цены функцией create_payment и исключает это имя из конфига, старта и страницы оплаты.
+      disposition: partially-enforced
+      rules:
+        - tests/test_config.py::test_the_app_starts_with_an_implausible_price
+        - tests/test_services/test_price_floor_is_code_constant.py::test_the_plausibility_check_lives_only_in_create_payment
+      coverage_note: >-
+        ASGITransport не запускает lifespan. Самостоятельная ценовая проверка, введённая в обработчике запуска
+        без ссылки на текущую функцию, осталась бы вне этих утверждений.
+      sites:
+        - tests/test_config.py:53
+        - tests/test_services/test_price_floor_is_code_constant.py:107
   - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-01-PLAN.md
     index: 1
     statement_digest: 41e4d164fdb2
@@ -179,6 +428,27 @@ rows:
       Успешное списание у платёжного провайдера должно зачислить месяц независимо от правдоподобия суммы. Вебхук
       и вызванный им путь начисления отделены от проверки новой покупки.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Уже списанный подписочный платёж зачисляет месяц независимо от цены. Вебхук и путь продления не применяют
+        проверку новой покупки.
+      search: >-
+        Прямые ссылки задачи 3. `rg -n 'webhook_never_asks|implausible_amount|amount_value|handle_webhook|_apply_extension'
+        tests/test_services tests/test_routes/test_billing_webhook_proxy_headers.py`.
+      finding: >-
+        Подписочная строка на 0.05 и событие succeeded дают True и ровно одну подписку со сроком около add_one_month.
+        AST требует достижимость _claim_payment и _apply_extension из handle_webhook и отсутствие названных имён
+        проверки цены в достижимых функциях модуля.
+      disposition: partially-enforced
+      rules:
+        - tests/test_services/test_price_floor_is_code_constant.py::test_the_webhook_never_asks_the_price_floor
+        - tests/test_services/test_payment_service.py::test_a_webhook_for_an_implausible_amount_still_credits_the_month
+      coverage_note: >-
+        Поведенческий контроль использует одну неправдоподобную сумму. Проверка другого значения собственной функцией
+        вне модуля или без названных имён не исключена.
+      sites:
+        - tests/test_services/test_price_floor_is_code_constant.py:95
+        - tests/test_services/test_payment_service.py:602
   - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-01-PLAN.md
     index: 2
     statement_digest: 0d74d52fe672
@@ -194,6 +464,31 @@ rows:
       - product-invariant
       - owner-decision-reserved
     recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Порог цены задаётся одной константой кода, без второй цены, конфигурирования порога и расчёта по истории
+        оплат.
+      search: >-
+        Прямые ссылки задачи 3. `rg -n 'MIN_PLAUSIBLE_PRICE|floor_is_not_a_setting|single_price_number|subscription_price_is_plausible|price.*history'
+        tests`.
+      finding: >-
+        Константа при импорте равна Decimal(100.00). Среди полей Settings отсекаются характерные имена порога,
+        а поле с price ровно одно. Граничный тест покупки проверяет запуск SDK для 100 и реальной цены. Слова
+        об отказе от истории в шапке теста не являются её функциональной проверкой.
+      disposition: partially-enforced
+      rules:
+        - tests/test_services/test_price_floor_is_code_constant.py::test_the_floor_is_a_code_constant_of_one_hundred_roubles
+        - tests/test_services/test_price_floor_is_code_constant.py::test_the_floor_is_not_a_setting
+        - tests/test_services/test_price_floor_is_code_constant.py::test_the_config_still_declares_a_single_price_number
+        - tests/test_pages/test_billing_price_floor.py::test_the_floor_and_a_real_price_still_take_money
+      coverage_note: >-
+        Не проверяется изменение выборки исторических оплат при фиксированной цене. Прямое чтение окружения мимо
+        Settings и настройка со скрывающим другое значение именем также не исключены.
+      sites:
+        - tests/test_services/test_price_floor_is_code_constant.py:64
+        - tests/test_services/test_price_floor_is_code_constant.py:78
+        - tests/test_services/test_price_floor_is_code_constant.py:88
+        - tests/test_pages/test_billing_price_floor.py:171
   - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-01-PLAN.md
     index: 3
     statement_digest: 3e3cf85f4890
@@ -204,6 +499,31 @@ rows:
       Сведения о цене и пороге адресованы журналу, а человеку показывается существующий PAYMENT_DISABLED. Код
       отказа и отсутствие внутренних деталей на экране составляют контракт ответа.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Плохая цена отдаёт только существующий PAYMENT_DISABLED, без цены, порога и подробностей исключения для
+        пользователя.
+      search: >-
+        Прямой POST из задачи 1. `rg -n 'PAYMENT_DISABLED|refusal_message|names_the_admin|reason_codes_of_the_handlers'
+        tests/test_pages/test_billing*.py`.
+      finding: >-
+        Проверены точный адрес редиректа с payment_disabled, наличие канонических слов при следовании редиректу
+        и неизменный текст исключения без цены и порога для трёх значений. Контроль множества кодов ограничивает
+        распознанные вызовы обработчиков выставленным набором.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_billing_price_floor.py::test_tracer_an_implausible_price_takes_no_money
+        - tests/test_pages/test_billing_price_floor.py::test_the_refusal_is_its_own_type_and_names_the_admin
+        - tests/test_pages/test_billing_price_floor.py::test_the_refusal_message_carries_neither_the_price_nor_the_floor
+        - tests/test_pages/test_billing_payment_errors.py::test_the_reason_codes_of_the_handlers_are_exactly_the_known_set
+      coverage_note: >-
+        Проверка итоговой страницы ищет канонический текст по включению. Дополнительный вывод цены, порога или
+        текста исключения в другом месте страницы либо в HTMX-ответе этим набором не исключён.
+      sites:
+        - tests/test_pages/test_billing_price_floor.py:85
+        - tests/test_pages/test_billing_price_floor.py:218
+        - tests/test_pages/test_billing_price_floor.py:231
+        - tests/test_pages/test_billing_payment_errors.py:468
   - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-02-PLAN.md
     index: 0
     statement_digest: 0fec6ced1eff
@@ -219,6 +539,20 @@ rows:
       - product-invariant
       - owner-decision-reserved
     recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Ключ идемпотентности не хранится в БД, не выводится из резерва и не используется для следующей попытки.
+      search: >-
+        Прямые ссылки задач 1–3. `rg -n 'idempotency_key|Idempotence-Key|fresh.key|next_attempt|late_success'
+        tests` с просмотром test_payment_create_timeout, test_billing_pay_timeout, test_yookassa_http_timeout,
+        test_payment_intent_cap и test_payment_service.
+      finding: >-
+        Ключ одной попытки сравнивается только между аргументом поддельного SDK и журналом. При повторе проверяются
+        состояния строк и новый идентификатор от второго мока, без сравнения ключей. Проверки HTTP-повторов судят
+        политику адаптера. Ни один просмотренный тест не утверждает несохранение, недетерминированность или свежесть
+        ключа.
+      disposition: unresolved
+      unresolved_reason: правила нет
   - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-02-PLAN.md
     index: 1
     statement_digest: de4e2c2ab288
@@ -233,12 +567,25 @@ rows:
       - product-invariant
       - owner-decision-reserved
     recommendation: product-invariant
+    evidence:
+      behavior: >-
+        После таймаута или отмены денежный путь не делает второй сетевой вызов к ЮKassa для GET платежа либо его
+        отмены.
+      search: >-
+        Прямые ссылки 22-02. `rg -n 'YooPayment\.(find_one|cancel)|Payment\.(find_one|cancel)|late_success|cancellation_during_timeout|cancelled_call|ApiClient'
+        tests` с просмотром test_payment_create_timeout, test_billing_pay_timeout и test_yookassa_http_timeout.
+      finding: >-
+        Контроли отмены и запоздалого успеха проверяют expired без идентификатора и отсутствие зачисления у вебхука
+        неизвестного платежа. Подмена отслеживает create, а транспортные тесты измеряют таймаут и повторы адаптера.
+        Нет утверждения нулевых GET и отмен либо запрета вызовов в соответствующих ветках.
+      disposition: unresolved
+      unresolved_reason: правила нет
   - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-02-PLAN.md
     index: 2
     statement_digest: 4703d4675438
     quote: MUST NOT трогать дозапись идентификатора и коммит после успешного вызова SDK (CR-01 Фазы 08 / WR-03
       р.7 / WR-04 р.6 — отложено владельцем, вне границы фазы)
-    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-02-PLAN.md#L70-L85
+    context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-02-PLAN.md#L226-L281
     rationale: >-
       PAY-03 меняет ожидание, таймаут и отмену около вызова SDK. Работа над дозаписью и успешным коммитом привязана
       к названным CR-01, WR-03 и WR-04 и оставлена на отдельное решение.
@@ -253,6 +600,29 @@ rows:
       Выделенный пул изолирует оплату от прочей работы цикла. План отличает таймаут ожидания приложения от вида
       ошибки транспорта SDK как часть обработки денежного пути.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Вызов ЮKassa использует выделенный пул. Классификация таймаута относится к сроку приложения, без вывода
+        по типу исключения SDK или requests.
+      search: >-
+        Прямые ссылки задач 1–3. `rg -n 'dedicated_pool|PaymentCreationTimeout|wait_for|requests\.exceptions\.(Timeout|ReadTimeout)|AttributeError'
+        tests/test_services tests/test_pages/test_billing*.py`.
+      finding: >-
+        Мок create фиксирует имя потока с префиксом yookassa, исключая MainThread и asyncio_. Зависший вызов при
+        заданном малом сроке даёт PaymentCreationTimeout и отдельную запись журнала. Задание, ещё стоящее в очереди
+        полностью занятого пула, не вызывает SDK.
+      disposition: partially-enforced
+      rules:
+        - tests/test_services/test_payment_create_timeout.py::test_the_sdk_call_runs_in_the_dedicated_pool
+        - tests/test_services/test_payment_create_timeout.py::test_the_timeout_has_its_own_journal_event
+        - tests/test_services/test_payment_create_timeout.py::test_a_queued_call_is_dropped_by_the_timeout
+      coverage_note: >-
+        Нет сопоставления транспортного исключения SDK или requests при ещё действующем сроке с таймаутом ожидания.
+        Добавленная классификация по типу могла бы пережить эти сценарии.
+      sites:
+        - tests/test_services/test_payment_create_timeout.py:238
+        - tests/test_services/test_payment_create_timeout.py:207
+        - tests/test_services/test_payment_create_timeout.py:256
   - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-03-PLAN.md
     index: 0
     statement_digest: ae12aafd60d2
@@ -263,6 +633,31 @@ rows:
       Граница рабочего API ограничивает полномочия процесса web: запуск принимает идентификатор аккаунта, а конфигурацию
       контейнера выбирает серверная сторона. Запрет относится и к появлению универсальной задачи.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Задачи Celery со стороны web не принимают произвольные параметры контейнера, запуск WA и MAX ограничен
+        целым идентификатором.
+      search: >-
+        Прямые ссылки задачи 3. `rg -n 'start_tasks_refuse|starts_only_its_own_container|start_task_names|containers\.run'
+        tests/test_worker_tasks.py tests/test_pages/test_connect_workers_via_celery.py tests/test_*container_manager.py`.
+        Дополнительный поиск `rg -n 'worker.*signature|task.*parameters|universal.*container' tests`.
+      finding: >-
+        Существующие задачи на двух каналах отвергают пять нецелых входов до менеджера и с целым 7 вызывают только
+        start_container своего менеджера с этим аргументом. Имена обеих задач сравниваются с картой шва.
+      disposition: partially-enforced
+      rules:
+        - tests/test_worker_tasks.py::test_start_tasks_refuse_a_non_integer_account_id
+        - tests/test_worker_tasks.py::test_start_wa_worker_starts_only_its_own_container
+        - tests/test_worker_tasks.py::test_start_max_worker_starts_only_its_own_container
+        - tests/test_pages/test_connect_workers_via_celery.py::test_the_start_task_names_match_the_registered_tasks
+      coverage_note: >-
+        Набор не проверяет неизвестные именованные параметры двух задач, и в нём нет обхода реестра Celery, запрещающего
+        появление отдельной универсальной задачи.
+      sites:
+        - tests/test_worker_tasks.py:235
+        - tests/test_worker_tasks.py:219
+        - tests/test_worker_tasks.py:224
+        - tests/test_pages/test_connect_workers_via_celery.py:389
   - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-03-PLAN.md
     index: 1
     statement_digest: 1ce07fbb6c8d
@@ -273,6 +668,28 @@ rows:
       Задача запуска должна быстро освободить слот Celery, а ожидание готовности в web должно уступать цикл событий.
       Обе части определяют доступность приложения при подъёме воркера.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Задача Celery не ждёт готовности запущенного воркера. Ожидание в web не блокирует цикл событий.
+      search: >-
+        Прямые ссылки задачи 3. `rg -n 'wait_for_container_ready|does_not_block_the_event_loop|starts_only_its_own_container|worker_deadline'
+        tests`.
+      finding: >-
+        При отложенном /health воркера конкурентный /health самого web отвечает в пределах 0,7 с, а страница показывает
+        QR после готовности. Две задачи отдельно проверяют вызов своего подменённого менеджера и возврат адреса,
+        без наблюдения ожидания готовности.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_connect_workers_via_celery.py::test_waiting_for_a_worker_does_not_block_the_event_loop
+        - tests/test_worker_tasks.py::test_start_wa_worker_starts_only_its_own_container
+        - tests/test_worker_tasks.py::test_start_max_worker_starts_only_its_own_container
+      coverage_note: >-
+        У задач Celery не проверено отсутствие вызова ожидания или опроса готовности. Неблокирующее ожидание измерено
+        на маршруте подключения WA и общей реализации шва, без отдельного замера MAX.
+      sites:
+        - tests/test_pages/test_connect_workers_via_celery.py:260
+        - tests/test_worker_tasks.py:219
+        - tests/test_worker_tasks.py:224
   - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-03-PLAN.md
     index: 2
     statement_digest: 4aead16feaa1
@@ -281,8 +698,30 @@ rows:
     context: .planning/phases/22-nadezhnost-oplaty-i-servera/22-03-PLAN.md#L377-L427
     rationale: >-
       Разделение процесса web и исполнителя включает границу импортов Docker и контейнерных менеджеров. Шов отдаёт
-      адрес и ставит задачу; менеджеры принадлежат стороне Celery.
+      адрес и ставит задачу. Менеджеры принадлежат стороне Celery.
     class: product-invariant
+    evidence:
+      behavior: >-
+        worker_control и импортируемый страничный слой web не загружают Docker SDK и контейнерные менеджеры.
+      search: >-
+        Прямые ссылки 22-03, задача 3, и преемник 22-04. `rg -n 'never_imports_the_docker_sdk|web_app_does_not_import|docker_spy|container_manager'
+        tests/test_pages/test_connect_workers_via_celery.py tests/test_infra/test_web_has_no_docker_access.py`.
+      finding: >-
+        AST worker_control проверяет Import и ImportFrom, включая менеджеров и app.worker.tasks. Свежий подпроцесс
+        импортирует app.main, admin, accounts и шов и требует пустой список загруженных модулей Docker и менеджеров.
+        Отдельный контроль подтверждает чувствительность пробы.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_connect_workers_via_celery.py::test_the_worker_control_module_never_imports_the_docker_sdk
+        - tests/test_infra/test_web_has_no_docker_access.py::test_the_web_app_does_not_import_the_docker_sdk
+        - tests/test_infra/test_web_has_no_docker_access.py::test_control_the_probe_sees_the_docker_sdk_when_a_manager_is_imported
+      coverage_note: >-
+        Подпроцесс проверяет реальный граф при начальном импорте. Условные импорты в других модулях при позднем
+        выполнении кода во всех возможных ветвях не закреплены.
+      sites:
+        - tests/test_pages/test_connect_workers_via_celery.py:397
+        - tests/test_infra/test_web_has_no_docker_access.py:119
+        - tests/test_infra/test_web_has_no_docker_access.py:125
   - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-03-PLAN.md
     index: 3
     statement_digest: e73977c5e929
@@ -297,6 +736,28 @@ rows:
       - product-invariant
       - plan-file-scope
     recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Функции ensure для WA и MAX и ленивое получение Docker-адреса продолжают работать для задач Celery и скриптов.
+      search: >-
+        Списки проверок задач 1–3. `rg -n 'ensure_(wa|max)_container|MaxMessenger|WhatsAppMessenger|bridge_url'
+        tests/test_messengers tests/test_worker tests/test_scripts/test_backfill_account_phones.py`.
+      finding: >-
+        Реальная функция ensure WA под подменённым менеджером проверяет устаревший адрес, запуск и ожидание, а
+        при неготовности отдаёт None. Фабрика MAX проверяет экземпляр с ещё пустым _bridge_url, тесты обмена MAX
+        используют явно заданный адрес. В сценариях backfill функции ensure подменены.
+      disposition: partially-enforced
+      rules:
+        - tests/test_messengers/test_whatsapp.py::test_ensure_wa_container_replaces_stale_cached_endpoint
+        - tests/test_messengers/test_whatsapp.py::test_ensure_wa_container_returns_none_when_worker_never_becomes_ready
+        - tests/test_messengers/test_max.py::test_messenger_factory_creates_max
+      coverage_note: >-
+        Не закреплены вызов ленивой ветви обоими мессенджерами из реальных путей Celery и скрипта и результат
+        работы ensure для MAX.
+      sites:
+        - tests/test_messengers/test_whatsapp.py:11
+        - tests/test_messengers/test_whatsapp.py:31
+        - tests/test_messengers/test_max.py:478
   - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-03-PLAN.md
     index: 4
     statement_digest: 131da2a3d7e4
@@ -328,6 +789,25 @@ rows:
       Падение задачи и остановившийся исполнитель должны приводить к одному пользовательскому коду. Различение
       причин перенесено в поле журнала, часть отказа в интерфейсе остаётся общей.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Сбой запуска и молчащий исполнитель возвращают прежний WORKER_RESTART_FAILED, причина различается в журнале.
+      search: >-
+        Прямые ссылки задачи 1. `rg -n 'WORKER_RESTART_FAILED|executor_timeout|start_failed|worker_restart_failed'
+        tests/test_pages/test_admin_panel.py tests/test_pages/test_notices_registry.py`.
+      finding: >-
+        Исключение из результата, пустой адрес и таймаут очереди memory:// дают прежний notice. Подменённый журнал
+        получает событие worker_restart_failed с reason start_failed или executor_timeout. Тест исключения дополнительно
+        следует по адресу и проверяет существующие слова.
+      disposition: enforced
+      rules:
+        - tests/test_pages/test_admin_panel.py::test_unreachable_daemon_gives_named_words_and_a_log_line_not_a_500
+        - tests/test_pages/test_admin_panel.py::test_a_dead_executor_gives_the_same_words_and_its_own_reason
+        - tests/test_pages/test_admin_panel.py::test_a_start_that_returned_nothing_is_a_refusal
+      sites:
+        - tests/test_pages/test_admin_panel.py:858
+        - tests/test_pages/test_admin_panel.py:940
+        - tests/test_pages/test_admin_panel.py:987
   - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-04-PLAN.md
     index: 2
     statement_digest: e81c04b57982
@@ -339,6 +819,37 @@ rows:
       Запрет сохраняет три свойства рабочих маршрутов: остановка после удаления остаётся за простоем воркера,
       сверка источника открывает тело перезапуска, канал определяется по аккаунту.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Удаление аккаунта оставляет остановку воркеру по простою. В перезапуске сверка источника открывает тело,
+        канал читается из аккаунта.
+      search: >-
+        Прямые ссылки задач 1–2. `rg -n 'restart.*foreign_origin|restart.*channel|stop_container|IDLE_SHUTDOWN_SEC|admin_restart_worker|request\.form'
+        tests/test_pages/test_admin_panel.py tests/test_pages/test_account_delete_leaves_the_worker_to_idle.py`.
+      finding: >-
+        Удаление WA и MAX подтверждает отсутствие остановки, шва и публикации, а правила простоя проверяют контур
+        менеджеров и код выхода. AST админки запрещает stop_container. Перезапуск с чужим заголовком даёт 403
+        без публикации, а форма без полей публикует задачу канала сохранённого аккаунта.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_account_delete_leaves_the_worker_to_idle.py::test_deleting_an_account_touches_neither_docker_nor_the_queue
+        - tests/test_pages/test_account_delete_leaves_the_worker_to_idle.py::test_both_managers_start_the_worker_with_an_idle_shutdown
+        - tests/test_pages/test_account_delete_leaves_the_worker_to_idle.py::test_both_workers_shut_themselves_down_when_idle
+        - tests/test_pages/test_admin_panel.py::test_the_container_api_lives_only_in_the_restart_handler
+        - tests/test_pages/test_admin_panel.py::test_restart_is_refused_for_a_foreign_origin_before_touching_anything
+        - tests/test_pages/test_admin_panel.py::test_restart_starts_the_container_of_the_accounts_own_channel
+        - tests/test_pages/test_admin_panel.py::test_restart_of_a_max_account_goes_to_the_max_manager
+      coverage_note: >-
+        Проверка гарда админки ищет сам вызов и не требует его первой инструкцией. Матрица не передаёт поле канала,
+        противоречащее строке аккаунта. Запрет остановки вне проверенных маршрутов web не покрыт глобально.
+      sites:
+        - tests/test_pages/test_account_delete_leaves_the_worker_to_idle.py:55
+        - tests/test_pages/test_account_delete_leaves_the_worker_to_idle.py:100
+        - tests/test_pages/test_account_delete_leaves_the_worker_to_idle.py:129
+        - tests/test_pages/test_admin_panel.py:1093
+        - tests/test_pages/test_admin_panel.py:819
+        - tests/test_pages/test_admin_panel.py:735
+        - tests/test_pages/test_admin_panel.py:761
   - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-04-PLAN.md
     index: 3
     statement_digest: 718d474cce09
@@ -349,6 +860,23 @@ rows:
       Ожидание результата перезапуска ограничено временем и выполняется вне цикла событий. Эта граница защищает
       другие запросы в том же процессе, если результат очереди задержан.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Публикация и ожидание результата перезапуска идут вне цикла событий, ожидание ограничено сроком.
+      search: >-
+        Прямой сценарий задачи 1 и поздний тест шва. `rg -n 'restart_uses_one_thread|WORKER_RESTART_RESULT_TIMEOUT_SECONDS|a_dead_executor_gives_the_same_words'
+        tests`.
+      finding: >-
+        Поддельный результат записывает идентификатор потока при get. Публикация, get и уничтожение результата
+        проходят в одном потоке, отличном от потока цикла. Без исполнителя очередь memory:// и уменьшенный срок
+        дают отказ executor_timeout за ограниченное время.
+      disposition: enforced
+      rules:
+        - tests/test_pages/test_connect_workers_via_celery.py::test_restart_uses_one_thread_for_publication_result_and_cleanup
+        - tests/test_pages/test_admin_panel.py::test_a_dead_executor_gives_the_same_words_and_its_own_reason
+      sites:
+        - tests/test_pages/test_connect_workers_via_celery.py:353
+        - tests/test_pages/test_admin_panel.py:940
   - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-05-PLAN.md
     index: 0
     statement_digest: 1dfa7affb03b
@@ -369,6 +897,26 @@ rows:
       Граница доступа к демону относится к возможностям web даже после удаления прямого монтирования сокета. Проверка
       составов Compose должна учитывать альтернативные способы вернуть такой доступ.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Развёртывание web не возвращает доступ к Docker через сокет, посредник, DOCKER_HOST или иной путь к демону.
+      search: >-
+        Прямые правила задач 1–2. `rg -n 'root_equivalent_docker_access|DOCKER_HOST|volumes_from|socket_owner|HOST_MODES'
+        tests/test_infra`.
+      finding: >-
+        Тест по обоим Compose разбирает тома, наследуемые тома, DOCKER_HOST, privileged, режимы хоста, capabilities
+        и devices. Контроли на копии YAML показывают отказ для поддержанных вариантов и сохраняют область именно
+        web.
+      disposition: partially-enforced
+      rules:
+        - tests/test_infra/test_web_has_no_docker_access.py::test_web_has_no_root_equivalent_docker_access
+        - tests/test_infra/test_web_has_no_docker_access.py::test_control_every_root_equivalent_spelling_reddens_the_rule
+      coverage_note: >-
+        Проверки не охватывают env_file, именованные тома с driver_opts, другие файлы Compose, ручной запуск или
+        посредник, достижимый по конфигурации вне проверяемых ключей.
+      sites:
+        - tests/test_infra/test_web_has_no_docker_access.py:227
+        - tests/test_infra/test_web_has_no_docker_access.py:274
   - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-05-PLAN.md
     index: 2
     statement_digest: 3852e7eb605d
@@ -384,6 +932,33 @@ rows:
       - product-invariant
       - plan-file-scope
     recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Celery сохраняет сокет в обоих Compose, а команда web, значение --forwarded-allow-ips=*, expose и healthcheck
+        не меняются.
+      search: >-
+        Прямой контроль задачи 1 и названные соседние проверки Compose. `rg -n 'docker-compose|forwarded-allow-ips|\bexpose\b|\bhealthcheck\b|socket_owner'
+        tests/test_infra tests/test_pages/test_https_asset_scheme.py tests/test_routes/test_billing_webhook_proxy_headers.py
+        tests/test_migrations/test_deploy_applies_migrations_before_serving.py`.
+      finding: >-
+        Контроль обнаруживает монтирование сокета у celery-worker-default в обоих Compose. Тесты боевого web отдельно
+        утверждают один процесс, наличие и пригодность флага для прокси и привязку к скрипту старта с миграциями.
+      disposition: partially-enforced
+      rules:
+        - tests/test_infra/test_web_has_no_docker_access.py::test_control_the_socket_owner_keeps_its_socket
+        - tests/test_infra/test_web_service_is_single_process.py::test_the_web_service_runs_a_single_process
+        - tests/test_pages/test_https_asset_scheme.py::test_prod_uvicorn_is_told_to_trust_the_proxy
+        - tests/test_routes/test_billing_webhook_proxy_headers.py::test_the_deploy_artifact_pins_the_header_name
+        - tests/test_migrations/test_deploy_applies_migrations_before_serving.py::test_the_service_that_terminates_the_money_paths_starts_through_the_script
+      coverage_note: >-
+        Пригодность прокси не требует именно значения *. Ни один найденный тест не сравнивает всю команду, expose
+        и healthcheck web с требуемыми значениями.
+      sites:
+        - tests/test_infra/test_web_has_no_docker_access.py:233
+        - tests/test_infra/test_web_service_is_single_process.py:241
+        - tests/test_pages/test_https_asset_scheme.py:141
+        - tests/test_routes/test_billing_webhook_proxy_headers.py:280
+        - tests/test_migrations/test_deploy_applies_migrations_before_serving.py:105
   - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-05-PLAN.md
     index: 3
     statement_digest: 37adb92eab6e
@@ -405,6 +980,22 @@ rows:
       При недоступности воркера повтор синхронизации продолжает отдавать заявку в очередь. Результат запроса и
       передача заявки образуют один контракт ветки отказа шва.
     class: product-invariant
+    evidence:
+      behavior: >-
+        Если шов сообщает, что воркер недоступен, POST retry-sync продолжает синхронизацию через очередь и штатно
+        возвращает экран групп.
+      search: >-
+        Прямая ссылка задачи 2. `rg -n 'a_retry_with_no_worker|retry_sync.*status|retry.*queue_publication|worker_down'
+        tests/test_pages/test_connect_workers_via_celery.py tests/test_routes/test_wa_sync_status.py`.
+      finding: >-
+        Для WA и MAX посев аккаунта sync_failed и подмена шва с not_ready приводят к одной точной публикации sync
+        своего канала для того же id с restart_sync, смене состояния на syncing и Location экрана групп. Мок моста
+        и шпион Docker подтверждают отсутствие обращений. Очередь в сценарии доступна.
+      disposition: enforced
+      rules:
+        - tests/test_pages/test_connect_workers_via_celery.py::test_a_retry_with_no_worker_still_hands_the_sync_to_the_queue
+      sites:
+        - tests/test_pages/test_connect_workers_via_celery.py:596
   - plan: .planning/phases/22-nadezhnost-oplaty-i-servera/22-06-PLAN.md
     index: 1
     statement_digest: 4109541072c4
