@@ -27,10 +27,14 @@ import threading
 from unittest.mock import MagicMock, patch
 
 import pytest
-from httpx import AsyncClient
+import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from app.database import Base
+from app.dependencies import get_db, get_settings
+from app.main import create_app
 from app.models.payment import Payment
 from app.pages import notices
 
@@ -186,4 +190,89 @@ async def test_a_timeout_leaves_an_expired_reserve_and_the_next_attempt_is_free(
     assert second.headers["location"] == CONFIRMATION_URL
     assert await _rows(db_session) == [("expired", None), ("pending", "yoo_2")], (
         "повторная попытка упёрлась в потолок после таймаута"
+    )
+
+
+@pytest_asyncio.fixture
+async def two_people_app(tmp_path, test_settings):
+    """Приложение, где у КАЖДОГО запроса своя сессия базы, и два человека на одном цикле.
+
+    ОБЩАЯ СЕССИЯ ФИКСТУРЫ `client` ЗДЕСЬ НЕ ГОДИТСЯ (`tests/conftest.py`): страница
+    второго человека делила бы сессию базы с платежом первого, и правило судило бы
+    сериализацию на сессии, а не цикл событий. Поэтому движок стоит на ВРЕМЕННОМ ФАЙЛЕ
+    (база в памяти у каждого соединения своя), а `get_db` отдаёт новую сессию на запрос,
+    как в эксплуатации. Два клиента делят ОДИН `ASGITransport`, то есть один цикл.
+    """
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'pay.db'}")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+
+    app = create_app(settings=test_settings)
+
+    async def per_request_session():
+        async with factory() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = per_request_session
+    app.dependency_overrides[get_settings] = lambda: test_settings
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as first:
+        async with AsyncClient(transport=transport, base_url="http://test") as second:
+            for client, email in ((first, "first@test.com"), (second, "second@test.com")):
+                await client.post(
+                    "/api/auth/register",
+                    json={"email": email, "password": "testpass123", "name": "T"},
+                )
+                await client.post(
+                    "/login",
+                    data={"email": email, "password": "testpass123"},
+                    follow_redirects=False,
+                )
+            yield first, second
+
+    await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_another_persons_page_answers_while_a_payment_hangs(two_people_app):
+    """Пока платёж человека A висит, страница `/billing` человека B отвечает вовремя (D-06).
+
+    Срок ожидания платежа здесь подменён на 5 с, то есть платёж A висит всё время
+    замера: выручает не срок, а то, что вызов SDK не держит цикл событий.
+    """
+    first, second = two_people_app
+    release = threading.Event()
+    loop = asyncio.get_running_loop()
+
+    async def pay_first():
+        return await first.post(
+            "/billing/subscribe",
+            data={},
+            headers=SAME_ORIGIN,
+            follow_redirects=False,
+        )
+
+    async def page_of_second():
+        await asyncio.sleep(SECOND_REQUEST_DELAY)
+        response = await second.get("/billing")
+        return response, loop.time() - t0
+
+    with patch(
+        "app.services.payment_service.get_settings", return_value=_yoo_settings()
+    ), patch(
+        "app.services.payment_service.YOOKASSA_CALL_TIMEOUT_SECONDS", 5.0, create=True
+    ), _hanging_sdk(release):
+        t0 = loop.time()
+        payment = asyncio.create_task(pay_first())
+        try:
+            response, elapsed = await page_of_second()
+        finally:
+            release.set()
+            await payment
+
+    assert response.status_code == 200
+    assert elapsed < SECOND_REQUEST_DELAY + TEST_CALL_TIMEOUT, (
+        f"страница другого человека ждала висящий платёж: {elapsed:.2f} с"
     )
