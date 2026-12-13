@@ -1471,15 +1471,17 @@ def _print_breakdown(records: list[ProhibitionRecord]) -> None:
         print(f"  фаза {phase}: {count}")
 
 
-def _check(root: Path) -> int:
-    records = census(_plan_sources(root))
-    _print_breakdown(records)
-    document = load_registry(root / REGISTRY_RELATIVE_PATH)
-    registry = _registry_rows(document)
+def _agreement_problems(
+    records: list[ProhibitionRecord],
+    document: Mapping,
+    registry: Mapping[ProhibitionIdentity, dict],
+) -> list[str]:
+    """Сверить тождества и поля, происходящие из исходного запрета."""
     problems: list[str] = []
-    if document.get("rows_declared") != len(records):
+    declared = document.get("rows_declared")
+    if type(declared) is not int or declared != len(records):
         problems.append(
-            f"`rows_declared` реестра {document.get('rows_declared')}, перепись {len(records)}"
+            f"`rows_declared` реестра {declared!r}, перепись {len(records)}"
         )
     if len(registry) != len(records):
         problems.append(f"строк реестра {len(registry)}, перепись {len(records)}")
@@ -1488,6 +1490,27 @@ def _check(root: Path) -> int:
         problems.append(f"запрет без строки реестра: {identity}")
     for identity in sorted(set(registry) - census_ids):
         problems.append(f"строка реестра без запрета: {identity}")
+    for record in records:
+        row = registry.get(record.identity)
+        if row is None:
+            continue
+        expected = registry_row(record)
+        for field in ("phase", VERIFICATION_KEY, "statement_digest", "declared_rule"):
+            if (field in row, row.get(field)) != (field in expected, expected.get(field)):
+                seen = repr(row[field]) if field in row else "нет поля"
+                wanted = repr(expected[field]) if field in expected else "нет поля"
+                problems.append(
+                    f"{record.identity}: `{field}` в реестре {seen}, в переписи {wanted}"
+                )
+    return problems
+
+
+def _check(root: Path) -> int:
+    records = census(_plan_sources(root))
+    _print_breakdown(records)
+    document = load_registry(root / REGISTRY_RELATIVE_PATH)
+    registry = _registry_rows(document)
+    problems = _agreement_problems(records, document, registry)
     # Ключи разрешения в строках реестра — ПЕЧАТАЮТСЯ, а не судятся: их заводит ответ владельца
     # (план 15-12, задача 3; строки — план 15-13), и число здесь есть улика для человека.
     permit_keys = sum(

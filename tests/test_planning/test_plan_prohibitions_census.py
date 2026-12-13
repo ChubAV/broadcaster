@@ -4137,3 +4137,25 @@ def test_cens_agreement(tmp_path, monkeypatch, capsys):
     assert tool.main(["--check"]) == 1
     output = capsys.readouterr().out
     assert identity in output and "statement_digest" in output
+
+
+def test_cens_agreement_reports_all_divergent_source_fields(tmp_path):
+    plan = _write_cens_plan(tmp_path, "10-01", "Держит `test_original`.")
+    frontmatter = tool._frontmatter(plan.read_text(encoding="utf-8"))
+    frontmatter["must_haves"]["prohibitions"][0]["verification"] = "test"
+    records = tool.census({
+        plan.relative_to(tmp_path).as_posix():
+        "---\n" + tool.yaml.safe_dump(frontmatter, allow_unicode=True) + "---\n",
+    })
+    document = tool.seed_registry(records, None, "2026-12-13")
+    registry = tool._registry_rows(document)
+    record = records[0]
+    row = registry[record.identity]
+    row.update(phase="11", statement_digest="outdated", declared_rule="test_other")
+    del row["verification"]
+    problems = tool._agreement_problems(records, document, registry)
+    assert len(problems) == 4
+    for field in ("phase", "verification", "statement_digest", "declared_rule"):
+        assert any(
+            str(record.identity) in problem and f"`{field}`" in problem for problem in problems
+        )
