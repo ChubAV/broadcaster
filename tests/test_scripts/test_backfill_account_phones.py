@@ -2156,12 +2156,12 @@ async def test_tracer_amain_parses_runs_and_exits_zero(factory, capsys):
     assert first_line.startswith("РЕЖИМ ЗАПИСИ"), first_line
 
 
-def test_recipes_prod_uses_exec_t_web_and_local_has_no_docker():
+def test_recipes_prod_uses_exec_t_celery_worker_default_and_local_has_no_docker():
     prod = _just("--dry-run", "prod-backfill-phones", "--account-id", "7")
     assert (
-        "docker compose -f docker-compose.prod.yml exec -T web uv run python "
+        "docker compose -f docker-compose.prod.yml exec -T celery-worker-default uv run python "
         "scripts/backfill_account_phones.py --telegram-from-container --account-id 7"
-    ) in prod
+    ) in prod, "рецепт исполняет скрипт не в контейнере с сокетом"
 
     local = _just("--dry-run", "backfill-phones", "--dry-run")
     assert "uv run python scripts/backfill_account_phones.py --dry-run" in local
@@ -2182,6 +2182,16 @@ def test_recipes_say_they_write_by_default():
         assert "WRITES by default" in _recipe_line(listing, name), (
             f"рецепт {name} не говорит, что запуск без флагов пишет"
         )
+
+
+def test_the_help_names_the_container_that_holds_the_socket():
+    completed = subprocess.run(
+        [sys.executable, str(ROOT / "scripts/backfill_account_phones.py"), "--help"],
+        cwd=ROOT, capture_output=True, text=True, check=True,
+    )
+    assert "celery-worker-default" in completed.stdout, (
+        "справка флага называет контейнер без сокета"
+    )
 
 
 def test_script_help_runs_and_says_it_writes():
