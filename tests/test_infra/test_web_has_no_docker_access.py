@@ -166,9 +166,31 @@ def _bind_source(volume: str | dict) -> str:
     return ""
 
 
-def offences(
-    compose: dict, service: str = "web", _seen: frozenset[str] = frozenset()
+def _mount_offences(
+    compose: dict, service: str, seen: frozenset[str] = frozenset()
 ) -> list[str]:
+    if service in seen:
+        return []
+    config = _service(compose, service)
+    violations = []
+    for volume in config.get("volumes", []):
+        source = posixpath.normpath(_bind_source(volume))
+        if source.endswith(SOCKET_NAMES) or source in HOST_DIRS_CONTAINING_SOCKET:
+            violations.append(f"volume {volume!r}")
+
+    for entry in config.get("volumes_from", []):
+        if entry.startswith("container:"):
+            violations.append(f"volumes_from {entry!r}")
+            continue
+        donor = entry.partition(":")[0]
+        violations.extend(
+            f"volumes_from {donor}: {violation}"
+            for violation in _mount_offences(compose, donor, seen | {service})
+        )
+    return violations
+
+
+def offences(compose: dict, service: str = "web") -> list[str]:
     """Проверка Compose по классам RESEARCH Q-K.
 
     Тома, DOCKER_HOST, привилегии и режимы хоста, capabilities, устройства,
@@ -179,14 +201,8 @@ def offences(
     с driver_opts, дополнительных Compose-файлов и ручного запуска нужны
     сведения о развёртывании.
     """
-    if service in _seen:
-        return []
     config = _service(compose, service)
-    violations = []
-    for volume in config.get("volumes", []):
-        source = posixpath.normpath(_bind_source(volume))
-        if source.endswith(SOCKET_NAMES) or source in HOST_DIRS_CONTAINING_SOCKET:
-            violations.append(f"volume {volume!r}")
+    violations = _mount_offences(compose, service)
 
     environment = config.get("environment", {})
     if isinstance(environment, list):
@@ -205,15 +221,6 @@ def offences(
     for device in config.get("devices", []):
         violations.append(f"devices {device!r}")
 
-    for entry in config.get("volumes_from", []):
-        if entry.startswith("container:"):
-            violations.append(f"volumes_from {entry!r}")
-            continue
-        donor = entry.partition(":")[0]
-        violations.extend(
-            f"volumes_from {donor}: {violation}"
-            for violation in offences(compose, donor, _seen | {service})
-        )
     return violations
 
 @pytest.mark.parametrize("name", COMPOSE_FILES)
@@ -285,4 +292,13 @@ def test_control_the_same_spelling_on_another_service_stays_green(change):
     compose = _load("docker-compose.prod.yml")
     _service(compose, "celery-beat").update(change)
 
+    assert offences(compose) == []
+
+
+def test_volume_inheritance_does_not_inherit_the_donors_environment():
+    compose = _load("docker-compose.prod.yml")
+    _service(compose, "web")["volumes_from"] = ["celery-beat"]
+    _service(compose, "celery-beat").update(
+        volumes=["cache:/cache"], environment={"DOCKER_HOST": "tcp://proxy:2375"}
+    )
     assert offences(compose) == []

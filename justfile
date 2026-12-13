@@ -164,7 +164,7 @@ collect-group-info *args:
 
 # Collect group info in prod Docker (dry-run by default)
 prod-collect-group-info *args:
-    docker compose -f docker-compose.prod.yml exec web uv run python scripts/collect_group_info.py {{ args }}
+    docker compose -f docker-compose.prod.yml exec -T celery-worker-default uv run python scripts/collect_group_info.py {{ args }}
 
 # Recompress legacy attachments and build missing thumbnails (dry-run by default)
 recompress-attachments *args:

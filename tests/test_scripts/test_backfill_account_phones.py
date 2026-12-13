@@ -2169,6 +2169,11 @@ def test_recipes_prod_uses_exec_t_celery_worker_default_and_local_has_no_docker(
     assert "--telegram-from-container" not in local
 
 
+def test_production_group_collection_runs_where_worker_containers_are_available():
+    command = _just("--dry-run", "prod-collect-group-info")
+    assert "exec -T celery-worker-default uv run python scripts/collect_group_info.py" in command
+
+
 def _recipe_line(listing: str, name: str) -> str:
     for line in listing.splitlines():
         if line.strip().startswith(f"{name} "):
