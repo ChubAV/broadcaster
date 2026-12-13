@@ -839,7 +839,11 @@ def _retry_sync_bridge():
     неё только в том случае, если бы мост был настоящим — а он в прогоне
     недоступен и уронил бы случай не по его предмету.
     """
-    with patch("app.pages.accounts.WhatsAppMessenger") as messenger, patch.dict(
+    from tests.test_pages.test_connect_workers_via_celery import worker_up
+
+    with patch("app.pages.accounts.WhatsAppMessenger") as messenger, worker_up(
+        "http://wa-worker.test:3000"
+    ), patch.dict(
         "sys.modules", {"app.worker.celery_app": MagicMock()}
     ):
         messenger.return_value.retry_sync = AsyncMock(return_value={"status": "ok"})

@@ -1165,12 +1165,19 @@ async def accounts_retry_sync(
     if not account:
         return await respond(request, redirect="/accounts")
 
-    session_id = str(account.id)
-    if account.type == "max":
-        messenger = MaxMessenger(session_id=session_id)
-    else:
-        messenger = WhatsAppMessenger(session_id=session_id)
-    await messenger.retry_sync()
+    endpoint = None
+    try:
+        endpoint = await worker_control.ensure_worker(account.type, account.id)
+    except worker_control.WorkerUnavailable:
+        # Задача синхронизации продолжит работу и при недоступном воркере.
+        pass
+    if endpoint is not None:
+        session_id = str(account.id)
+        if account.type == "max":
+            messenger = MaxMessenger(session_id=session_id, bridge_url=endpoint)
+        else:
+            messenger = WhatsAppMessenger(session_id=session_id, bridge_url=endpoint)
+        await messenger.retry_sync()
 
     account.status = "syncing"
     await db.commit()
