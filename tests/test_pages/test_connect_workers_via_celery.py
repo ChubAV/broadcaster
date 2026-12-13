@@ -507,3 +507,45 @@ async def test_a_sync_with_no_worker_records_its_own_words_on_the_account(
     group = await db_session.get(Group, existing_id)
     assert group is not None and group.missing_since is None, "сбой воркера выглядит как исчезновение групп"
     assert account_id not in accounts_pages._SYNC_IN_FLIGHT, "заявка синхронизации осталась занятой"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("channel", ["wa", "max"])
+async def test_retrying_a_sync_does_not_touch_docker(
+    channel: str, authed_client: AsyncClient, db_session: AsyncSession, owner: User
+):
+    """OPS-01, D-07: повтор синхронизации идёт по адресу воркера от шва, без Docker из `web`."""
+    account_id = await seed_account(db_session, owner.id, channel, status="sync_failed")
+
+    with docker_spy(channel) as docker, fake_queue() as send_task, worker_http(channel, health=[200]) as client:
+        response = await authed_client.post(f"/accounts/{account_id}/retry-sync")
+
+    assert not docker.called, "повтор синхронизации поднял воркер через Docker"
+    assert [call.args[0] for call in client.post.call_args_list] == [
+        f"http://{channel}-worker-{account_id}:3000/api/sessions/{account_id}/retry-sync"
+    ], "запрос retry-sync ушёл не на адрес воркера аккаунта"
+    send_task.assert_called_once_with(f"app.worker.tasks.sync_{channel}_groups", args=[account_id])
+    db_session.expire_all()
+    assert (await db_session.get(MessengerAccount, account_id)).status == "syncing"
+    assert response.headers["location"] == f"/accounts/{account_id}/groups"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("channel", ["wa", "max"])
+async def test_a_retry_with_no_worker_still_hands_the_sync_to_the_queue(
+    channel: str, authed_client: AsyncClient, db_session: AsyncSession, owner: User
+):
+    """D-08, T-22-35: без воркера повтор не падает: `syncing` и задача синхронизации в очереди, как до фазы."""
+    account_id = await seed_account(db_session, owner.id, channel, status="sync_failed")
+
+    with docker_spy(channel) as docker, worker_down("not_ready"), fake_queue() as send_task, worker_http(
+        channel, health=[200]
+    ) as client:
+        response = await authed_client.post(f"/accounts/{account_id}/retry-sync")
+
+    assert not client.post.called, "запрос retry-sync ушёл, хотя воркера нет"
+    assert not docker.called, "повтор без воркера полез в Docker"
+    send_task.assert_called_once_with(f"app.worker.tasks.sync_{channel}_groups", args=[account_id])
+    db_session.expire_all()
+    assert (await db_session.get(MessengerAccount, account_id)).status == "syncing"
+    assert response.headers["location"] == f"/accounts/{account_id}/groups"
