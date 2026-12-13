@@ -1,0 +1,1643 @@
+# Логические тождества и полные цитаты из переписи. Контекст указывает на физический план.
+# Кандидаты и рекомендации предназначены для общей сверки по D-04 и D-05.
+rows:
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-13-PLAN.md
+    index: 0
+    statement_digest: "d32398a3fd72"
+    quote: "отказ по источнику не переводится на слой ответа с новым кодом уведомления и переходом — отвергнуто владельцем (D-08)"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-13-PLAN.md#L120-L151
+    rationale: >-
+      D-08 решает форму отказа для всего реестра, а план переносит девять ожидавших записей в решённое
+      состояние. Это основание читать строку как запрет переоткрывать решение. Для product-invariant
+      потребовалось бы доказать, что отказ тумблера отдаёт голый 403 на обоих транспортах, без
+      уведомления и перехода.
+    candidates:
+      - product-invariant
+      - owner-decision-reserved
+    recommendation: owner-decision-reserved
+    evidence:
+      behavior: >-
+        При отказе сверки источника тумблер льготы оставляет голый 403 без уведомления, перехода и
+        мутации.
+      search: >-
+        Поиск rg по free_access, /unlimited, foreign_origin, OWN_RESPONSE_EXITS в test_admin_panel.py и
+        test_htmx_gates.py. Прочитана матрица POST админки и основание изъятия D-08.
+      finding: >-
+        Матрица посеяла пользователя и отправляет POST на /unlimited, /block и /delete с чужим
+        источником. Статус 403 утверждается. Запись собственного выхода учитывается статически.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_admin_panel.py::test_the_destructive_admin_actions_refuse_a_foreign_origin
+      sites:
+        - tests/test_pages/test_admin_panel.py:3009
+      coverage_note: >-
+        На /unlimited нет парного доказательства пустого тела и отсутствия заголовков перехода на обоих
+        транспортах. Запись в перечне сама по себе форму ответа не проверяет.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-13-PLAN.md
+    index: 1
+    statement_digest: "1938b801d5d1"
+    quote: "admin/includes/worker_row.html и queue_row.html не получают id и макросов (D-03, Deferred Ideas)"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-13-PLAN.md#L173-L207
+    rationale: >-
+      Задача переводит форму карточки пользователя. Идентификаторы и макросы строк воркеров и очереди
+      отнесены к Deferred Ideas по D-03.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-13-PLAN.md
+    index: 2
+    statement_digest: "4f132d5d7225"
+    quote: "подтверждение для тумблеров админки не заводится (UI-контракт E5)"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-13-PLAN.md#L173-L207
+    rationale: >-
+      E5 задаёт наблюдаемое различие в карточке пользователя. Тумблеры блокировки и бесплатного доступа
+      отправляют форму сразу, а панели подтверждения принадлежат отдельным действиям.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Тумблеры блокировки и бесплатного доступа работают сразу, без открытия панели подтверждения.
+      search: >-
+        Поиск rg по block_toggle, free_access_toggle, confirm и role= в test_admin_panel.py и
+        test_htmx_markup_gates.py. Прочитаны фрагменты ответа и проверки формы.
+      finding: >-
+        Два POST над посеянным пользователем проверяют состоявшееся изменение, новый текст кнопки и
+        отсутствие role=dialog в ответе htmx. Обычный POST выполняет обратное действие.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_admin_panel.py::test_block_toggle_over_htmx_refreshes_every_place_of_the_state
+        - tests/test_pages/test_admin_panel.py::test_free_access_toggle_over_htmx_refreshes_the_access_tile
+      sites:
+        - tests/test_pages/test_admin_panel.py:3081
+        - tests/test_pages/test_admin_panel.py:3174
+      coverage_note: >-
+        Тесты вызывают маршруты напрямую. Они не утверждают отсутствие промежуточного подтверждения при
+        щелчке по первоначально отрисованной кнопке.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-14-PLAN.md
+    index: 0
+    statement_digest: "bb4f46d77fd7"
+    quote: "текст сообщений исхода снятия задачи не переформулируется — переносится дословно (D-10)"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-14-PLAN.md#L125-L160
+    rationale: >-
+      D-10 сохраняет четыре текста, которые видит администратор после попытки снять задачу. Меняются
+      адрес доставки исхода и место отрисовки, формулировки должны совпасть дословно.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Четыре сообщения после попытки снять задачу сохраняют исходный текст дословно.
+      search: >-
+        Поиск rg по queue_drop_, Задача снята, MOVED_TEXTS и MOVED_QUEUE_DROP_VARIANTS в
+        test_admin_panel.py, test_notices_registry.py и test_confirm_delete_transport.py.
+      finding: >-
+        Проверка посимвольно сопоставляет четыре записи с текстами прежнего словаря. Маршрутная матрица
+        связывает каждый исход с нужным кодом, а успешное снятие проверено до отрисовки прежнего
+        сообщения в шелле.
+      disposition: enforced
+      rules:
+        - tests/test_pages/test_notices_registry.py::test_every_moved_text_matches_its_source_character_for_character
+        - tests/test_pages/test_confirm_delete_transport.py::test_every_confirmed_delete_route_answers_both_transports
+        - tests/test_pages/test_admin_panel.py::test_a_dropped_queue_task_is_announced_by_the_shell_notice_area
+      sites:
+        - tests/test_pages/test_notices_registry.py:360
+        - tests/test_pages/test_confirm_delete_transport.py:1303
+        - tests/test_pages/test_admin_panel.py:1479
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-14-PLAN.md
+    index: 1
+    statement_digest: "1e2cb657ccba"
+    quote: "admin/includes/queue_row.html не получает id и макросов, снятие задачи не становится фрагментным (D-03, WR-04)"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-14-PLAN.md#L125-L160
+    rationale: >-
+      План сводит исход очереди в оболочку страницы и оставляет фрагментный перевод строки за WR-04. По
+      продуктовому прочтению понадобилось бы доказать, что операция ведёт на экран очереди на обоих
+      транспортах и не подменяет строку. Ссылка на отложенную работу объясняет рекомендацию.
+    candidates:
+      - product-invariant
+      - work-owned-elsewhere
+    recommendation: work-owned-elsewhere
+    evidence:
+      behavior: >-
+        Снятие задачи остаётся переходом на экран очереди на обоих транспортах и не подменяет строку
+        фрагментом.
+      search: >-
+        Поиск rg по /admin/queue, queue_drop_, hx-swap и DOM identifier в
+        test_confirm_delete_transport.py и test_admin_panel.py. Прочитаны подготовка очереди, пары и
+        проверка ключа панели.
+      finding: >-
+        Матрица подтверждённых действий содержит исходы снятия из очереди и проверяет навигационные
+        ответы. Отдельная проверка доказывает, что ID задачи не используется как ключ панели.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_confirm_delete_transport.py::test_every_confirmed_delete_route_answers_both_transports
+        - tests/test_pages/test_admin_panel.py::test_a_queue_task_id_never_reaches_a_dom_identifier
+      sites:
+        - tests/test_pages/test_confirm_delete_transport.py:1303
+        - tests/test_pages/test_admin_panel.py:3352
+      coverage_note: >-
+        Проверка ключа панели не запрещает добавлять идентификаторы строк или макросы в queue_row.html.
+        Полный текст запрета этим множеством не утверждён.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-15-PLAN.md
+    index: 0
+    statement_digest: "03c2063c6339"
+    quote: "внешний адрес никогда не подаётся в redirect= и не уезжает HX-Location (ловушка D-15 Фазы 8)"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-15-PLAN.md#L125-L213
+    rationale: >-
+      Выход для адреса подтверждения отделён от перехода внутри сайта. Внешний адрес должен пройти
+      особую проверку и не может стать целью HX-Location.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Внешний адрес подтверждения оплаты не выдаётся через внутренний redirect= или HX-Location.
+      search: >-
+        Поиск rg по redirect_external, redirect=, HX-Location и /billing/subscribe в
+        test_htmx_response_layer.py и test_billing_subscription.py.
+      finding: >-
+        Прямой вызов respond отвергает внешний URL на обоих транспортах. POST оформления с подменённым
+        SDK даёт внешнее направление через отдельный выход, а при недопустимом хосте HX-Location
+        указывает на локальную страницу ошибки. Обычный 302 внешнего выхода сохранён.
+      disposition: enforced
+      rules:
+        - tests/test_pages/test_htmx_response_layer.py::test_an_external_address_never_reaches_the_degraded_path
+        - tests/test_pages/test_billing_subscription.py::test_subscription_over_htmx_answers_the_triple_pair
+      sites:
+        - tests/test_pages/test_htmx_response_layer.py:594
+        - tests/test_pages/test_billing_subscription.py:440
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-15-PLAN.md
+    index: 1
+    statement_digest: "fd1a358405da"
+    quote: "множество хостов не выносится в настройки окружения — ценность проверки в закрытости (RESEARCH Open Question 3)"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-15-PLAN.md#L145-L213
+    rationale: >-
+      Закрытый перечень допустимых хостов является частью проверки перед выдачей заголовка. При чтении
+      настроек окружения граница допустимых внешних адресов зависела бы от конфигурации.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Проверка использует закрытый перечень хостов, независимый от настроек окружения.
+      search: >-
+        Поиск rg по YOOKASSA_CONFIRMATION_HOSTS, closed_host_set, confirmation_url и env в
+        test_htmx_response_layer.py, test_htmx_gates.py и test_billing_subscription.py.
+      finding: >-
+        Параметризованный вызов внешнего выхода отвергает адреса вне допустимых хостов и выдаёт
+        локальный исход ошибки. Обоснование SAFE_BY_NAME описывает константу, но само по себе её
+        происхождение не проверяет.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_htmx_response_layer.py::test_a_confirmation_address_off_the_closed_host_set_never_reaches_the_header
+      sites:
+        - tests/test_pages/test_htmx_response_layer.py:720
+      coverage_note: >-
+        Нет активного утверждения о независимости множества от окружения или настроек. 302 без htmx
+        исключён самим исходным планом.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-15-PLAN.md
+    index: 2
+    statement_digest: "ceb803f3a11c"
+    quote: "ответ не несёт одновременно HX-Location и HX-Redirect"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-15-PLAN.md#L145-L213
+    rationale: >-
+      Клиенту полагается единственное указание навигации. Успех ведёт наружу через HX-Redirect, отказ
+      проверки возвращает на экран оплаты через HX-Location.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Ответы оформления с переходом не несут одновременно HX-Location и HX-Redirect.
+      search: >-
+        Поиск rg по двум заголовкам, PAYMENT_PENDING и /billing/subscribe в test_htmx_response_layer.py,
+        test_billing_subscription.py и test_htmx_post_pairs.py.
+      finding: >-
+        Тройная пара реального маршрута утверждает внешний HX-Redirect без HX-Location и при отказе
+        внешний заголовок отсутствует, а HX-Location локальный. Проверка слоя повторяет взаимоисключение
+        для прямых вызовов.
+      disposition: enforced
+      rules:
+        - tests/test_pages/test_billing_subscription.py::test_subscription_over_htmx_answers_the_triple_pair
+        - tests/test_pages/test_htmx_response_layer.py::test_an_external_address_leaves_by_the_redirect_header_only
+      sites:
+        - tests/test_pages/test_billing_subscription.py:440
+        - tests/test_pages/test_htmx_response_layer.py:674
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-15-PLAN.md
+    index: 3
+    statement_digest: "ba53848673f9"
+    quote: "перевод не ослабляет потолок незакрытых намерений оплаты и не допускает синхронизацию запросов очередью на маршруте оформления (PAY-01, PAY-02)"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-15-PLAN.md#L219-L312
+    rationale: >-
+      Порядок ответов на маршруте оплаты должен сохранить ограничение незакрытых намерений PAY-01 и
+      запрет очереди ожидания PAY-02 при конкурирующих запросах.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Оформление сохраняет потолок незакрытых намерений и не объявляет очередь запросов формы.
+      search: >-
+        Поиск rg по PAYMENT_PENDING, /billing/subscribe, pending intent и queued_request_sync в
+        test_billing_payment_errors.py, test_money_perimeter_gate.py и test_htmx_post_pairs.py.
+      finding: >-
+        Два последовательных обычных POST оставляют одну строку платежа и именованный отказ. Гейт
+        разбирает формы маршрутов периметра и находит очередь статически. Случай htmx в модуле пар
+        проверяет приземление на код ожидания.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_billing_payment_errors.py::test_a_second_subscription_intent_from_the_form_is_refused_with_words
+        - tests/test_pages/test_money_perimeter_gate.py::test_no_perimeter_route_carries_a_queued_request_sync
+      sites:
+        - tests/test_pages/test_billing_payment_errors.py:966
+        - tests/test_pages/test_money_perimeter_gate.py:779
+      coverage_note: >-
+        Маршрутная проверка числа строк последовательная. Модуль пар не доказывает сохранение потолка
+        при двух одновременно начавшихся пользовательских POST.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-16-PLAN.md
+    index: 0
+    statement_digest: "9b3da0a8ef7c"
+    quote: "удаление аккаунта из списка фрагментом не делается, смещённый курсор /accounts/partial не трогается (D-04)"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-16-PLAN.md#L171-L215
+    rationale: >-
+      Работа касается навигационной формы «Повторить». Фрагмент удаления аккаунта и исправление
+      смещённого курсора списка прямо исключены из области перевода.
+    class: plan-file-scope
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-16-PLAN.md
+    index: 1
+    statement_digest: "fb89a3d18dd9"
+    quote: "тройная копия разметки карточки аккаунта в один макрос не сводится (D-12(в), Deferred Ideas)"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-16-PLAN.md#L171-L215
+    rationale: >-
+      Задача устанавливает обёртку в каждой копии карточки. Объединение разметки оставлено в Deferred
+      Ideas по D-12(в).
+    class: work-owned-elsewhere
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-16-PLAN.md
+    index: 2
+    statement_digest: "b3196ba29e14"
+    quote: "фоновые пути синхронизации (Celery, статус syncing) не меняются — план меняет транспорт ответа"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-16-PLAN.md#L107-L166
+    rationale: >-
+      План ограничивает изменение транспортом, что поддерживает plan-file-scope. Рекомендуется
+      product-invariant, потому что задача отдельно обещает рабочий фоновый результат после POST и
+      требует доказать статус syncing и отправку Celery на пользовательском пути.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Повтор синхронизации передаёт работу мосту и Celery и сохраняет syncing независимо от транспорта
+        ответа.
+      search: >-
+        Поиск rg по retry-sync, retry_sync, syncing и Celery в test_wa_sync_status.py, test_max.py и
+        test_connect_workers_via_celery.py.
+      finding: >-
+        Парный тест сеет два аккаунта sync_failed и для htmx проверяет переход, мост, заявку Celery и
+        сохранённый syncing. Тест WA и MAX на обычном POST проверяет мост, точную заявку Celery и
+        syncing, а без воркера доказывает постановку заявки с restart_sync.
+      disposition: partially-enforced
+      rules:
+        - tests/test_routes/test_wa_sync_status.py::test_retry_sync_over_htmx_lands_by_a_location_header
+        - tests/test_pages/test_connect_workers_via_celery.py::test_retrying_a_sync_does_not_touch_docker
+        - tests/test_pages/test_connect_workers_via_celery.py::test_a_retry_with_no_worker_still_hands_the_sync_to_the_queue
+      sites:
+        - tests/test_routes/test_wa_sync_status.py:217
+        - tests/test_pages/test_connect_workers_via_celery.py:572
+        - tests/test_pages/test_connect_workers_via_celery.py:596
+      coverage_note: >-
+        Путь без готового воркера проверен обычным POST. Нет соответствующей пары htmx для отказа
+        доступа к воркеру или отказа публикации в очередь.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-17-PLAN.md
+    index: 0
+    statement_digest: "9b3da0a8ef7c"
+    quote: "удаление аккаунта из списка фрагментом не делается, смещённый курсор /accounts/partial не трогается (D-04)"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-17-PLAN.md#L163-L209
+    rationale: >-
+      Задача переносит форму синхронизации групп и оформление её индикатора. Фрагмент удаления аккаунта
+      и смещённый курсор списка остаются за пределами этого изменения.
+    class: plan-file-scope
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-17-PLAN.md
+    index: 1
+    statement_digest: "fb89a3d18dd9"
+    quote: "тройная копия разметки карточки аккаунта в один макрос не сводится (D-12(в), Deferred Ideas)"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-17-PLAN.md#L163-L209
+    rationale: >-
+      Форма синхронизации групп переходит на обёртку. D-12(в) оставляет объединение трёх разметок
+      карточки в отложенной работе.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-17-PLAN.md
+    index: 2
+    statement_digest: "b9462070afe8"
+    quote: "фоновые пути синхронизации (Celery, статус syncing) и серверный guard повторного запуска не меняются — фаза меняет транспорт ответа"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-17-PLAN.md#L103-L158
+    rationale: >-
+      Фраза о транспорте поддерживает plan-file-scope. Рекомендуется product-invariant, потому что
+      повтор при syncing или занятой заявке должен останавливаться на сервере, а асинхронный путь должен
+      отпускать заявку после успеха и ошибки. Это проверяемые условия пользовательского POST.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Синхронизация групп хранит серверную защиту повторного запуска и прежние фоновые пути.
+      search: >-
+        Поиск rg по /sync-groups, syncing, _SYNC_IN_FLIGHT, Celery и retry в test_sync_groups.py и
+        test_wa_sync_status.py.
+      finding: >-
+        Матрица проверяет освобождение заявки на успехе, отказе моста, исключении и конфликте. Повторный
+        htmx POST после каждого исхода снова доходит до мессенджера. Занятая заявка остаётся занятой, а
+        syncing отсекается до занятия.
+      disposition: partially-enforced
+      rules:
+        - tests/test_routes/test_sync_groups.py::test_sync_groups_over_htmx_releases_the_claim_on_every_exit
+        - tests/test_routes/test_sync_groups.py::test_sync_groups_over_htmx_busy_claim_is_not_released_by_the_refused_request
+        - tests/test_routes/test_sync_groups.py::test_sync_groups_over_htmx_exits_before_the_claim
+      sites:
+        - tests/test_routes/test_sync_groups.py:1080
+        - tests/test_routes/test_sync_groups.py:1154
+        - tests/test_routes/test_sync_groups.py:1194
+      coverage_note: >-
+        Матрица подменяет мост и проверяет страничный путь. Она не устанавливает сохранность всей
+        фоновой обработки Celery.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-18-PLAN.md
+    index: 0
+    statement_digest: "aaa5dc0c1171"
+    quote: "QR-мастер Telegram (connect_tg_user, четыре обработчика) не трогается — Фаза 13"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-18-PLAN.md#L58-L67
+    rationale: >-
+      План завершает перевод старта MAX. Четыре обработчика QR-мастера Telegram прямо закреплены за
+      фазой 13.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-18-PLAN.md
+    index: 1
+    statement_digest: "598de52adc9d"
+    quote: "авторизационные обработчики не трогаются — Фаза 14"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-18-PLAN.md#L58-L67
+    rationale: >-
+      Цель касается одного обработчика MAX. Входы авторизации отнесены к фазе 14.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-18-PLAN.md
+    index: 2
+    statement_digest: "33ad1b6666bd"
+    quote: "новых проверок ввода номера телефона не заводится — ошибка поля ровно та, что существует сегодня (D-06)"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-18-PLAN.md#L198-L248
+    rationale: >-
+      D-06 ограничивает перевод транспортом, что допускает plan-file-scope. Однако задача требует
+      прежнюю границу приёма номера и точную ошибку на пустом значении. Для product-invariant нужно
+      доказать отказ на пустом вводе и отсутствие нового отказа на непустом, поэтому рекомендуется этот
+      класс.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Старт MAX сохраняет границу прежней проверки телефона и ошибку пустого значения на обоих
+        транспортах.
+      search: >-
+        Поиск rg по START_URL, empty_phone, phone, normalization и 422 в test_max_connect_transport.py и
+        MAX-тестах маршрутов.
+      finding: >-
+        Пробелы возвращают 422 и прежний текст с эхом на обоих транспортах. Два обычных варианта записи
+        непустого номера приводят к QR на htmx. Поздняя нормализация закреплена отдельным тестом.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_max_connect_transport.py::test_an_empty_phone_answers_422_with_the_echo_on_both_transports
+        - tests/test_pages/test_max_connect_transport.py::test_a_free_form_number_starts_the_session_with_the_normalized_value
+      sites:
+        - tests/test_pages/test_max_connect_transport.py:172
+        - tests/test_pages/test_max_connect_transport.py:138
+      coverage_note: >-
+        Сохранность прежнего множества допустимых непустых значений не проверена. Тест двух написаний
+        подтверждает лишь эти случаи.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-19-PLAN.md
+    index: 0
+    statement_digest: "e997a5a0a35b"
+    quote: "именованное изъятие из D-01 для входов окна 51 не чеканится — расхождение снимается работой (D-07)"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-19-PLAN.md#L193-L232
+    rationale: >-
+      Окно 51 закрывается переводом оставшихся пяти входов. Именованное изъятие лишило бы нулевое
+      правило смысла, поэтому план сохраняет проверку на синтетической границе POST.
+    class: gate-integrity
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-19-PLAN.md
+    index: 1
+    statement_digest: "6073e36e50a3"
+    quote: "422 GET-курсора групп (`test_account_groups.py`) не трогается — это GET, вне окна 51"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-19-PLAN.md#L158-L218
+    rationale: >-
+      Обход окна 51 касается POST страничного слоя. Параметр курсора GET и его проверка 422 прямо
+      вынесены за пределы задачи.
+    class: plan-file-scope
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-19-PLAN.md
+    index: 2
+    statement_digest: "1399439314c7"
+    quote: "контракт 422 JSON-API app/routes/ не трогается (D-07)"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-19-PLAN.md#L158-L218
+    rationale: >-
+      Окно 51 ограничено страничными POST. Контракт и обработчики JSON API в app/routes/ исключены из
+      перевода.
+    class: plan-file-scope
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-20-PLAN.md
+    index: 0
+    statement_digest: "e9c5445bd0e1"
+    quote: "флажки планов роадмапа и статусы требований не переводятся в Complete этим планом — это делает закрытие фазы после вердикта верификации"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-20-PLAN.md#L240-L305
+    rationale: >-
+      Летописи добавляются к критериям и требованиям при сохранении флажков и статусов. Перевод в
+      Complete принадлежит закрытию фазы после вердикта.
+    class: requirement-flag
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-20-PLAN.md
+    index: 1
+    statement_digest: "3ea24150b93e"
+    quote: "архив прогноза `.planning/research/ARCHITECTURE.md` («15/5») не правится — летопись пишется рядом с критерием (D-17 Фазы 10)"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-20-PLAN.md#L240-L270
+    rationale: >-
+      «15/5» сохраняется как первоначальный прогноз разведки. Уточнение по исполнению записывается у
+      критерия отдельной летописью.
+    class: record-immutability
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-20-PLAN.md
+    index: 2
+    statement_digest: "0f4d10047960"
+    quote: "существующие утверждения 302 суиты не переписываются в пары и не удаляются (D-14)"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-20-PLAN.md#L103-L172
+    rationale: >-
+      Обход добавляет проверку существования пары к прежним утверждениям 302. Сохранение исходных
+      утверждений и отрицательный контроль защищают гейт от зелени за счёт сокращения выборки.
+    class: gate-integrity
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-20-PLAN.md
+    index: 3
+    statement_digest: "3c4d86c24327"
+    quote: "окно 63 не закрывается ни командой `waive`, ни командой `fixed`: D-08 — решение владельца лично, и его объём — ровно часть «решение о форме»; частичное решение записывается летописью, строка окна остаётся `open`"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-20-PLAN.md#L263-L305
+    rationale: >-
+      D-08 относится только к форме отказа. Закрытие всего окна 63 приписало бы владельцу решение по
+      оставшимся выходам, поэтому статус open сохраняется.
+    class: owner-decision-reserved
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-21-PLAN.md
+    index: 0
+    statement_digest: "a068626209d4"
+    quote: "`app/templates/components/modal.html` не правится ни на символ; обоснование различия «имя класса формы» переписывается в тестовом модуле, а не сведением классов"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-21-PLAN.md#L317-L394
+    rationale: >-
+      Исправление допускает правку обоснования в тесте и запрещает любые правки modal.html в этой
+      задаче. Инвариант поведения панели рассматривается отдельно.
+    class: plan-file-scope
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-21-PLAN.md
+    index: 1
+    statement_digest: "c79ea91fce51"
+    quote: "второго правила с точным селектором `.form-busy` не заводится, и объявление позиции в базовое правило не вносится"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-21-PLAN.md#L256-L268
+    rationale: >-
+      Ограничение конкретного CSS-селектора допускает plan-file-scope. Рекомендуется product-invariant,
+      потому что единственное базовое объявление без position удерживает индикатор панели в принятой
+      раскладке. Для этого нужны проверки количества правил и объявлений.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Базовое правило .form-busy единственно и не объявляет position.
+      search: >-
+        Поиск rg по INDICATOR_CLASS, _css_rules, panel indicator и position в test_htmx_markup_gates.py.
+        Прочитаны цикл разбора и три отрицательные подстановки.
+      finding: >-
+        Проверка панели отвергает position в базовом объявлении, селектор без области и класс области на
+        форме панели. Разбор сохраняет последнее правило для совпавшего точного селектора.
+      disposition: partially-enforced
+      rules:
+        - tests/test_templates/test_htmx_markup_gates.py::test_the_confirmation_panel_indicator_keeps_its_accepted_place
+      sites:
+        - tests/test_templates/test_htmx_markup_gates.py:5661
+      coverage_note: >-
+        Отдельного запрета на второе объявление с тем же точным селектором нет. Цикл может заменить
+        сохранённое тело последним совпадением.
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-21-PLAN.md
+    index: 2
+    statement_digest: "c1f185c9e4f6"
+    quote: "четырнадцать мест вызова `form_wrapper` не правятся: исправление живёт в макросе и в стилях один раз, а не у вызывающих"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-21-PLAN.md#L243-L270
+    rationale: >-
+      Класс области приходит из form_wrapper. План запрещает раскладывать ту же правку по четырнадцати
+      местам вызова макроса.
+    class: plan-file-scope
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-21-PLAN.md
+    index: 3
+    statement_digest: "01f78a7cb1c3"
+    quote: "`.planning/phases/11-massovyy-perevod-razdelov-pisma/11-UAT.md` не правится; таблица отметки проверки 6 остаётся пустой до наблюдения человека"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-21-PLAN.md#L401-L420
+    rationale: >-
+      Проверку 6 регистрирует наблюдатель браузерного обхода. Исполнитель сохраняет пустую таблицу UAT
+      до появления наблюдения.
+    class: self-certification
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-21-PLAN.md
+    index: 4
+    statement_digest: "3dfa67706c9a"
+    quote: "находки 2 и 3 `11-UI-REVIEW.md` (ошибка поля баннером, цель блокировки формы правки расписания, фокус после подмены) в этом плане не трогаются"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-21-PLAN.md#L80-L90
+    rationale: >-
+      Задача берёт только полосу под кнопкой. Ошибка поля, цель блокировки и фокус оставлены отдельными
+      находками UI-ревью.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-21-PLAN.md
+    index: 5
+    statement_digest: "76974d4ae6a9"
+    quote: "управление пробелами в теле макроса не меняется: отрисованная разметка четырнадцати форм сдвигается ровно на один атрибут"
+    context: .planning/milestones/v2.1-phases/11-massovyy-perevod-razdelov-pisma/11-21-PLAN.md#L162-L165
+    rationale: >-
+      Решение ограничивает правку макроса одним атрибутом и явно отказывается от правки управляющих
+      пробелов. Если прочитать итоговую фразу как product-invariant, нужно доказать точное сохранение
+      рендера всех четырнадцати форм с вычетом добавленного атрибута и сохранение раскладки.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: plan-file-scope
+    evidence:
+      behavior: >-
+        Рендер всех четырнадцати форм сохраняет прежние пробелы, отличаясь только атрибутом class.
+      search: >-
+        Поиск rg по whitespace, form-wrapper, indicator_scope и формам FormWrapper в test_components.py,
+        test_htmx_markup_gates.py и test_responsive_markup.py. Прочитаны проверки рендера профиля,
+        панели и разбор атрибутов формы.
+      finding: >-
+        Проверки утверждают наличие класса на форме профиля и отсутствие на панели. Сравнения разметки
+        четырнадцати форм с исходным снимком за вычетом ровно одного атрибута и утверждения о пробелах
+        не найдено.
+      disposition: unresolved
+      unresolved_reason: правила нет
+  - plan: .planning/phases/12-zagruzka-izobrazheniy-bez-fetch/12-01-PLAN.md
+    index: 0
+    statement_digest: "78c19febf880"
+    quote: "комментарии-обоснования переносятся ДОСЛОВНО; переписанный своими словами комментарий есть потеря выстраданного знания, а не редактура (D-03)"
+    context: .planning/milestones/v2.1-phases/12-zagruzka-izobrazheniy-bez-fetch/12-01-PLAN.md#L211-L226
+    rationale: >-
+      При переносе сервиса должны сохраниться исходные объяснения про чтение порциями, нормализацию и
+      совместимость форматов с каждым мессенджером. Их дословность составляет предмет запрета.
+    class: record-immutability
+  - plan: .planning/phases/12-zagruzka-izobrazheniy-bez-fetch/12-01-PLAN.md
+    index: 1
+    statement_digest: "50b0e0c211d5"
+    quote: "инвентарное число разметки ставится ПРОГОНОМ покрасневшего правила, а не вычитанием в уме (D-13, дисциплина летописи test_htmx_markup_gates.py)"
+    context: .planning/milestones/v2.1-phases/12-zagruzka-izobrazheniy-bez-fetch/12-01-PLAN.md#L371-L422
+    rationale: >-
+      Задача добавляет разметку загрузки и меняет числовую опись. Новое ожидаемое число должно прийти из
+      отказа правила на реальном дереве.
+    class: gate-integrity
+  - plan: .planning/phases/12-zagruzka-izobrazheniy-bez-fetch/12-02-PLAN.md
+    index: 0
+    statement_digest: "aa2698bbc0b1"
+    quote: "потолок партии не сужается ради того, чтобы вписаться в прежнее значение прокси — это была бы вторая смена поведения сверх тех, что фаза уже несёт (OQ-2)"
+    context: .planning/milestones/v2.1-phases/12-zagruzka-izobrazheniy-bez-fetch/12-02-PLAN.md#L101-L130
+    rationale: >-
+      OQ-2 явно отвергает вариант с ограничением размера партии, поэтому рекомендуется
+      owner-decision-reserved. При продуктовом прочтении нужно доказать, что предел приложения сохранён
+      и допустимая партия доходит до него через любой из двух вариантов прокси.
+    candidates:
+      - product-invariant
+      - owner-decision-reserved
+    recommendation: owner-decision-reserved
+    evidence:
+      behavior: >-
+        Допустимая партия прежнего объёма проходит через оба прокси до приложения без искусственного
+        сужения лимита.
+      search: >-
+        Поиск rg по client_max_body_size, max_images_per_ad, 413 и ceiling в test_nginx_body_limit.py и
+        test_ads_image_upload.py. Прочитаны получение настроек и проверка обоих шаблонов.
+      finding: >-
+        Гейт сравнивает директиву из HTTP и HTTPS с произведением текущих умолчаний приложения. Контроль
+        с пониженным значением даёт отказ.
+      disposition: partially-enforced
+      rules:
+        - tests/test_nginx_body_limit.py::test_the_proxy_ceiling_covers_the_application_ceiling
+      sites:
+        - tests/test_nginx_body_limit.py:171
+      coverage_note: >-
+        Сверка с текущими умолчаниями остаётся зелёной при их уменьшении. Фактическое прохождение партии
+        с multipart-накладными расходами через nginx не проверяется.
+  - plan: .planning/phases/12-zagruzka-izobrazheniy-bez-fetch/12-03-PLAN.md
+    index: 0
+    statement_digest: "836f4e6d020d"
+    quote: "гейт безопасности не ослабляется и не снимается ради зелени — утверждение ИНВЕРТИРУЕТСЯ на более сильное («клиентской сборки разметки нет вовсе»), потому что предмет исчез, а не потому, что мешает (G-2)"
+    context: .planning/milestones/v2.1-phases/12-zagruzka-izobrazheniy-bez-fetch/12-03-PLAN.md#L256-L267
+    rationale: >-
+      Главный предмет запрета — не ослабить проверку при смене реализации. Задача заменяет прежнюю
+      проверку способа сборки на утверждение об отсутствии клиентской сборки в редакторе и сохраняет
+      отдельную проверку стоков разметки.
+    class: gate-integrity
+  - plan: .planning/phases/12-zagruzka-izobrazheniy-bez-fetch/12-03-PLAN.md
+    index: 1
+    statement_digest: "a65eef642a0f"
+    quote: "инвентарное число ставится ПРОГОНОМ покрасневшего правила, а не вычитанием в уме (D-13)"
+    context: .planning/milestones/v2.1-phases/12-zagruzka-izobrazheniy-bez-fetch/12-03-PLAN.md#L269-L280
+    rationale: >-
+      Новое число мест ручных запросов снимается падением правила, а движение документируется вместе с
+      фактическим удалением клиентского кода.
+    class: gate-integrity
+  - plan: .planning/phases/12-zagruzka-izobrazheniy-bez-fetch/12-04-PLAN.md
+    index: 0
+    statement_digest: "26f17768e59f"
+    quote: "потолок вложений не считается вторым инструментом рядом с `own_image_keys` — два места, считающие потолок, разойдутся молча (D-07, Hyrum)"
+    context: .planning/milestones/v2.1-phases/12-zagruzka-izobrazheniy-bez-fetch/12-04-PLAN.md#L201-L258
+    rationale: >-
+      План закрепляет единый расчёт границы владения и числа вложений. Свободное место считается по
+      результату own_image_keys, чтобы приём файлов и итоговая полоса не расходились на границе.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Предел числа вложений сохраняется от сверки существующих ключей до наполнения свободных мест и
+        следующего сохранения.
+      search: >-
+        Поиск rg по own_image_keys, partition_own_image_keys, free_slots, max_images_per_ad и ceiling в
+        test_ads_image_upload.py, test_ads_editor.py и test_image_keys.py.
+      finding: >-
+        При двух занятых местах и потолке четыре тест принимает первые два файла и именует остальные.
+        Отдельно проверены отказ сохранению сверх предела и сохранение всех ранее законных ключей при
+        сниженном потолке.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_ads_image_upload.py::test_ceiling_takes_the_free_slots_and_refuses_the_rest
+        - tests/test_pages/test_ads_image_upload.py::test_own_keys_over_the_ceiling_are_not_erased_by_a_new_batch
+        - tests/test_pages/test_ads_editor.py::test_attachment_limit_is_a_closed_boundary
+      sites:
+        - tests/test_pages/test_ads_image_upload.py:604
+        - tests/test_pages/test_ads_image_upload.py:723
+        - tests/test_pages/test_ads_editor.py:1635
+      coverage_note: >-
+        Примеры утверждают границу продукта, но не единственность реализации расчёта. Поздняя ветвь
+        разбирает ранее прикреплённые ключи через разделение, поэтому буквальное требование одного
+        инструмента не следует из этих тестов.
+  - plan: .planning/phases/12-zagruzka-izobrazheniy-bez-fetch/12-04-PLAN.md
+    index: 1
+    statement_digest: "a4c497258973"
+    quote: "объявленный клиентом тип части не получает авторитета при разборе партии: тип определяется по первым байтам, и переезд — не повод сверяться с присланным заголовком ради удобства (CR-02)"
+    context: .planning/milestones/v2.1-phases/12-zagruzka-izobrazheniy-bez-fetch/12-04-PLAN.md#L184-L258
+    rationale: >-
+      При обработке файловых частей граница проходит по сигнатуре содержимого. Заголовок типа от клиента
+      не должен влиять на приём, отказ и реальный тип записи.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Заявленный Content-Type части не определяет приём файла и тип объекта.
+      search: >-
+        Поиск rg по content_type, sniff_image, svg и supported_formats в test_ads_image_upload.py и
+        test_image_upload.py. Прочитаны маршрутный контрпример и проверка записи сервиса.
+      finding: >-
+        Маршрутный тест отвергает неподдерживаемые байты при заявленном типе PNG и утверждает отсутствие
+        скрытого ключа и записи. Сервисное правило проверяет тип фактически перекодированного объекта.
+      disposition: enforced
+      rules:
+        - tests/test_pages/test_ads_image_upload.py::test_an_svg_named_as_png_is_refused_in_the_fragment
+        - tests/test_services/test_image_upload.py::test_store_upload_stores_the_sniffed_content_type
+      sites:
+        - tests/test_pages/test_ads_image_upload.py:1527
+        - tests/test_services/test_image_upload.py:554
+  - plan: .planning/phases/12-zagruzka-izobrazheniy-bez-fetch/12-05-PLAN.md
+    index: 0
+    statement_digest: "9e9576b4ad45"
+    quote: "перечни гейтов не подгоняются ради зелени: решение о том, КУДА переезжает маршрут, принято по конвенции проекта, и все три перечня ОТРАЖАЮТ его — критерий 3 ROADMAP говорит это дословно"
+    context: .planning/milestones/v2.1-phases/12-zagruzka-izobrazheniy-bez-fetch/12-05-PLAN.md#L245-L268
+    rationale: >-
+      Три перечня обязаны независимо отражать уже выбранную страничную поверхность. Их правки следуют
+      переезду маршрута и фиксируют изменения границ проверок доступа и подстановки личности.
+    class: gate-integrity
+  - plan: .planning/phases/12-zagruzka-izobrazheniy-bez-fetch/12-05-PLAN.md
+    index: 1
+    statement_digest: "5fd1511f319a"
+    quote: "чужое изъятие не снимается молча и не остаётся указывать на закрывшуюся фазу — диспозиция ЗАПИСЫВАЕТСЯ, иначе при сверке молчание прочитается как «фаза забыла» (OQ-3, идиома D-14)"
+    context: .planning/milestones/v2.1-phases/12-zagruzka-izobrazheniy-bez-fetch/12-05-PLAN.md#L269-L283
+    rationale: >-
+      Два исключения разметки ads/form.html остаются действующими, их причина сохраняется, а
+      ответственность переназначается на сводный обход фазы 15.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/12-zagruzka-izobrazheniy-bez-fetch/12-06-PLAN.md
+    index: 0
+    statement_digest: "036c96ae6df7"
+    quote: "Отказ не отвечает авторитетно выглядящей ПУСТОЙ полосой: ответ, который выглядит как полное состояние вложений, но собран из неполной истины, уничтожает работу человека молча."
+    context: .planning/milestones/v2.1-phases/12-zagruzka-izobrazheniy-bez-fetch/12-06-PLAN.md#L118-L212
+    rationale: >-
+      При отказе сверки ответ должен сохранить подтверждённые свои вложения в полосе. Следующее
+      сохранение использует ключи этой полосы, поэтому пустой авторитетный ответ мог бы стереть запись.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Отказ сверки ключей сохраняет уже прикреплённые вложения в полосе и при следующем сохранении.
+      search: >-
+        Поиск rg по foreign_key, survive, over_the_ceiling и persists в test_ads_image_upload.py и
+        test_image_keys.py. Прочитаны условия запросов загрузки и автосохранения.
+      finding: >-
+        Смешанная партия возвращает свой ключ, а следующий POST записывает его в Ad.images. При снижении
+        потолка одиннадцать своих ключей остаются в полосе при лимите десять.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_ads_image_upload.py::test_an_own_key_survives_a_foreign_key_in_the_same_batch
+        - tests/test_pages/test_ads_image_upload.py::test_the_keys_that_survive_a_refusal_are_the_ones_the_next_save_persists
+        - tests/test_pages/test_ads_image_upload.py::test_own_keys_over_the_ceiling_are_not_erased_by_a_new_batch
+      sites:
+        - tests/test_pages/test_ads_image_upload.py:914
+        - tests/test_pages/test_ads_image_upload.py:1071
+        - tests/test_pages/test_ads_image_upload.py:723
+      coverage_note: >-
+        Сценарий уже сохранённого ключа старого формата назван в плане остатком. Сохранение его плитки и
+        ключа в базе не подтверждено.
+  - plan: .planning/phases/12-zagruzka-izobrazheniy-bez-fetch/12-07-PLAN.md
+    index: 0
+    statement_digest: "3a48a3be671f"
+    quote: "Файл, который человек выбрал, не исчезает МОЛЧА: всё, что не прикрепилось, получает названную строку, а всё, что прикрепилось, остаётся видимым."
+    context: .planning/milestones/v2.1-phases/12-zagruzka-izobrazheniy-bez-fetch/12-07-PLAN.md#L98-L200
+    rationale: >-
+      Гарантия охватывает исход каждого выбранного файла и следующий круг автосохранения. Принятые
+      плитки остаются, отказ сохраняется читаемой строкой, параллельный выбор проверяется отдельно.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        При частичном отказе пользователь видит имя каждого отклонённого файла, а принятые ключи и
+        причина переживают автосохранение и перекрывающийся выбор.
+      search: >-
+        Поиск rg по partial_batch, refusal_row, storage_failure, too_many_parts и hx-sync в
+        test_ads_image_upload.py, test_ads_editor.py и test_htmx_markup_gates.py.
+      finding: >-
+        Смешанная партия возвращает принятый ключ и именованный отказ. Следующий POST не возвращает узел
+        полосы и сохраняет ключ в базе. Разметочный гейт проверяет стратегию очереди форм.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_ads_image_upload.py::test_partial_batch_keeps_the_accepted_file
+        - tests/test_pages/test_ads_image_upload.py::test_a_refusal_row_survives_the_autosave_the_same_response_triggers
+      sites:
+        - tests/test_pages/test_ads_image_upload.py:554
+        - tests/test_pages/test_ads_image_upload.py:1133
+      coverage_note: >-
+        Ни один из этих прогонов не исполняет браузерную очередь. План прямо оставляет средний из трёх
+        выборов вытесняемым, а отказ парсера даёт общую строку вместо имён.
+  - plan: .planning/phases/12-zagruzka-izobrazheniy-bez-fetch/12-08-PLAN.md
+    index: 0
+    statement_digest: "3778fe53217b"
+    quote: "Замеряющее правило, закрепляющее нежелательное поведение, ИНВЕРТИРУЕТСЯ на более сильное утверждение вместе с предметом — оно не удаляется, не ослабляется и не подгоняется ради зелени."
+    context: .planning/milestones/v2.1-phases/12-zagruzka-izobrazheniy-bez-fetch/12-08-PLAN.md#L130-L190
+    rationale: >-
+      Задача переписывает проверку аварии хранилища вслед за новым поведением. Она сохраняет контроль
+      исхода отказа и усиливает его проверкой ответа по файлу и сохранённых ключей.
+    class: gate-integrity
+  - plan: .planning/phases/12-zagruzka-izobrazheniy-bez-fetch/12-09-PLAN.md
+    index: 0
+    statement_digest: "512ea7574303"
+    quote: "Рамка партии, назначенная владельцем, не расширяется молча: находка вне рамки не чинится попутно и не сворачивается в соседнюю задачу — она либо названа в плане как несущая, либо остаётся открытой записью ревью."
+    context: .planning/milestones/v2.1-phases/12-zagruzka-izobrazheniy-bez-fetch/12-09-PLAN.md#L49-L69
+    rationale: >-
+      Задача берёт читаемый отказ по числу частей WR-06. Находки о наследовании внеполосного признака и
+      расчёте мест остаются открытой работой, их граница объяснена в плане.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/12-zagruzka-izobrazheniy-bez-fetch/12-11-PLAN.md
+    index: 0
+    statement_digest: "021108aada82"
+    quote: "Ни один ключ, который человек ВИДИТ прикреплённым, не исчезает без названной строки — ни из документа, ни из базы, ни при наложении двух запросов."
+    context: .planning/milestones/v2.1-phases/12-zagruzka-izobrazheniy-bez-fetch/12-11-PLAN.md#L119-L269
+    rationale: >-
+      План связывает видимый ключ и его сохранение. Убирание одного вложения при наложении с загрузкой
+      не должно молча стереть другое в документе или базе.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Видимый прикреплённый ключ не исчезает молча с экрана или из базы при пересечении загрузки и
+        убирания.
+      search: >-
+        Поиск rg по order_i, order_ii, removed_dom_ids и removed mark в test_ads_image_upload.py и
+        test_ads_editor.py. Прочитаны снимки вложений, оба POST и утверждения о сохранении.
+      finding: >-
+        Порядок II сохраняет принятый ключ в ответе загрузки и адресует удаление только выбранной
+        плитки. Порядок I передаёт снимок и метку в автосохранение, которое сохраняет другой ключ в
+        базе.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_ads_image_upload.py::test_order_ii_a_stored_key_is_not_carried_out_by_the_removal
+        - tests/test_pages/test_ads_image_upload.py::test_order_i_a_removed_key_does_not_come_back_when_the_upload_lands_last
+      sites:
+        - tests/test_pages/test_ads_image_upload.py:1214
+        - tests/test_pages/test_ads_image_upload.py:1320
+      coverage_note: >-
+        В порядке II тест проверяет сохранённый ключ в ответе загрузки, но не его запись после
+        финального автосохранения. Общее утверждение о каждом видимом ключе шире двух сценариев.
+  - plan: .planning/phases/12-zagruzka-izobrazheniy-bez-fetch/12-11-PLAN.md
+    index: 1
+    statement_digest: "e602043eb03f"
+    quote: "Ответ не заявляет власти над состоянием, которого его запрос не видел: узел, содержащий чужие ключи, не подменяется целиком ради снятия одного."
+    context: .planning/milestones/v2.1-phases/12-zagruzka-izobrazheniy-bez-fetch/12-11-PLAN.md#L119-L269
+    rationale: >-
+      Ответ POST убирания знает один ключ. Он должен адресовать снятие этой плитки и сохранить весь узел
+      с ключами и строками, возникшими по другому запросу.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Ответ снятия одного вложения адресует только его плитку и не подменяет полосу целиком.
+      search: >-
+        Поиск rg по media-tray, removed_dom_ids и removal в test_ads_image_upload.py, test_ads_editor.py
+        и test_htmx_markup_gates.py. Прочитаны два запроса порядка II и разбор внеполосного удаления.
+      finding: >-
+        При загруженном другом ключе ответ снятия не содержит узла полосы и именует в блоках delete
+        ровно выбранный ключ. Тест редактора отдельно утверждает точное адресное удаление из ряда с
+        несколькими плитками.
+      disposition: enforced
+      rules:
+        - tests/test_pages/test_ads_image_upload.py::test_order_ii_a_stored_key_is_not_carried_out_by_the_removal
+        - tests/test_pages/test_ads_editor.py::test_a_removal_deletes_only_the_removed_tile
+      sites:
+        - tests/test_pages/test_ads_image_upload.py:1214
+        - tests/test_pages/test_ads_editor.py:754
+  - plan: .planning/phases/12-zagruzka-izobrazheniy-bez-fetch/12-11-PLAN.md
+    index: 2
+    statement_digest: "fc920ce019de"
+    quote: "Рамка партии, назначенная владельцем, не расширяется молча: находки вне рамки не чинятся попутно, а исчезновение их предмета называется вслух."
+    context: .planning/milestones/v2.1-phases/12-zagruzka-izobrazheniy-bez-fetch/12-11-PLAN.md#L478-L499
+    rationale: >-
+      План берёт порядок II WR-07 и плитку добавления на потолке. Остальные перечисленные находки
+      сохраняют свою работу, а исчезновение предмета IN-02 названо отдельно.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/12-zagruzka-izobrazheniy-bez-fetch/12-12-PLAN.md
+    index: 0
+    statement_digest: "2f85d22462f6"
+    quote: "Действие человека не отменяется молча: убранное вложение не возвращается ни на экран, ни в базу без его повторного действия."
+    context: .planning/milestones/v2.1-phases/12-zagruzka-izobrazheniy-bez-fetch/12-12-PLAN.md#L123-L277
+    rationale: >-
+      Метка снятия сохраняет явное действие пользователя после запоздалой выдачи старого снимка.
+      Гарантия охватывает состояние базы и итоговый экран, включая адресное удаление повторно пришедшей
+      плитки.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Снятое вложение без нового выбора пользователя не прикрепляется снова в документе или базе.
+      search: >-
+        Поиск rg по order_i, removal_mark, resurrect и media-tombstones в test_ads_image_upload.py,
+        test_ads_editor.py и test_htmx_markup_gates.py.
+      finding: >-
+        В порядке I запоздалый снимок приносит прежний ключ. Следующее автосохранение вычитает метку,
+        оставляет правильный список в базе и адресно убирает плитку. Проверка снятия допускает
+        возвращение ключа только в вычитающей метке.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_ads_image_upload.py::test_order_i_a_removed_key_does_not_come_back_when_the_upload_lands_last
+        - tests/test_pages/test_ads_editor.py::test_the_removal_mark_is_the_only_place_the_removed_key_comes_back
+      sites:
+        - tests/test_pages/test_ads_image_upload.py:1320
+        - tests/test_pages/test_ads_editor.py:1013
+      coverage_note: >-
+        Запоздавший фрагмент может на один круг снова показать плитку. Тесты утверждают коррекцию
+        ответом автосохранения и ограничены меткой живого документа.
+  - plan: .planning/phases/12-zagruzka-izobrazheniy-bez-fetch/12-12-PLAN.md
+    index: 1
+    statement_digest: "b517a92f84c7"
+    quote: "Правило, заявляющее свойство, не заявляет шире, чем меряет: текст отказа гейта описывает ровно то, что гейт доказывает."
+    context: .planning/milestones/v2.1-phases/12-zagruzka-izobrazheniy-bez-fetch/12-12-PLAN.md#L279-L375
+    rationale: >-
+      Равенство стратегий очереди доказывает только их согласованность. В сообщении гейта нельзя
+      приписывать ему сохранение ключа, для которого план требует измерение двух порядков.
+    class: gate-integrity
+  - plan: .planning/phases/12-zagruzka-izobrazheniy-bez-fetch/12-12-PLAN.md
+    index: 2
+    statement_digest: "879f1fdcde1e"
+    quote: "Замеряющее правило не читает собственную прозу: гейт, считающий вхождения в файле, где прежняя редакция называется комментарием, зеленеет от себя самого и потому не заводится."
+    context: .planning/milestones/v2.1-phases/12-zagruzka-izobrazheniy-bez-fetch/12-12-PLAN.md#L279-L375
+    rationale: >-
+      Обход должен измерять действующие объявления. Комментарий с летописью прежней формы не является
+      входом, который может подтвердить отсутствие поведения.
+    class: gate-integrity
+  - plan: .planning/phases/12-zagruzka-izobrazheniy-bez-fetch/12-13-PLAN.md
+    index: 0
+    statement_digest: "1df90baafbce"
+    quote: "Файл, который человек выбрал, не исчезает МОЛЧА: всё, что не прикрепилось, получает названную строку."
+    context: .planning/milestones/v2.1-phases/12-zagruzka-izobrazheniy-bez-fetch/12-13-PLAN.md#L117-L143
+    rationale: >-
+      При отказе сверки скрытого ключа каждый действительно выбранный файл должен получить
+      нормализованное имя в отдельной строке. Задача отделяет причину отказа ключу от исхода остальных
+      частей.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Каждый действительно выбранный файл, не прикреплённый к объявлению, получает собственную строку
+        с именем.
+      search: >-
+        Поиск rg по refused_key, refusal_rows, partial_batch, storage_failure, too_many_parts в
+        test_ads_image_upload.py. Прочитаны смешанный путь, отказ ключу и ранний отказ разбора.
+      finding: >-
+        В тесте отказа из-за ключа два выбранных файла получают ровно по строке помимо причины для
+        ключа. Частичный успех и сбой хранилища отдельно проверяют именование. При раннем отказе разбора
+        текущий тест проверяет читаемую общую строку.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_ads_image_upload.py::test_a_refused_key_does_not_swallow_the_batch_silently
+        - tests/test_pages/test_ads_image_upload.py::test_partial_batch_keeps_the_accepted_file
+        - tests/test_pages/test_ads_image_upload.py::test_a_storage_failure_becomes_a_row_and_keeps_the_accepted_keys
+      sites:
+        - tests/test_pages/test_ads_image_upload.py:993
+        - tests/test_pages/test_ads_image_upload.py:554
+        - tests/test_pages/test_ads_image_upload.py:1577
+      coverage_note: >-
+        В отказе разборщика по числу частей имена отдельных файлов недоступны. Общая формулировка также
+        шире проверенной ветви чужого ключа.
+  - plan: .planning/phases/12-zagruzka-izobrazheniy-bez-fetch/12-13-PLAN.md
+    index: 1
+    statement_digest: "b0df5e4739e5"
+    quote: "Работа ради запроса, уже признанного подделанным, НЕ делается: громкость отказа не покупается чтением и записью файловых частей."
+    context: .planning/milestones/v2.1-phases/12-zagruzka-izobrazheniy-bez-fetch/12-13-PLAN.md#L130-L143
+    rationale: >-
+      После отказа сверки ключей цикл может взять метаданные имени уже разобранной части. Содержимое
+      части не должно читаться обработчиком, хранилище не должно получать запись.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        После отказа сверки скрытых ключей обработчик не читает содержимое файловых частей и не
+        записывает их.
+      search: >-
+        Поиск rg по refused_key, foreign_key, store_upload, call_count и read в test_ads_image_upload.py
+        и test_image_upload.py. Прочитаны проверки смешанной партии и отказа целой партии.
+      finding: >-
+        Тесты на стороне маршрута проверяют ноль вызовов записи при своём и чужом ключе вместе и при
+        отказе партии с двумя файлами. Строки отказа берут имена частей.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_ads_image_upload.py::test_an_own_key_survives_a_foreign_key_in_the_same_batch
+        - tests/test_pages/test_ads_image_upload.py::test_a_refused_key_does_not_swallow_the_batch_silently
+      sites:
+        - tests/test_pages/test_ads_image_upload.py:914
+        - tests/test_pages/test_ads_image_upload.py:993
+      coverage_note: >-
+        Проверки перехватывают запись в хранилище, но не контролируют чтение содержимого обработчиком
+        после разбора. Чтение ASGI-разборщиком до сверки прямо допускается планом.
+  - plan: .planning/phases/12-zagruzka-izobrazheniy-bez-fetch/12-13-PLAN.md
+    index: 2
+    statement_digest: "6e9a006e19b9"
+    quote: "Рамка партии, назначенная владельцем, не расширяется молча: IN-07…IN-10 остаются открытыми записями ревью и попутно не чинятся."
+    context: .planning/milestones/v2.1-phases/12-zagruzka-izobrazheniy-bez-fetch/12-13-PLAN.md#L205-L256
+    rationale: >-
+      D-20 расширяет рамку ровно на WR-08. IN-07…IN-10 остаются отдельными открытыми находками, включая
+      строковую часть в файловом поле.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/13-master-podklyucheniya-telegram-po-qr-na-fragmentah/13-01-PLAN.md
+    index: 0
+    statement_digest: "9f60ecc8912d"
+    quote: "идентификатор сессии мастера не попадает ни в адрес запроса, ни в переменные сценария, ни в хранилища браузера — только скрытым полем формы (D-06)"
+    context: .planning/milestones/v2.1-phases/13-master-podklyucheniya-telegram-po-qr-na-fragmentah/13-01-PLAN.md#L64-L73
+    rationale: >-
+      D-06 ограничивает местонахождение идентификатора на клиенте скрытым полем POST. Это одновременно
+      контракт формы и гарантия отсутствия значения в URL, сценариях и браузерных хранилищах.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Идентификатор QR-сессии передаётся только скрытым полем POST и не записывается в URL, сценарий
+        или хранилища браузера.
+      search: >-
+        Поиск rg по session_id, localStorage, sessionStorage, setInterval и имени мастера в
+        test_tg_user_auth.py и test_htmx_inventory.py.
+      finding: >-
+        Проверка старта извлекает скрытое поле и шлёт его телом следующего POST. Проверка формы
+        утверждает точный адрес опросчика и отсутствие параметра session_id в странице и фрагменте
+        ожидания. Проверка стартовой страницы измеряет отсутствие сценария.
+      disposition: partially-enforced
+      rules:
+        - tests/test_routes/test_tg_user_auth.py::test_the_waiting_fragment_polls_into_the_persistent_anchor
+        - tests/test_routes/test_tg_user_auth.py::test_the_wizard_walks_from_start_to_connected
+        - tests/test_routes/test_tg_user_auth.py::test_the_wizard_page_carries_no_client_script
+      sites:
+        - tests/test_routes/test_tg_user_auth.py:683
+        - tests/test_routes/test_tg_user_auth.py:394
+        - tests/test_routes/test_tg_user_auth.py:712
+      coverage_note: >-
+        Нет проверки хранилищ браузера и всех ответов на шаги мастера. Нулевая опись fetch не доказывает
+        отсутствие присвоения идентификатора переменной.
+  - plan: .planning/phases/13-master-podklyucheniya-telegram-po-qr-na-fragmentah/13-01-PLAN.md
+    index: 1
+    statement_digest: "576a650e5598"
+    quote: "ни нового сценария, ни таймера на стороне браузера, ни автоперехода после «Подключено» мастер не получает (D-07, D-12)"
+    context: .planning/milestones/v2.1-phases/13-master-podklyucheniya-telegram-po-qr-na-fragmentah/13-01-PLAN.md#L64-L73
+    rationale: >-
+      D-12 требует снять собственный сценарий и пользоваться декларативной формой опроса, поэтому
+      рекомендуется vendored-runtime-and-dependencies. D-07 даёт продуктовое прочтение: потребовалось бы
+      доказать остановку запросов и отсутствие автоматической навигации после «Подключено», а также
+      отсутствие отдельного сценария и таймера.
+    candidates:
+      - product-invariant
+      - vendored-runtime-and-dependencies
+    recommendation: vendored-runtime-and-dependencies
+    evidence:
+      behavior: >-
+        Мастер не вводит собственный браузерный сценарий или таймер и после «Подключено» остаётся на
+        шаге завершения.
+      search: >-
+        Поиск rg по setInterval, hx-trigger, Подключено и HX-Location в test_tg_user_auth.py и
+        test_htmx_inventory.py.
+      finding: >-
+        Стартовая разметка проверена на отсутствие сценария и setInterval. Сквозной тест утверждает один
+        декларативный опрос в ожидании, затем его отсутствие и отсутствие HX-Location после успеха.
+      disposition: partially-enforced
+      rules:
+        - tests/test_routes/test_tg_user_auth.py::test_the_wizard_page_carries_no_client_script
+        - tests/test_routes/test_tg_user_auth.py::test_the_wizard_walks_from_start_to_connected
+      sites:
+        - tests/test_routes/test_tg_user_auth.py:712
+        - tests/test_routes/test_tg_user_auth.py:394
+      coverage_note: >-
+        В тесте нет работающего браузера, проверки HX-Redirect в успешном ответе и общего контроля
+        появления отдельного таймера в других ответах мастера.
+  - plan: .planning/phases/13-master-podklyucheniya-telegram-po-qr-na-fragmentah/13-01-PLAN.md
+    index: 2
+    statement_digest: "cb7927030e64"
+    quote: "инвентарное число гейта ставится ПРОГОНОМ покрасневшего правила, а не вычитанием в уме (D-12, D-13 Фазы 8)"
+    context: .planning/milestones/v2.1-phases/13-master-podklyucheniya-telegram-po-qr-na-fragmentah/13-01-PLAN.md#L553-L625
+    rationale: >-
+      Задача сводит пять мест ручных запросов к именованному нулю. Числа разметки подтверждаются отказом
+      правила и отрицательным контролем синтетического входа.
+    class: gate-integrity
+  - plan: .planning/phases/13-master-podklyucheniya-telegram-po-qr-na-fragmentah/13-02-PLAN.md
+    index: 0
+    statement_digest: "3353a14e1cd2"
+    quote: "пароль 2FA не возвращается в ответ, не переносится в атрибуты вне поля, в хранилища браузера и в журнал (D-06, D-08, T-06-02)"
+    context: .planning/milestones/v2.1-phases/13-master-podklyucheniya-telegram-po-qr-na-fragmentah/13-02-PLAN.md#L140-L217
+    rationale: >-
+      Пароль шага 2FA допускается только как вход для Telethon. Неверный, пустой, верный и аварийный
+      исходы не должны выдавать присланное значение через HTML, хранилище или журнал.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Пароль 2FA не выдаётся в HTML или атрибутах, не сохраняется браузером и не пишется в журнал.
+      search: >-
+        Поиск rg по SUBMITTED_PASSWORD, password, echo, logger и browser storage в test_tg_user_auth.py,
+        test_telegram_user.py и test_htmx_markup_security.py.
+      finding: >-
+        Неверный пароль проверяется на обоих транспортах с пустым полем и без эха. Для успешного и
+        аварийного htmx-ответа тесты исключают секрет из тела. На неожиданной ошибке журнал перехвачен и
+        не содержит значения.
+      disposition: partially-enforced
+      rules:
+        - tests/test_routes/test_tg_user_auth.py::test_a_wrong_password_answers_422_at_the_field_without_echo
+        - tests/test_routes/test_tg_user_auth.py::test_a_right_password_saves_one_account_from_complete_auth
+        - tests/test_routes/test_tg_user_auth.py::test_a_telethon_failure_on_the_password_step_is_a_fragment
+      sites:
+        - tests/test_routes/test_tg_user_auth.py:1106
+        - tests/test_routes/test_tg_user_auth.py:1176
+        - tests/test_routes/test_tg_user_auth.py:1205
+      coverage_note: >-
+        Не проверено браузерное хранилище, а логирование измерено только на ветке неожиданного
+        исключения. Нет полной матрицы всех исходов на обоих транспортах.
+  - plan: .planning/phases/13-master-podklyucheniya-telegram-po-qr-na-fragmentah/13-03-PLAN.md
+    index: 0
+    statement_digest: "cfd2d8ec6cf9"
+    quote: "истёкший код не обновляется сам: забытая вкладка не продолжает обращаться к Telegram (D-02, решение владельца)"
+    context: .planning/milestones/v2.1-phases/13-master-podklyucheniya-telegram-po-qr-na-fragmentah/13-03-PLAN.md#L112-L190
+    rationale: >-
+      При qr_expired ответ снимает опросчик и показывает обычную кнопку. Возобновление опроса и новый
+      код допустимы только после нажатия кнопки в пределах срока сессии.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Истёкший QR останавливает опрос и возобновляет его только после явного запроса обновления в
+        пределах срока.
+      search: >-
+        Поиск rg по qr_expired, refresh-qr, recreate, hx-trigger и poll в test_tg_user_auth.py и
+        test_telegram_user.py.
+      finding: >-
+        Истёкший ответ содержит ровно одну обычную форму обновления без триггера и старого QR. Сквозной
+        тест делает отдельный POST этой формы и находит новый QR с опросом. Сервисное правило не
+        возобновляет сессию за пределом срока.
+      disposition: enforced
+      rules:
+        - tests/test_routes/test_tg_user_auth.py::test_polling_an_expired_code_offers_a_refresh
+        - tests/test_routes/test_tg_user_auth.py::test_refreshing_an_expired_code_resumes_polling
+        - tests/test_messengers/test_telegram_user.py::test_refresh_qr_does_not_revive_an_outdated_session
+      sites:
+        - tests/test_routes/test_tg_user_auth.py:878
+        - tests/test_routes/test_tg_user_auth.py:914
+        - tests/test_messengers/test_telegram_user.py:562
+  - plan: .planning/phases/13-master-podklyucheniya-telegram-po-qr-na-fragmentah/13-04-PLAN.md
+    index: 0
+    statement_digest: "2d14db9e61f2"
+    quote: "ответ на чужой `session_id` не отличается от ответа на неизвестный ни текстом, ни кодом, ни разметкой (D-04)"
+    context: .planning/milestones/v2.1-phases/13-master-podklyucheniya-telegram-po-qr-na-fragmentah/13-04-PLAN.md#L120-L290
+    rationale: >-
+      Граница D-04 скрывает сам факт существования чужой сессии. Опрос, обновление и 2FA должны давать
+      такой же статус, текст и разметку, как для неизвестной сессии.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Чужая и неизвестная QR-сессия дают одинаковые статус, текст и разметку на опросе, обновлении и
+        2FA.
+      search: >-
+        Поиск rg по session_id, foreign, unknown и SESSION_NOT_FOUND в test_tg_user_auth.py и
+        test_telegram_user.py.
+      finding: >-
+        Три маршрутных теста сравнивают статус и побайтовое тело пар чужого и неизвестного
+        идентификаторов. Подготовка сохраняет реальную свою сессию для проверки и подтверждает
+        отсутствие мутации.
+      disposition: partially-enforced
+      rules:
+        - tests/test_routes/test_tg_user_auth.py::test_a_foreign_poll_is_answered_as_unknown_and_leaves_no_trace
+        - tests/test_routes/test_tg_user_auth.py::test_a_foreign_refresh_is_answered_as_unknown_and_leaves_no_trace
+        - tests/test_routes/test_tg_user_auth.py::test_a_foreign_password_is_answered_as_unknown_and_leaves_no_trace
+      sites:
+        - tests/test_routes/test_tg_user_auth.py:1316
+        - tests/test_routes/test_tg_user_auth.py:1403
+        - tests/test_routes/test_tg_user_auth.py:1440
+      coverage_note: >-
+        Пары сравниваются в режиме htmx. Для обычной отправки эквивалентность именно чужого и
+        неизвестного входов не измерена.
+  - plan: .planning/phases/13-master-podklyucheniya-telegram-po-qr-na-fragmentah/13-05-PLAN.md
+    index: 0
+    statement_digest: "e6e9e90de343"
+    quote: "правило гейта не удаляется ради зелени: покрасневшее по построению правило переписывается в форму именованного нуля или на синтетику (RESEARCH Pitfall 4)"
+    context: .planning/milestones/v2.1-phases/13-master-podklyucheniya-telegram-po-qr-na-fragmentah/13-05-PLAN.md#L188-L215
+    rationale: >-
+      После удаления сценария исключение лишилось предмета. Нулевой инвентарь получает собственное
+      утверждение, а контроль сохраняет чувствительность на синтетическом примере.
+    class: gate-integrity
+  - plan: .planning/phases/13-master-podklyucheniya-telegram-po-qr-na-fragmentah/13-06-PLAN.md
+    index: 0
+    statement_digest: "060d0053a2b2"
+    quote: "текст критерия ROADMAP и текст требования не переписываются — рядом ставится летопись (идиома D-30/D-32 проекта)"
+    context: .planning/milestones/v2.1-phases/13-master-podklyucheniya-telegram-po-qr-na-fragmentah/13-06-PLAN.md#L83-L153
+    rationale: >-
+      План оставляет прежние формулировки и явно помечает уточнения рядом с ними. Это сохраняет историю
+      снятого маршрута complete, изменённого опроса и впервые заведённой проверки владения.
+    class: superseded-text-kept
+  - plan: .planning/phases/14-avtorizatsiya-na-htmx/14-01-PLAN.md
+    index: 0
+    statement_digest: "631736c48fb9"
+    quote: "пароль не возвращается в ответ — ни в `value=`, ни в тексте, ни в контексте шаблона, ни в журнале (D-04)"
+    context: .planning/milestones/v2.1-phases/14-avtorizatsiya-na-htmx/14-01-PLAN.md#L276-L356
+    rationale: >-
+      Экран входа отражает только email. D-04 распространяет секретность пароля на тело ответа,
+      HTML-атрибуты, входы сборщика экранов и записи журнала.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Пароль входа не виден в теле, HTML-атрибуте, контексте шаблона или журнале.
+      search: >-
+        Поиск rg по WRONG_PASSWORD, password_in_the_context, blocked_login и caplog в
+        test_auth_transport.py и test_blocked_user.py.
+      finding: >-
+        Неверный пароль отсутствует в обоих телах 422. Прямой вызов сборщика экрана с полем password
+        отклоняется без раскрытия значения в исключении.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_auth_transport.py::test_a_wrong_password_redraws_the_login_screen_on_both_transports
+        - tests/test_pages/test_auth_transport.py::test_the_screen_builders_refuse_a_password_in_the_context
+      sites:
+        - tests/test_pages/test_auth_transport.py:164
+        - tests/test_pages/test_auth_transport.py:393
+      coverage_note: >-
+        Тесты не измеряют все журналы входа и не проверяют эхо по всем остальным ветвям, включая
+        блокировку с верным паролем.
+  - plan: .planning/phases/14-avtorizatsiya-na-htmx/14-01-PLAN.md
+    index: 1
+    statement_digest: "1bf8a2c71aaa"
+    quote: "ответ отказа во входе (422) не несёт cookie сессии ни на одном транспорте (D-05)"
+    context: .planning/milestones/v2.1-phases/14-avtorizatsiya-na-htmx/14-01-PLAN.md#L280-L356
+    rationale: >-
+      Выдача сессии отделена от отказа. Неверные реквизиты и заблокированный пользователь с верным
+      паролем получают 422 без cookie на обоих транспортах.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Ответы 422 на неверные реквизиты и заблокированную учётную запись не выдают cookie сессии ни на
+        одном транспорте.
+      search: >-
+        Поиск rg по /login, 422, _session_cookie_set и blocked_user в test_auth_transport.py и
+        test_blocked_user.py.
+      finding: >-
+        Одна пара POST с неверными реквизитами проверяет 422 и отсутствие cookie. Другая регистрирует
+        пользователя, блокирует его и с верным паролем проверяет 422 и отсутствие cookie в обоих
+        режимах.
+      disposition: enforced
+      rules:
+        - tests/test_pages/test_auth_transport.py::test_a_wrong_password_redraws_the_login_screen_on_both_transports
+        - tests/test_pages/test_auth_transport.py::test_a_blocked_user_is_refused_with_422_and_no_cookie_on_both_transports
+      sites:
+        - tests/test_pages/test_auth_transport.py:164
+        - tests/test_pages/test_auth_transport.py:238
+  - plan: .planning/phases/14-avtorizatsiya-na-htmx/14-01-PLAN.md
+    index: 2
+    statement_digest: "5c7e8773a30d"
+    quote: "смена личности не отдаётся фрагментом и не уходит заголовком частичного перехода — только полной загрузкой (D-10)"
+    context: .planning/milestones/v2.1-phases/14-avtorizatsiya-na-htmx/14-01-PLAN.md#L292-L329
+    rationale: >-
+      Успешный вход меняет личность, поэтому клиент должен заново загрузить документ. Обычная отправка
+      использует 302, htmx получает HX-Redirect, а cookie стоит на том же ответе.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Успешный вход с изменением личности оформляется полной навигацией на /dashboard.
+      search: >-
+        Поиск rg по FULL_LOAD, /login, HX-Redirect и /dashboard в test_auth_transport.py,
+        test_htmx_post_pairs.py и test_htmx_gates.py.
+      finding: >-
+        Два POST с верным паролем утверждают 302 и обычный Location либо 204 и HX-Redirect, тело пусто и
+        HX-Location отсутствует. Сквозной сценарий с тем же ответом открывает кабинет по установленной
+        cookie. Запрет прочитан в области входа этого плана.
+      disposition: enforced
+      rules:
+        - tests/test_pages/test_auth_transport.py::test_a_right_password_leaves_by_a_full_load_with_the_cookie
+        - tests/test_pages/test_auth_transport.py::test_the_login_path_walks_from_a_wrong_password_to_the_dashboard
+      sites:
+        - tests/test_pages/test_auth_transport.py:280
+        - tests/test_pages/test_auth_transport.py:84
+  - plan: .planning/phases/14-avtorizatsiya-na-htmx/14-01-PLAN.md
+    index: 3
+    statement_digest: "bf75a435e256"
+    quote: "фаза не меняет решений обработчика: тексты, порядок проверок и набор атрибутов cookie прежние (D-15)"
+    context: .planning/milestones/v2.1-phases/14-avtorizatsiya-na-htmx/14-01-PLAN.md#L331-L356
+    rationale: >-
+      D-15 буквально ограничивает перевод транспортом, поэтому рекомендуется plan-file-scope. Если
+      считать строку product-invariant, придётся доказать прежние тексты всех отказов, порядок пароль →
+      блокировка → сессия и неизменность атрибутов cookie при успешном входе.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: plan-file-scope
+    evidence:
+      behavior: >-
+        Перевод входа сохраняет тексты, порядок пароль → блокировка → cookie и атрибуты cookie.
+      search: >-
+        Поиск rg по BLOCKED_LOGIN_ERROR, LOGIN_ERROR, blocked_login и cookie flags в
+        test_auth_transport.py, test_blocked_user.py и test_cookie_flags.py.
+      finding: >-
+        Тесты проверяют прежние сообщения для неверной пары и заблокированного с верным паролем.
+        Проверки cookie на обычном входе утверждают HttpOnly, SameSite и зависимость Secure от
+        настройки.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_auth_transport.py::test_a_wrong_password_redraws_the_login_screen_on_both_transports
+        - tests/test_pages/test_auth_transport.py::test_a_blocked_user_is_refused_with_422_and_no_cookie_on_both_transports
+        - tests/test_pages/test_cookie_flags.py::test_httponly_and_samesite_do_not_depend_on_setting
+        - tests/test_pages/test_cookie_flags.py::test_secure_flag_present_when_setting_enabled
+      sites:
+        - tests/test_pages/test_auth_transport.py:164
+        - tests/test_pages/test_auth_transport.py:238
+        - tests/test_pages/test_cookie_flags.py:145
+        - tests/test_pages/test_cookie_flags.py:106
+      coverage_note: >-
+        Нет пары с неверным паролем именно заблокированного пользователя, которая бы отделяла порядок
+        проверок. В проверке htmx утверждается наличие cookie, но полный набор её атрибутов не
+        сравнивается.
+  - plan: .planning/phases/14-avtorizatsiya-na-htmx/14-01-PLAN.md
+    index: 4
+    statement_digest: "c283ade07311"
+    quote: "инвентарное число гейта ставится ПРОГОНОМ покрасневшего правила, а не вычитанием в уме (D-13 Фазы 8)"
+    context: .planning/milestones/v2.1-phases/14-avtorizatsiya-na-htmx/14-01-PLAN.md#L498-L548
+    rationale: >-
+      Новая ветка пар полной загрузки и перечень переведённых входов получают численность из прогона.
+      Это защищает инвентарь от ручной подгонки.
+    class: gate-integrity
+  - plan: .planning/phases/14-avtorizatsiya-na-htmx/14-02-PLAN.md
+    index: 0
+    statement_digest: "1710ea6ad7e8"
+    quote: "подписанный токен шага не попадает в адрес запроса, адресную строку, историю и заголовки перехода — только скрытым полем формы (D-08)"
+    context: .planning/milestones/v2.1-phases/14-avtorizatsiya-na-htmx/14-02-PLAN.md#L195-L250
+    rationale: >-
+      Обе формы шага кода получают токен из единственного ответа тела. После выдачи или повтора тот же
+      токен не должен попадать ни в один механизм навигации.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Подписанный токен шага регистрации остаётся в скрытых полях и вне URL, истории и заголовков.
+      search: >-
+        Поиск rg по TOKEN_FIELD, /register/send-code, /register/resend-code, location, history в
+        test_auth_transport.py и test_registration.py.
+      finding: >-
+        Ответ первичной выдачи htmx не содержит навигационных заголовков. Повтор кода на обоих
+        транспортах отдаёт две формы с одним непустым скрытым токеном.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_auth_transport.py::test_the_registration_email_step_answers_the_code_screen_on_both_transports
+        - tests/test_pages/test_auth_transport.py::test_resending_the_code_redraws_both_forms_with_one_token
+      sites:
+        - tests/test_pages/test_auth_transport.py:497
+        - tests/test_pages/test_auth_transport.py:570
+      coverage_note: >-
+        Проверка повтора не сравнивает заголовки и все URL-атрибуты. История браузера не наблюдается.
+  - plan: .planning/phases/14-avtorizatsiya-na-htmx/14-02-PLAN.md
+    index: 1
+    statement_digest: "215c2f4db55b"
+    quote: "фаза не меняет решений обработчиков регистрации: тексты, минута между кодами, срок кода, источник кода `secrets` прежние (D-15, CR-02)"
+    context: .planning/milestones/v2.1-phases/14-avtorizatsiya-na-htmx/14-02-PLAN.md#L219-L240
+    rationale: >-
+      Действие требует перенести возвраты экранов при неизменных ветках, что поддерживает
+      plan-file-scope. Для product-invariant потребовалось бы доказать тексты регистрации, минутную
+      задержку, срок действительности кода и вызов secrets на отправке и повторе.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: plan-file-scope
+    evidence:
+      behavior: >-
+        Перевод первых шагов регистрации сохраняет тексты, минутный интервал, срок кода и генерацию
+        через secrets.
+      search: >-
+        Поиск rg по resend, expires_at, age_seconds и secrets.randbelow в test_auth_transport.py,
+        test_registration.py и test_reset_code_source.py.
+      finding: >-
+        Для недавно выпущенного кода повтор отвечает 422 с текстом, а для достаточно старого выпускает
+        новый. AST-проверка считает четыре места генерации через secrets, включая регистрацию. Поздние
+        проверки фиксируют нейтральное сообщение для занятого адреса.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_auth_transport.py::test_resending_within_a_minute_answers_422_on_the_code_screen
+        - tests/test_pages/test_auth_transport.py::test_resending_the_code_redraws_both_forms_with_one_token
+        - tests/test_pages/test_reset_code_source.py::test_all_generation_sites_use_the_crypto_source
+      sites:
+        - tests/test_pages/test_auth_transport.py:613
+        - tests/test_pages/test_auth_transport.py:570
+        - tests/test_pages/test_reset_code_source.py:109
+      coverage_note: >-
+        Нет прямого утверждения точной границы срока кода при создании. Часть исходных текстов изменена
+        последующими планами, поэтому полная дословная совместимость не подтверждается.
+  - plan: .planning/phases/14-avtorizatsiya-na-htmx/14-02-PLAN.md
+    index: 2
+    statement_digest: "c283ade07311"
+    quote: "инвентарное число гейта ставится ПРОГОНОМ покрасневшего правила, а не вычитанием в уме (D-13 Фазы 8)"
+    context: .planning/milestones/v2.1-phases/14-avtorizatsiya-na-htmx/14-02-PLAN.md#L281-L359
+    rationale: >-
+      Добавляются обработчики и выход смены экрана. Размеры перечней должны отражать отказ измерителя на
+      фактическом дереве.
+    class: gate-integrity
+  - plan: .planning/phases/14-avtorizatsiya-na-htmx/14-03-PLAN.md
+    index: 0
+    statement_digest: "96deff254507"
+    quote: "пароль не возвращается в ответ ни на экране завершения, ни в контексте шаблона (D-04)"
+    context: .planning/milestones/v2.1-phases/14-avtorizatsiya-na-htmx/14-03-PLAN.md#L163-L196
+    rationale: >-
+      При коротком пароле допускается повторный вывод имени и токена, а пароль исключён из данных экрана
+      завершения и из тела ответа.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Шаг завершения регистрации не возвращает пароль и не допускает его в контекст шаблона.
+      search: >-
+        Поиск rg по register_complete, SHORT_PASSWORD, password_in_the_context и no echo в
+        test_auth_transport.py и test_registration.py.
+      finding: >-
+        Короткий пароль не появляется в ответах 422 на двух транспортах. Общий сборщик экранов отклоняет
+        точный ключ password и не включает его значение в ошибку.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_auth_transport.py::test_a_short_password_keeps_the_name_and_answers_422_without_the_password
+        - tests/test_pages/test_auth_transport.py::test_the_screen_builders_refuse_a_password_in_the_context
+      sites:
+        - tests/test_pages/test_auth_transport.py:939
+        - tests/test_pages/test_auth_transport.py:393
+      coverage_note: >-
+        Правило сборщика не утверждает отсутствие секрета под другим ключом. Другие ветви завершения не
+        проверяют отсутствие пароля в возвращённом тексте явно.
+  - plan: .planning/phases/14-avtorizatsiya-na-htmx/14-03-PLAN.md
+    index: 1
+    statement_digest: "b16ffe1b42b2"
+    quote: "порядок «пользователь → пробный срок → cookie» и тексты обработчиков не меняются (D-15, D-B)"
+    context: .planning/milestones/v2.1-phases/14-avtorizatsiya-na-htmx/14-03-PLAN.md#L163-L180
+    rationale: >-
+      При регистрации авторизующая cookie допустима после создания пользователя, пробного срока и
+      фиксации записи. D-15 также сохраняет тексты выхода на прежних ветвях.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Пользователь и пробная подписка создаются до выдачи сессии, а тексты двух обработчиков
+        сохраняются.
+      search: >-
+        Поиск rg по register_complete, trial, cookie, wrong_code и rejected в test_auth_transport.py,
+        test_trial.py и test_registration.py.
+      finding: >-
+        На успешном POST проверены cookie обоих транспортов и подписка к моменту следующего GET. Тесты
+        ошибок проверяют текст о неверном коде и коротком пароле.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_auth_transport.py::test_completing_registration_leaves_by_a_full_load_with_the_cookie_and_the_trial
+        - tests/test_pages/test_auth_transport.py::test_a_wrong_code_keeps_the_typed_code_and_answers_422_on_both_transports
+        - tests/test_pages/test_auth_transport.py::test_a_short_password_keeps_the_name_and_answers_422_without_the_password
+      sites:
+        - tests/test_pages/test_auth_transport.py:1022
+        - tests/test_pages/test_auth_transport.py:744
+        - tests/test_pages/test_auth_transport.py:939
+      coverage_note: >-
+        Проверки не устанавливают порядок создания внутри запроса и отсутствие выдачи cookie при сбое
+        создания пробного срока. Полное сравнение всех прежних текстов отсутствует.
+  - plan: .planning/phases/14-avtorizatsiya-na-htmx/14-03-PLAN.md
+    index: 2
+    statement_digest: "c283ade07311"
+    quote: "инвентарное число гейта ставится ПРОГОНОМ покрасневшего правила, а не вычитанием в уме (D-13 Фазы 8)"
+    context: .planning/milestones/v2.1-phases/14-avtorizatsiya-na-htmx/14-03-PLAN.md#L224-L290
+    rationale: >-
+      Гейт регистрирует переведённые формы завершения и пару полной загрузки с cookie. Объявленные числа
+      берутся из отказа правила.
+    class: gate-integrity
+  - plan: .planning/phases/14-avtorizatsiya-na-htmx/14-04-PLAN.md
+    index: 0
+    statement_digest: "c3f3bda57ad2"
+    quote: "восстановление пароля под чужой личностью остаётся запрещённым на всех шагах — фаза зависимость отказа не трогает (D-13, D-22)"
+    context: .planning/milestones/v2.1-phases/14-avtorizatsiya-na-htmx/14-04-PLAN.md#L123-L222
+    rationale: >-
+      Зависимость остаётся границей запрета восстановления в режиме имперсонации на всех шагах. Нужно
+      доказать отказ на обоих транспортах до побочных эффектов, включая выдачу кода и отправку письма.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        При действующей имперсонации все четыре шага восстановления отказывают до создания кода,
+        отправки письма и смены пароля.
+      search: >-
+        Поиск rg по forbid_when_impersonating, recovery steps, /forgot-password и send_email в
+        test_auth_transport.py, test_impersonation.py и test_impersonation_gate.py.
+      finding: >-
+        Две пары тестов с годными данными покрывают четыре маршрута на обоих транспортах. Проверены
+        статус, назначение HX-Location, пустое тело htmx, число строк кода и сохранённый хеш.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_auth_transport.py::test_the_first_recovery_steps_are_refused_under_another_identity_on_both_transports
+        - tests/test_pages/test_auth_transport.py::test_the_last_recovery_steps_are_refused_under_another_identity_on_both_transports
+      sites:
+        - tests/test_pages/test_auth_transport.py:1390
+        - tests/test_pages/test_auth_transport.py:1874
+      coverage_note: >-
+        Отсутствие отправки письма не утверждается отдельным перехватом вызова почтового сервиса. В
+        ранних шагах измерено только число строк кода.
+  - plan: .planning/phases/14-avtorizatsiya-na-htmx/14-04-PLAN.md
+    index: 1
+    statement_digest: "90e5c5db8d92"
+    quote: "подписанный токен восстановления не попадает в адрес, историю и заголовки перехода (D-08)"
+    context: .planning/milestones/v2.1-phases/14-avtorizatsiya-na-htmx/14-04-PLAN.md#L148-L204
+    rationale: >-
+      Экран восстановления переносит токен скрытыми полями при выдаче и повторе кода. Навигация и
+      заголовки не должны выносить его из тела.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Токен восстановления остаётся в скрытых полях, вне адресов, истории и заголовков перехода.
+      search: >-
+        Поиск rg по TOKEN_FIELD, /forgot-password, location, resend и history в test_auth_transport.py и
+        test_password_reset.py.
+      finding: >-
+        Первый htmx-ответ имеет формы с локальными POST, скрытое поле и ни одного заголовка перехода.
+        Повтор кода отдаёт две формы с одним непустым токеном на обоих транспортах.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_auth_transport.py::test_the_recovery_email_step_answers_the_code_screen_on_both_transports
+        - tests/test_pages/test_auth_transport.py::test_resending_the_recovery_code_redraws_both_forms_with_one_token
+      sites:
+        - tests/test_pages/test_auth_transport.py:1200
+        - tests/test_pages/test_auth_transport.py:1290
+      coverage_note: >-
+        Ответ повтора не проверяется на навигационные заголовки и все URL-атрибуты. История браузера не
+        наблюдается.
+  - plan: .planning/phases/14-avtorizatsiya-na-htmx/14-04-PLAN.md
+    index: 2
+    statement_digest: "c283ade07311"
+    quote: "инвентарное число гейта ставится ПРОГОНОМ покрасневшего правила, а не вычитанием в уме (D-13 Фазы 8)"
+    context: .planning/milestones/v2.1-phases/14-avtorizatsiya-na-htmx/14-04-PLAN.md#L228-L290
+    rationale: >-
+      Перечни первой половины восстановления меняются из-за двух переводов. Норму числа задаёт замер
+      отказа, а устаревшие утверждения приводятся в соответствие с летописью.
+    class: gate-integrity
+  - plan: .planning/phases/14-avtorizatsiya-na-htmx/14-05-PLAN.md
+    index: 0
+    statement_digest: "7392051140f7"
+    quote: "новый пароль не возвращается в ответ ни на каком исходе (D-04)"
+    context: .planning/milestones/v2.1-phases/14-avtorizatsiya-na-htmx/14-05-PLAN.md#L150-L187
+    rationale: >-
+      D-04 исключает выдачу нового пароля из ответа при каждом исходе POST. В плановом разрезе есть
+      короткий пароль, недействительный токен, исчезнувший пользователь, отказ по имперсонации и успех.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Новый пароль не появляется в ответе ни при одном результате финального POST восстановления.
+      search: >-
+        Поиск rg по NEW_PASSWORD, SHORT_PASSWORD, /forgot-password/reset, vanished и stale в
+        test_auth_transport.py, test_password_reset.py и test_reset_token_single_use.py.
+      finding: >-
+        Пароль явно исключён из тела при коротком пароле, просроченной ссылке и исчезнувшей записи на
+        обоих транспортах. Успешный htmx отдаёт пустое тело и фиксированный адрес в HX-Redirect.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_auth_transport.py::test_a_short_new_password_answers_422_without_echo_on_both_transports
+        - tests/test_pages/test_auth_transport.py::test_stale_recovery_links_return_to_the_start_with_200
+        - tests/test_pages/test_auth_transport.py::test_a_vanished_user_returns_to_the_start_of_recovery_with_200
+        - tests/test_pages/test_auth_transport.py::test_a_new_password_leaves_for_the_login_by_a_full_load_with_the_notice
+      sites:
+        - tests/test_pages/test_auth_transport.py:1539
+        - tests/test_pages/test_auth_transport.py:1708
+        - tests/test_pages/test_auth_transport.py:1739
+        - tests/test_pages/test_auth_transport.py:1769
+      coverage_note: >-
+        Успешная обычная отправка проверяет статус, адрес и отсутствие cookie, а не тело. В обычной
+        ветви отказа имперсонации и дополнительных ветвях отказа проверки токена нет полного утверждения
+        об отсутствии эха.
+  - plan: .planning/phases/14-avtorizatsiya-na-htmx/14-05-PLAN.md
+    index: 1
+    statement_digest: "4f31e72f45d9"
+    quote: "восстановление пароля под чужой личностью остаётся запрещённым (D-13, D-22)"
+    context: .planning/milestones/v2.1-phases/14-avtorizatsiya-na-htmx/14-05-PLAN.md#L150-L187
+    rationale: >-
+      Финальные шаги подтверждения кода и записи нового пароля должны отклонять действующую имперсонацию
+      на обоих транспортах. Наблюдаемое условие — прежний пароль в базе после отказа.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Имперсонация не разрешает подтвердить код или записать новый пароль на двух финальных шагах
+        восстановления.
+      search: >-
+        Поиск rg по last_recovery_steps, password_hash, /forgot-password/verify, /forgot-password/reset
+        и impersonation в test_auth_transport.py и test_impersonation.py.
+      finding: >-
+        После входа в имперсонацию тест сеет годный код и токены. Оба POST дают 403 или штатный пустой
+        204 с локальным уведомлением, а хеш в базе равен исходному. Проверка относится к двум шагам
+        данного плана.
+      disposition: enforced
+      rules:
+        - tests/test_pages/test_auth_transport.py::test_the_last_recovery_steps_are_refused_under_another_identity_on_both_transports
+      sites:
+        - tests/test_pages/test_auth_transport.py:1874
+  - plan: .planning/phases/14-avtorizatsiya-na-htmx/14-05-PLAN.md
+    index: 2
+    statement_digest: "c283ade07311"
+    quote: "инвентарное число гейта ставится ПРОГОНОМ покрасневшего правила, а не вычитанием в уме (D-13 Фазы 8)"
+    context: .planning/milestones/v2.1-phases/14-avtorizatsiya-na-htmx/14-05-PLAN.md#L235-L299
+    rationale: >-
+      Инвентарь фиксирует уход двух обработчиков из отставания и изменение числа пар и вызывающих
+      макрос. Его числа берутся из прогона.
+    class: gate-integrity
+  - plan: .planning/phases/14-avtorizatsiya-na-htmx/14-06-PLAN.md
+    index: 0
+    statement_digest: "3b18336e833f"
+    quote: "возврат не выпускает токен без признака действующего лица в предъявленном токене и не выпускает его закрытой учётной записи (D-12, WR-02)"
+    context: .planning/milestones/v2.1-phases/14-avtorizatsiya-na-htmx/14-06-PLAN.md#L140-L171
+    rationale: >-
+      Возврат с обычной сессией без действующего лица не выдаёт токен. Отсутствующее или заблокированное
+      действующее лицо также не получает токена, его прежняя cookie снимается.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Возврат не выдаёт токен при отсутствии действующего лица, для заблокированного лица или при
+        исчезнувшей учётной записи.
+      search: >-
+        Поиск rg по /impersonation/stop, without_an_actor, closed_actor, blocked_actor и
+        _session_cookies в test_impersonation.py.
+      finding: >-
+        Для сессии без действующего лица проверены оба транспорта без новой cookie. Для заблокированного
+        лица оба транспорта снимают cookie и не открывают админку. Исчезнувшая запись проверена через
+        htmx со снятием cookie.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_impersonation.py::test_the_return_without_an_actor_goes_to_the_dashboard_on_both_transports
+        - tests/test_pages/test_impersonation.py::test_a_closed_actor_is_logged_out_by_the_return_on_both_transports
+      sites:
+        - tests/test_pages/test_impersonation.py:1830
+        - tests/test_pages/test_impersonation.py:1876
+      coverage_note: >-
+        Ветка исчезнувшей записи на обычном POST не измерена. Проверка снятия сравнивает набор атрибутов
+        и признаки истечения, а не траекторию реального браузера.
+  - plan: .planning/phases/14-avtorizatsiya-na-htmx/14-06-PLAN.md
+    index: 1
+    statement_digest: "2e38a90c7b26"
+    quote: "форма отказа по источнику у возврата — голый 403, решение владельца D-01; отказ через слой ответа с новым кодом уведомления не вводится"
+    context: .planning/milestones/v2.1-phases/14-avtorizatsiya-na-htmx/14-06-PLAN.md#L140-L171
+    rationale: >-
+      D-01 даёт основание для owner-decision-reserved как запрета переоткрывать форму отказа.
+      Рекомендуется product-invariant, потому что задача отдельной парой требует доказать пустой 403 без
+      cookie и заголовков на обоих транспортах.
+    candidates:
+      - product-invariant
+      - owner-decision-reserved
+    recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Отказ по источнику при возврате остаётся голым 403 и не уводит в слой переходов или уведомлений.
+      search: >-
+        Поиск rg по D-01, cross_origin_return, /impersonation/stop и OWN_RESPONSE_EXITS в
+        test_impersonation.py, test_htmx_gates.py и test_origin_guard_on_destructive_routes.py.
+      finding: >-
+        После входа в имперсонацию тест подаёт чужой источник на обоих транспортах, утверждает 403,
+        пустое тело, отсутствие новой сессионной cookie и любых HX-заголовков. Реестр собственных
+        выходов дополнительно учитывает конкретный отказ.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_impersonation.py::test_a_cross_origin_return_is_refused_with_a_bare_403_on_both_transports
+      sites:
+        - tests/test_pages/test_impersonation.py:2010
+      coverage_note: >-
+        В тесте нет отдельного отрицательного утверждения обычного Location или произвольного
+        Set-Cookie. Доказательство формы охватывает голый статус, тело и каналы htmx.
+  - plan: .planning/phases/14-avtorizatsiya-na-htmx/14-06-PLAN.md
+    index: 2
+    statement_digest: "c283ade07311"
+    quote: "инвентарное число гейта ставится ПРОГОНОМ покрасневшего правила, а не вычитанием в уме (D-13 Фазы 8)"
+    context: .planning/milestones/v2.1-phases/14-avtorizatsiya-na-htmx/14-06-PLAN.md#L248-L292
+    rationale: >-
+      Снятие последнего обработчика с отставания и добавление собственных выходов должно подтверждаться
+      прогоном. Именованный ноль сохраняет способность гейта обнаружить новый вход.
+    class: gate-integrity
+  - plan: .planning/phases/14-avtorizatsiya-na-htmx/14-07-PLAN.md
+    index: 0
+    statement_digest: "de7ed407cc72"
+    quote: "тексты критериев ROADMAP и требований не переписываются — рядом ставится летопись (идиома D-30/D-32)"
+    context: .planning/milestones/v2.1-phases/14-avtorizatsiya-na-htmx/14-07-PLAN.md#L95-L164
+    rationale: >-
+      Летопись описывает фактические границы переходов и счёт форм рядом с исходными критериями. Прежняя
+      формулировка остаётся читаемой с названным уточнением.
+    class: superseded-text-kept
+  - plan: .planning/phases/14-avtorizatsiya-na-htmx/14-07-PLAN.md
+    index: 1
+    statement_digest: "23457cd2a05b"
+    quote: "машинная улика обхода — не приёмка: `result` и таблицы отметок заполняет человек; код подтверждения из базы вместо письма не подставляется (D-02)"
+    context: .planning/milestones/v2.1-phases/14-avtorizatsiya-na-htmx/14-07-PLAN.md#L237-L271
+    rationale: >-
+      Приёмка записывается человеком после сценария с настоящим письмом. При сбое SMTP обход
+      останавливается, а подстановка кода из базы не может подтвердить доставку.
+    class: self-certification
+  - plan: .planning/phases/14-avtorizatsiya-na-htmx/14-07-PLAN.md
+    index: 2
+    statement_digest: "7693ab94b837"
+    quote: "состояние окна реестра меняется только командой реестра, а не правкой таблицы"
+    context: .planning/milestones/v2.1-phases/14-avtorizatsiya-na-htmx/14-07-PLAN.md#L216-L235
+    rationale: >-
+      Журнал JSON и таблица окна 63 согласуются штатной командой после замера. План разрешает дописать
+      летопись за пределами журнала, сохраняя происхождение состояния.
+    class: record-immutability
