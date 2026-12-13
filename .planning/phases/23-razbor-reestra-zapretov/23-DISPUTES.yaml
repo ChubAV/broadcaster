@@ -40,6 +40,12 @@ groups:
         - tests/test_pages/test_shell.py:1644
       coverage_note: Верный объект localStorage и успешное удаление ключа с предварительно сохранёнными данными
         машинно не утверждаются.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 08-08#1
     members:
       - key: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-08-PLAN.md#1
@@ -75,6 +81,12 @@ groups:
         - tests/test_pages/test_ads_editor.py:734
       coverage_note: Не проверяются требуемый вид подмены каждого из четырёх исходных блоков и их выполнение
         в браузере.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "gate-integrity"
   - id: 08-10#1
     members:
       - key: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-10-PLAN.md#1
@@ -108,6 +120,12 @@ groups:
         - tests/test_infra/test_web_service_is_single_process.py:286
       coverage_note: Не измерены фактическое число процессов запущенного сервиса, внешние переопределения Compose
         и поведение двух запросов в разных процессах.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "gate-integrity"
   - id: 09-01#6
     members:
       - key: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-01-PLAN.md#6
@@ -144,6 +162,12 @@ groups:
         - tests/test_pages/test_shell.py:3145
       coverage_note: Не исполнены клиентский сценарий ошибочного ответа или потери соединения и проверка отображённого
         при них значения. Инвентарь inline-обработчиков не исключает произвольный откат из другого скрипта.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 09-02#0
     members:
       - key: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-02-PLAN.md#0
@@ -169,6 +193,12 @@ groups:
         а сравнения с прежними байтами или проверки всех пятнадцати рендеров нет.
       disposition: unresolved
       unresolved_reason: правила нет
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 09-05#3
     members:
       - key: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-05-PLAN.md#3
@@ -205,6 +235,12 @@ groups:
         - tests/test_pages/test_account_groups.py:2911
       coverage_note: Нет утверждения о выполненной самоподмене в браузере или точной проверке hx-swap сентинела
         в обоих рендерах. Изначальная OOB-починка снята у действующего механизма.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 09-08#1
     members:
       - key: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-08-PLAN.md#1
@@ -232,6 +268,12 @@ groups:
         ветку. Действующего эталона побайтового HTML для прежнего умолчания среди проверок нет.'
       disposition: unresolved
       unresolved_reason: правила нет
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "plan-file-scope"
   - id: 09-10#0
     members:
       - key: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-10-PLAN.md#0
@@ -269,6 +311,12 @@ groups:
         - tests/test_templates/test_htmx_markup_gates.py:4595
       coverage_note: Нет проверки, что обычный рендер прочих вызовов свободен от стратегии тумблера и что два
         быстрых события действительно дают один запрос.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "owner-decision-reserved"
   - id: 09-15#1
     members:
       - key: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md#1
@@ -306,6 +354,12 @@ groups:
         - tests/test_templates/test_htmx_markup_gates.py:10000
         - tests/test_pages/test_account_groups.py:1751
         - tests/test_pages/test_account_groups.py:5944
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "owner-decision-reserved"
   - id: 09-15#2
     members:
       - key: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-15-PLAN.md#2
@@ -349,6 +403,12 @@ groups:
         - tests/test_pages/test_account_groups.py:6878
       coverage_note: Поведенческие ответы закрыты для обеих названных ветвей. Отдельного структурного контроля
         запрета собственного `RedirectResponse` в теле именно этого GET-маршрута нет.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 09-17#4
     members:
       - key: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-17-PLAN.md#4
@@ -384,6 +444,12 @@ groups:
         - tests/test_pages/test_account_groups.py:809
       coverage_note: Нет проверки неизменности сигнатуры макроса и сочетаний пользовательского page_size с after_id
         относительно 09-13.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "plan-file-scope"
   - id: 09-18#1
     members:
       - key: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md#1
@@ -421,6 +487,12 @@ groups:
         - tests/test_pages/test_account_groups.py:700
       coverage_note: Не утверждается запрет дополнительного обёртывания двух форм относительно исходной разметки
         D-03.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "owner-decision-reserved"
   - id: 09-18#4
     members:
       - key: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-18-PLAN.md#4
@@ -460,6 +532,12 @@ groups:
         - tests/test_pages/test_account_groups.py:809
       coverage_note: Не доказаны неизменность сигнатуры сентинела, точный состав тройного WHERE и весь диапазон
         page_size.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "plan-file-scope"
   - id: 09-19#0
     members:
       - key: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-19-PLAN.md#0
@@ -491,6 +569,12 @@ groups:
       sites:
         - tests/test_pages/test_failure_banner_invariants.py:556
         - tests/test_pages/test_failure_banner_invariants.py:630
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "plan-file-scope"
   - id: 11-01#4
     members:
       - key: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-01-PLAN.md#4
@@ -516,6 +600,12 @@ groups:
         карточек после правки редактора не найдено.
       disposition: unresolved
       unresolved_reason: правила нет
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "work-owned-elsewhere"
   - id: 11-02#2
     members:
       - key: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-02-PLAN.md#2
@@ -549,6 +639,12 @@ groups:
         - tests/test_pages/test_htmx_validation_sink.py:444
       coverage_note: Прогоны не сравнивают весь исторический контракт публичного API, в частности прочие поля
         тела и query. Они доказывают выбранные классы ошибочных запросов и отделение слоёв.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "plan-file-scope"
   - id: 11-06#0
     members:
       - key: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-06-PLAN.md#0
@@ -582,6 +678,12 @@ groups:
       sites:
         - tests/test_pages/test_htmx_gates.py:7833
         - tests/test_pages/test_ads_editor.py:624
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "work-owned-elsewhere"
   - id: 11-07#3
     members:
       - key: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-07-PLAN.md#3
@@ -613,6 +715,12 @@ groups:
         - tests/test_pages/test_shell.py:3125
         - tests/test_pages/test_shell.py:4784
       coverage_note: Нет исполнения события с 422 и утверждения, что канал действительно оставляет плашку скрытой.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "plan-file-scope"
   - id: 11-08#2
     members:
       - key: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-08-PLAN.md#2
@@ -647,6 +755,12 @@ groups:
         - tests/test_pages/test_profile.py:44
       coverage_note: Нет проверки отсутствия новых требований к остальным данным формы или навязанных полей
         на всей поверхности профиля.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "plan-file-scope"
   - id: 11-09#4
     members:
       - key: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-09-PLAN.md#4
@@ -680,6 +794,12 @@ groups:
         - tests/test_pages/test_shell.py:3125
         - tests/test_pages/test_shell.py:4784
       coverage_note: Нет теста, который подаст именно 422 слушателю и проверит скрытость плашки после события.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 11-11#1
     members:
       - key: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-11-PLAN.md#1
@@ -714,6 +834,12 @@ groups:
         - tests/test_templates/test_confirmation_panel_invariants.py:563
       coverage_note: Не проверяется клик на начальной странице, который может вызывать отдельную Alpine-панель
         до прямой отправки.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "plan-file-scope"
   - id: 11-12#0
     members:
       - key: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-12-PLAN.md#0
@@ -751,6 +877,12 @@ groups:
         - tests/test_pages/test_admin_panel.py:3049
       coverage_note: Нет пары запросов к admin_toggle_block с HX-Request и без, которая утверждает пустое тело
         и отсутствие Location, HX-Location и кода уведомления именно в отказе.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "owner-decision-reserved"
   - id: 11-13#0
     members:
       - key: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-13-PLAN.md#0
@@ -780,6 +912,12 @@ groups:
         - tests/test_pages/test_admin_panel.py:3009
       coverage_note: На /unlimited нет парного доказательства пустого тела и отсутствия заголовков перехода
         на обоих транспортах. Запись в перечне сама по себе форму ответа не проверяет.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "owner-decision-reserved"
   - id: 11-14#1
     members:
       - key: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-14-PLAN.md#1
@@ -812,6 +950,12 @@ groups:
         - tests/test_pages/test_admin_panel.py:3352
       coverage_note: Проверка ключа панели не запрещает добавлять идентификаторы строк или макросы в queue_row.html.
         Полный текст запрета этим множеством не утверждён.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "work-owned-elsewhere"
   - id: 11-16#2
     members:
       - key: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-16-PLAN.md#2
@@ -846,6 +990,12 @@ groups:
         - tests/test_pages/test_connect_workers_via_celery.py:596
       coverage_note: Путь без готового воркера проверен обычным POST. Нет соответствующей пары htmx для отказа
         доступа к воркеру или отказа публикации в очередь.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 11-17#2
     members:
       - key: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-17-PLAN.md#2
@@ -879,6 +1029,12 @@ groups:
         - tests/test_routes/test_sync_groups.py:1194
       coverage_note: Матрица подменяет мост и проверяет страничный путь. Она не устанавливает сохранность всей
         фоновой обработки Celery.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 11-18#2
     members:
       - key: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-18-PLAN.md#2
@@ -910,6 +1066,12 @@ groups:
         - tests/test_pages/test_max_connect_transport.py:138
       coverage_note: Сохранность прежнего множества допустимых непустых значений не проверена. Тест двух написаний
         подтверждает лишь эти случаи.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 11-21#1
     members:
       - key: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-21-PLAN.md#1
@@ -939,6 +1101,12 @@ groups:
         - tests/test_templates/test_htmx_markup_gates.py:5661
       coverage_note: Отдельного запрета на второе объявление с тем же точным селектором нет. Цикл может заменить
         сохранённое тело последним совпадением.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 11-21#5
     members:
       - key: .planning/phases/11-massovyy-perevod-razdelov-pisma/11-21-PLAN.md#5
@@ -964,6 +1132,12 @@ groups:
         четырнадцати форм с исходным снимком за вычетом ровно одного атрибута и утверждения о пробелах не найдено.
       disposition: unresolved
       unresolved_reason: правила нет
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "plan-file-scope"
   - id: 12-02#0
     members:
       - key: .planning/phases/12-zagruzka-izobrazheniy-bez-fetch/12-02-PLAN.md#0
@@ -995,6 +1169,12 @@ groups:
         - tests/test_nginx_body_limit.py:171
       coverage_note: Сверка с текущими умолчаниями остаётся зелёной при их уменьшении. Фактическое прохождение
         партии с multipart-накладными расходами через nginx не проверяется.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "owner-decision-reserved"
   - id: 13-01#1
     members:
       - key: .planning/phases/13-master-podklyucheniya-telegram-po-qr-na-fragmentah/13-01-PLAN.md#1
@@ -1028,6 +1208,12 @@ groups:
         - tests/test_routes/test_tg_user_auth.py:394
       coverage_note: В тесте нет работающего браузера, проверки HX-Redirect в успешном ответе и общего контроля
         появления отдельного таймера в других ответах мастера.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "vendored-runtime-and-dependencies"
   - id: 14-01#3
     members:
       - key: .planning/phases/14-avtorizatsiya-na-htmx/14-01-PLAN.md#3
@@ -1063,6 +1249,12 @@ groups:
         - tests/test_pages/test_cookie_flags.py:106
       coverage_note: Нет пары с неверным паролем именно заблокированного пользователя, которая бы отделяла порядок
         проверок. В проверке htmx утверждается наличие cookie, но полный набор её атрибутов не сравнивается.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "plan-file-scope"
   - id: 14-02#1
     members:
       - key: .planning/phases/14-avtorizatsiya-na-htmx/14-02-PLAN.md#1
@@ -1099,6 +1291,12 @@ groups:
         - tests/test_pages/test_reset_code_source.py:109
       coverage_note: Нет прямого утверждения точной границы срока кода при создании. Часть исходных текстов
         изменена последующими планами, поэтому полная дословная совместимость не подтверждается.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "plan-file-scope"
   - id: 14-06#1
     members:
       - key: .planning/phases/14-avtorizatsiya-na-htmx/14-06-PLAN.md#1
@@ -1129,6 +1327,12 @@ groups:
         - tests/test_pages/test_impersonation.py:2010
       coverage_note: В тесте нет отдельного отрицательного утверждения обычного Location или произвольного Set-Cookie.
         Доказательство формы охватывает голый статус, тело и каналы htmx.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 15-07#1
     members:
       - key: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-07-PLAN.md#1
@@ -1166,6 +1370,12 @@ groups:
         - tests/test_pages/test_shell.py:2700
       coverage_note: Проверка количества пропустит замену одного блока другим при том же числе. Подсчёт регистраций
         и стенд не охватывают произвольный способ установки слушателя, а браузер в этих тестах не запускается.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "owner-decision-reserved"
   - id: 15-16#1
     members:
       - key: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-16-PLAN.md#1
@@ -1204,6 +1414,12 @@ groups:
         - tests/test_services/test_schedule_rules_gate.py:174
       coverage_note: Слепок фиксирует текущее тело и обновляется при починке. Проверка перехвата не распространяется
         на новые except Exception внутри обработчиков schedules.py, даже если вызов помощника остаётся на месте.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 15-19#0
     members:
       - key: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-19-PLAN.md#0
@@ -1241,6 +1457,12 @@ groups:
         - tests/test_templates/test_components.py:5176
       coverage_note: Общее число x-data допускает перенос узла между шаблонами при том же итоге. Счёт известных
         форм регистрации не наблюдает альтернативную установку слушателя и работу клавиатуры в браузере.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "owner-decision-reserved"
   - id: 15-19#1
     members:
       - key: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-19-PLAN.md#1
@@ -1279,6 +1501,12 @@ groups:
         - tests/test_pages/test_failure_banner_invariants.py:586
       coverage_note: Целая строка может переехать в другое место файла. Тела первых двух обработчиков и код
         сценария вне третьего обработчика этими правилами посимвольно не сличаются.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "plan-file-scope"
   - id: 15-21#0
     members:
       - key: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-21-PLAN.md#0
@@ -1320,6 +1548,12 @@ groups:
         - tests/test_templates/test_markup_literal_inventory.py:488
       coverage_note: Нет общей сверки прежних числовых границ всех затронутых обработчиков. Проверки отдельных
         маршрутов и шести названных сентинелов не фиксируют неизменность всех сентинелов за пределами списка.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "plan-file-scope"
   - id: 15-23#1
     members:
       - key: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-23-PLAN.md#1
@@ -1360,6 +1594,12 @@ groups:
         - tests/test_pages/test_editor_schedules.py:4292
         - tests/test_pages/test_editor_schedules.py:5240
         - tests/test_pages/test_editor_schedules.py:5011
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 16-11#2
     members:
       - key: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-11-PLAN.md#2
@@ -1397,6 +1637,12 @@ groups:
       coverage_note: Сверка числа с документацией не утверждает принятие каждого допустимого TOO_SHORT и не
         запрещает частное ответвление для Fragment. Отдельного тестового утверждения об исключении всех остаточных
         входов из REPORTED_ACCEPTED нет.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "owner-decision-reserved"
   - id: 16-16#1
     members:
       - key: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-16-PLAN.md#1
@@ -1435,6 +1681,12 @@ groups:
       coverage_note: Утверждения не сравнивают множество принятых тестовых строк с полным остатком перебора
         и не доказывают отсутствие любой мыслимой альтернативной реализации О-7 (б). Сторож образцов не обобщает
         результат на все настоящие номера.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 16-16#2
     members:
       - key: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-16-PLAN.md#2
@@ -1473,6 +1725,12 @@ groups:
         - tests/test_services/test_phone.py:139
       coverage_note: Сохранение исходов в проверенной выборке не устанавливает равенство функции и таблиц прежней
         редакции для всех входов. Действующего общего сравнения версий в tests/ с базой этого плана не найдено.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "plan-file-scope"
   - id: 16-19#1
     members:
       - key: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-19-PLAN.md#1
@@ -1515,6 +1773,12 @@ groups:
       coverage_note: Для чужого объекта порядок вызова самого нормализатора и отсутствие любого вызова flush
         напрямую не перехватываются. Тест второй линии подменяет flush и судит итог ошибки, а не последовательность
         функций.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 16-21#0
     members:
       - key: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-21-PLAN.md#0
@@ -1559,6 +1823,12 @@ groups:
       coverage_note: Действующее правило не доказывает равенство тела ручного пути AST и побайтовое равенство
         автопути с cce988cb. Пересчёт описывает текущий остаток и не утверждает равенство всех результатов нормализации
         старой версии.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "plan-file-scope"
   - id: 16-26#0
     members:
       - key: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-26-PLAN.md#0
@@ -1604,6 +1874,12 @@ groups:
       coverage_note: Действующей проверки исторического равенства всех сегментов модуля и констант с 33a31ee3
         в tests/ не найдено. Поведение остальных функций доказано только на входах их таблиц, без гарантии полного
         совпадения двух версий.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "plan-file-scope"
   - id: 16-51#0
     members:
       - key: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-51-PLAN.md#0
@@ -1638,6 +1914,12 @@ groups:
         - tests/test_application/test_phone_single_writer_gate.py:9113
         - tests/test_application/test_phone_single_writer_gate.py:9242
         - tests/test_application/test_phone_single_writer_gate.py:9341
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "gate-integrity"
   - id: 16-52#2
     members:
       - key: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-52-PLAN.md#2
@@ -1674,6 +1956,12 @@ groups:
         - tests/test_phone_privacy_gate.py:4131
         - tests/test_phone_privacy_gate.py:5336
         - tests/test_phone_privacy_gate.py:5944
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "gate-integrity"
   - id: 16-57#0
     members:
       - key: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-57-PLAN.md#0
@@ -1719,6 +2007,12 @@ groups:
         - tests/test_worker/test_celery_log_mask.py:216
         - tests/test_worker/test_celery_log_mask.py:236
         - tests/test_phone_privacy_gate.py:5746
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 16-58#0
     members:
       - key: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-58-PLAN.md#0
@@ -1755,6 +2049,12 @@ groups:
         - tests/test_application/test_phone_writer_runtime_guard.py:837
         - tests/test_application/test_phone_single_writer_gate.py:9242
         - tests/test_application/test_phone_single_writer_gate.py:9113
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 16-60#2
     members:
       - key: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-60-PLAN.md#2
@@ -1790,6 +2090,12 @@ groups:
         - tests/test_phone_privacy_gate.py:5746
         - tests/test_phone_privacy_gate.py:5791
         - tests/test_logging_config.py:385
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "plan-file-scope"
   - id: 16-61#1
     members:
       - key: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-61-PLAN.md#1
@@ -1825,6 +2131,12 @@ groups:
         - tests/test_application/test_phone_writer_runtime_guard.py:1356
         - tests/test_application/test_account_phone_race.py:270
         - tests/test_application/test_account_phone_writer.py:308
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 17-01#1
     members:
       - key: .planning/phases/17-pokaz-nomera-na-vseh-ekranah/17-01-PLAN.md#1
@@ -1862,6 +2174,12 @@ groups:
         - tests/test_application/test_phone_single_writer_gate.py:9242
         - tests/test_application/test_account_label_rows.py:65
         - tests/test_pages/test_account_label_history.py:176
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "plan-file-scope"
   - id: 17-04#1
     members:
       - key: .planning/phases/17-pokaz-nomera-na-vseh-ekranah/17-04-PLAN.md#1
@@ -1893,6 +2211,12 @@ groups:
       sites:
         - tests/test_pages/test_account_label_history.py:176
         - tests/test_pages/test_history_retry.py:1742
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 18-01#3
     members:
       - key: .planning/phases/18-ruchnaya-pravka-nomera/18-01-PLAN.md#3
@@ -1930,6 +2254,12 @@ groups:
         - tests/test_pages/test_account_label_sweep.py:620
         - tests/test_application/test_phone_single_writer_gate.py:3891
         - tests/test_application/test_phone_single_writer_gate.py:9242
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "plan-file-scope"
   - id: 18-02#4
     members:
       - key: .planning/phases/18-ruchnaya-pravka-nomera/18-02-PLAN.md#4
@@ -1967,6 +2297,12 @@ groups:
         - tests/test_pages/test_account_phone_form.py:506
         - tests/test_pages/test_htmx_gates.py:1632
         - tests/test_application/test_account_phone_writer.py:212
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 18-02#5
     members:
       - key: .planning/phases/18-ruchnaya-pravka-nomera/18-02-PLAN.md#5
@@ -2005,6 +2341,12 @@ groups:
         - tests/test_pages/test_account_phone_form.py:628
         - tests/test_pages/test_account_phone_form.py:647
         - tests/test_pages/test_account_phone_form.py:188
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 19-01#4
     members:
       - key: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-01-PLAN.md#4
@@ -2043,6 +2385,12 @@ groups:
         - tests/test_pages/test_htmx_post_pairs.py:3617
       coverage_note: Мастер проверен по успешным фрагментам. Полное отсутствие новых форм, кодов и маршрутов
         любой категории из счётчиков POST и 302 не следует.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 19-03#2
     members:
       - key: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-03-PLAN.md#2
@@ -2078,6 +2426,12 @@ groups:
         - tests/test_worker/test_max_worker.py:310
       coverage_note: Тест наблюдает готовность после окончания обработчика, но не порядок относительно момента
         set(). Пин 2.3.1 не закреплён текущей суитой, зависимость позднее обновлена.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 19-04#1
     members:
       - key: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-04-PLAN.md#1
@@ -2117,6 +2471,12 @@ groups:
         - tests/test_max_worker_deployment.py:41
       coverage_note: Нет утверждения всей прежней последовательности, включая git pull, обе команды удаления
         воркеров и down/up -d. Сухая печать не запускает команды.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 19-06#0
     members:
       - key: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-06-PLAN.md#0
@@ -2158,6 +2518,12 @@ groups:
         - tests/test_pages/test_htmx_gates.py:6083
       coverage_note: Нет проверки ровно одного вызова respond_field_error с именованными _page и _fragment для
         MAX. Гейт не доказывает неизменность всех форм и кодов уведомлений по этому обработчику.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 19-06#3
     members:
       - key: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-06-PLAN.md#3
@@ -2192,6 +2558,12 @@ groups:
         - tests/test_pages/test_htmx_post_pairs.py:3617
       coverage_note: Для старта MAX не найден тест журнала с конкретными значениями ввода и credentials, включая
         их передачу под общим именем. Счётчик не проверяет все произвольные сравнения 302 вне своей вселенной.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 19-07#2
     members:
       - key: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-07-PLAN.md#2
@@ -2232,6 +2604,12 @@ groups:
         - tests/test_pages/test_htmx_post_pairs.py:3617
       coverage_note: Нет независимого наблюдения credentials с идентификатором сессии в логах и состава события
         успеха. Из счётчика не следует запрет любых утверждений 302 вне его области.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 20-01#2
     members:
       - key: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-01-PLAN.md#2
@@ -2277,6 +2655,12 @@ groups:
       coverage_note: Способ безопасной передачи маски непосредственно в print не закреплён для всех форм. Нет
         отдельного контроля произвольного repr ответа источника, динамического импорта настройки и неизменности
         самих списков изъятий в пределах потолка.
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 20-03#3
     members:
       - key: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-03-PLAN.md#3
@@ -2305,6 +2689,12 @@ groups:
         нет.
       disposition: unresolved
       unresolved_reason: правила нет
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 20-04#2
     members:
       - key: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-04-PLAN.md#2
@@ -2338,6 +2728,12 @@ groups:
       sites:
         - tests/test_scripts/test_backfill_account_phones.py:1687
         - tests/test_scripts/test_backfill_account_phones.py:1595
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 21-03#2
     members:
       - key: .planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-03-PLAN.md#2
@@ -2386,6 +2782,12 @@ groups:
         - tests/test_pages/test_cookie_flags.py:145
         - tests/test_pages/test_cookie_flags.py:164
         - tests/test_services/test_auth_service.py:20
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 22-01#2
     members:
       - key: .planning/phases/22-nadezhnost-oplaty-i-servera/22-01-PLAN.md#2
@@ -2425,6 +2827,12 @@ groups:
         - tests/test_services/test_price_floor_is_code_constant.py:78
         - tests/test_services/test_price_floor_is_code_constant.py:88
         - tests/test_pages/test_billing_price_floor.py:171
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 22-02#0
     members:
       - key: .planning/phases/22-nadezhnost-oplaty-i-servera/22-02-PLAN.md#0
@@ -2456,6 +2864,12 @@ groups:
         или свежесть ключа.
       disposition: unresolved
       unresolved_reason: правила нет
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 22-02#1
     members:
       - key: .planning/phases/22-nadezhnost-oplaty-i-servera/22-02-PLAN.md#1
@@ -2483,6 +2897,12 @@ groups:
         повторы адаптера. Нет утверждения нулевых GET и отмен либо запрета вызовов в соответствующих ветках.
       disposition: unresolved
       unresolved_reason: правила нет
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 22-03#3
     members:
       - key: .planning/phases/22-nadezhnost-oplaty-i-servera/22-03-PLAN.md#3
@@ -2520,6 +2940,12 @@ groups:
         - tests/test_messengers/test_whatsapp.py:11
         - tests/test_messengers/test_whatsapp.py:31
         - tests/test_messengers/test_max.py:478
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
   - id: 22-05#2
     members:
       - key: .planning/phases/22-nadezhnost-oplaty-i-servera/22-05-PLAN.md#2
@@ -2562,3 +2988,9 @@ groups:
         - tests/test_pages/test_https_asset_scheme.py:141
         - tests/test_routes/test_billing_webhook_proxy_headers.py:280
         - tests/test_migrations/test_deploy_applies_migrations_before_serving.py:105
+    answer:
+      by: "Владелец проекта"
+      at: "2026-12-13T19:34:13Z"
+      source: "Чат Codex, сообщение владельца с решением по контрольной точке 23-13-v1"
+      quote: "Подтверждаю все рекомендации 23-13-v1"
+      choice: "product-invariant"
