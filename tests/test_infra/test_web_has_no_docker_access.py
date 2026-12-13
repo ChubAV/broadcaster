@@ -48,6 +48,7 @@
 
 import json
 import os
+import posixpath
 import subprocess
 import sys
 from pathlib import Path
@@ -148,21 +149,71 @@ def _service(compose: dict, name: str) -> dict:
     return services[name]
 
 
-def offences(compose: dict, service: str = "web") -> list[str]:
-    violations = []
-    for volume in _service(compose, service).get("volumes", []):
-        if isinstance(volume, str):
-            source, separator, _ = volume.partition(":")
-            if not separator:
-                continue
-        elif volume.get("type") == "bind":
-            source = volume.get("source", "")
-        else:
-            continue
-        if source.endswith(SOCKET_NAMES):
-            violations.append(f"volume {volume!r}")
-    return violations
+HOST_DIRS_CONTAINING_SOCKET = {
+    "/", "/var", "/var/run", "/run", "/var/lib", "/var/lib/docker", "/var/lib/containerd",
+}
+DANGEROUS_CAPS = {"ALL", "SYS_ADMIN", "SYS_PTRACE", "SYS_MODULE", "DAC_READ_SEARCH"}
+HOST_MODES = ("pid", "network_mode", "userns_mode")
 
+
+def _bind_source(volume: str | dict) -> str:
+    if isinstance(volume, str):
+        source, separator, _ = volume.partition(":")
+        return source if separator else ""
+    if volume.get("type") == "bind":
+        return volume.get("source", "")
+    return ""
+
+
+def offences(
+    compose: dict, service: str = "web", _seen: frozenset[str] = frozenset()
+) -> list[str]:
+    """Проверка Compose по классам RESEARCH Q-K.
+
+    Тома, DOCKER_HOST, привилегии и режимы хоста, capabilities, устройства,
+    volumes_from. Владелец сокета celery-worker-default служит контролем,
+    а результат гейта определяется только сервисом web.
+
+    Проверка ограничена этими YAML-файлами. Для env_file, именованных томов
+    с driver_opts, дополнительных Compose-файлов и ручного запуска нужны
+    сведения о развёртывании.
+    """
+    if service in _seen:
+        return []
+    config = _service(compose, service)
+    violations = []
+    for volume in config.get("volumes", []):
+        source = posixpath.normpath(_bind_source(volume))
+        if source.endswith(SOCKET_NAMES) or source in HOST_DIRS_CONTAINING_SOCKET:
+            violations.append(f"volume {volume!r}")
+
+    environment = config.get("environment", {})
+    if isinstance(environment, list):
+        environment = {entry.partition("=")[0] for entry in environment}
+    if "DOCKER_HOST" in environment:
+        violations.append("environment DOCKER_HOST")
+
+    if config.get("privileged") is True:
+        violations.append("privileged: true")
+    for mode in HOST_MODES:
+        if config.get(mode) == "host":
+            violations.append(f"{mode}: host")
+    for capability in config.get("cap_add", []):
+        if capability.upper().removeprefix("CAP_") in DANGEROUS_CAPS:
+            violations.append(f"cap_add {capability!r}")
+    for device in config.get("devices", []):
+        violations.append(f"devices {device!r}")
+
+    for entry in config.get("volumes_from", []):
+        if entry.startswith("container:"):
+            violations.append(f"volumes_from {entry!r}")
+            continue
+        donor = entry.partition(":")[0]
+        violations.extend(
+            f"volumes_from {donor}: {violation}"
+            for violation in offences(compose, donor, _seen | {service})
+        )
+    return violations
 
 @pytest.mark.parametrize("name", COMPOSE_FILES)
 def test_web_has_no_root_equivalent_docker_access(name):
