@@ -79,7 +79,7 @@ import re
 import sys
 from collections import Counter
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Iterable, Mapping
 
@@ -323,6 +323,10 @@ class CensusError(ValueError):
 class _ReviewLoader(yaml.SafeLoader):
     """Запрещает повтор ключа в карточке, в том числе внутри доказательства."""
 
+    # Сохраняет исходную запись времени ответа для проверки формата ISO 8601.
+    def construct_timestamp_text(self, node):
+        return self.construct_scalar(node)
+
     def construct_mapping(self, node, deep=False):
         self.flatten_mapping(node)
         seen = set()
@@ -334,6 +338,9 @@ class _ReviewLoader(yaml.SafeLoader):
                 raise CensusError(f"{key_node.start_mark}: ключ `{key}` записан дважды")
             seen.add(key)
         return super().construct_mapping(node, deep=deep)
+
+
+_ReviewLoader.add_constructor("tag:yaml.org,2002:timestamp", _ReviewLoader.construct_timestamp_text)
 
 
 @dataclass(frozen=True, order=True)
@@ -1503,7 +1510,16 @@ REVIEW_BATCH_ENDS = (
     ("10", 20, None), ("11", 23, None),
 )
 REVIEW_BATCH_IDS = ("01", *(batch_id for batch_id, _, _ in REVIEW_BATCH_ENDS))
+DISPUTES_FILENAME = "23-DISPUTES.yaml"
+OWNER_FILENAME = "23-OWNER.yaml"
 RULE_MISSING_REASON = "правила нет"
+NO_CURRENT_EXAMPLE = "нет текущего примера"
+REQUIRE_ENFORCEMENT_BRANCH = "require-enforcement"
+ROW_BY_ROW_BRANCH = "row-by-row"
+REVIEW_CLASS_BRANCHES = (PERMIT_CLASS_BRANCH, REQUIRE_ENFORCEMENT_BRANCH, ROW_BY_ROW_BRANCH)
+GROUP_COVERAGE_FIELDS = (
+    "behavior", "disposition", "rules", "sites", COVERAGE_NOTE_FIELD, UNRESOLVED_REASON_FIELD,
+)
 
 
 def _batch_id(record: ProhibitionRecord) -> str | None:
@@ -1687,6 +1703,276 @@ def _review_batch(
     return cards
 
 
+def _review_union(
+    root: Path,
+    records: list[ProhibitionRecord],
+    registry: Mapping[ProhibitionIdentity, dict],
+) -> dict[ProhibitionIdentity, dict]:
+    """Проверить все партии с доказательствами и точную кратность каждого тождества."""
+    expected = Counter(record.identity for record in records if record.phase != HISTORIC_PHASE)
+    counts: Counter[ProhibitionIdentity] = Counter()
+    cards: dict[ProhibitionIdentity, dict] = {}
+    for batch_id in REVIEW_BATCH_IDS:
+        batch = _review_batch(root, batch_id, records, registry, require_evidence=True)
+        counts.update(batch.keys())
+        cards.update(batch)
+    if counts != expected or any(count != 1 for count in expected.values()):
+        changed = sorted(
+            identity for identity in counts.keys() | expected.keys()
+            if counts[identity] != expected[identity] or expected[identity] != 1
+        )
+        details = "\n".join(
+            f"  {identity}: в партиях {counts[identity]}, в переписи {expected[identity]}"
+            for identity in changed
+        )
+        raise CensusError(f"кратности тождеств вне Фазы {HISTORIC_PHASE}:\n{details}")
+    return cards
+
+
+def _review_list(fields: Mapping, field: str) -> list:
+    value = fields.get(field)
+    if not isinstance(value, list):
+        raise CensusError(f"`{field}` должно быть списком")
+    return value
+
+
+def _review_mapping(value: object, field: str) -> dict:
+    if not isinstance(value, dict):
+        raise CensusError(f"`{field}` должно быть отображением YAML")
+    return value
+
+
+def _review_answer(value: object, field: str) -> dict:
+    answer = _review_mapping(value, field)
+    for name in ("by", "source", "quote"):
+        _review_text(answer, name)
+    at = _review_text(answer, "at")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}.*", at):
+        raise CensusError("`at`: нужны дата и время в ISO 8601")
+    try:
+        datetime.fromisoformat(at)
+    except ValueError as error:
+        raise CensusError("`at`: неверная дата или время в ISO 8601") from error
+    return answer
+
+
+def _review_cases(
+    root: Path,
+    cards: Mapping[ProhibitionIdentity, dict],
+    document: Mapping,
+    *,
+    resolved: bool,
+) -> dict[ProhibitionIdentity, str]:
+    """Сверить группы с переданными карточками, включая группы будущих дополнений."""
+    candidates = {str(identity): identity for identity, card in cards.items() if "candidates" in card}
+    classes = {identity: card["class"] for identity, card in cards.items() if "class" in card}
+    group_ids: set[str] = set()
+    seen: set[str] = set()
+    for group_value in _review_list(document, "groups"):
+        group = _review_mapping(group_value, "groups")
+        group_id = _review_text(group, "id")
+        if group_id in group_ids:
+            raise CensusError(f"группа {group_id!r} записана дважды")
+        group_ids.add(group_id)
+        try:
+            members = _review_list(group, "members")
+            if not members:
+                raise CensusError("`members`: нужен хотя бы один спорный ключ")
+            pair = _review_list(group, "candidates")
+            if len(pair) != 2 or not all(isinstance(name, str) for name in pair):
+                raise CensusError("`candidates`: нужна пара классов")
+            if group.get("recommendation") not in pair:
+                raise CensusError("`recommendation` должна называть один из `candidates`")
+            _review_text(group, "rationale")
+            behavior = _review_text(group, "behavior")
+            evidence = group.get("evidence")
+            _review_evidence(root, evidence)
+            if evidence["behavior"] != behavior:
+                raise CensusError("`behavior` должно совпадать с поведением в `evidence`")
+            choice = None
+            if resolved:
+                answer = _review_answer(group.get("answer"), "answer")
+                choice = _review_text(answer, "choice")
+                if choice not in pair:
+                    raise CensusError("`choice` должно называть один из `candidates`")
+
+            for member_value in members:
+                member = _review_mapping(member_value, "members")
+                key = _review_text(member, "key")
+                if key not in candidates:
+                    raise CensusError(f"{key}: нет спорной карточки")
+                if key in seen:
+                    raise CensusError(f"{key}: записано дважды")
+                identity = candidates[key]
+                card = cards[identity]
+                for field, card_field in (
+                    ("digest", "statement_digest"), ("quote", "quote"), ("context", "context"),
+                ):
+                    if member.get(field) != card[card_field]:
+                        raise CensusError(f"{key}: `{field}` не совпадает с карточкой")
+                if set(pair) != set(card["candidates"]):
+                    raise CensusError(f"{key}: `candidates` не совпадает с карточкой")
+                for field in GROUP_COVERAGE_FIELDS:
+                    if evidence.get(field) != card["evidence"].get(field):
+                        raise CensusError(f"{key}: `evidence.{field}` не совпадает с карточкой")
+                seen.add(key)
+                if choice is not None:
+                    classes[identity] = choice
+        except CensusError as error:
+            raise CensusError(f"группа {group_id!r}: {error}") from error
+    if missing := sorted(candidates.keys() - seen):
+        raise CensusError("спорные карточки без группы:\n" + "\n".join(missing))
+    return classes
+
+
+def _review_class_table(document: Mapping, field: str) -> dict[str, dict]:
+    table: dict[str, dict] = {}
+    for value in _review_list(document, field):
+        entry = _review_mapping(value, field)
+        name = _review_text(entry, "class")
+        if name not in PROHIBITION_CLASSES:
+            raise CensusError(f"`{field}`: неизвестный класс {name!r}")
+        if name in table:
+            raise CensusError(f"`{field}`: класс {name!r} записан дважды")
+        table[name] = entry
+    if missing := sorted(PROHIBITION_CLASSES - table.keys()):
+        raise CensusError(f"`{field}`: отсутствуют классы: {', '.join(missing)}")
+    return table
+
+
+def _review_class_branch(entry: Mapping, field: str, name: str) -> str:
+    branch = _review_text(entry, field)
+    if branch not in REVIEW_CLASS_BRANCHES:
+        raise CensusError(f"{name}: неизвестная ветвь `{field}`: {branch!r}")
+    if name == PRODUCT_INVARIANT and branch == PERMIT_CLASS_BRANCH:
+        raise CensusError(f"{name}: `{field}` не допускает {PERMIT_CLASS_BRANCH} (D-08)")
+    return branch
+
+
+def _review_owner_rows(root: Path, decision: Mapping, cards: Mapping[str, dict]) -> None:
+    name = decision["class"]
+    branch = decision["branch"]
+    if branch == PERMIT_CLASS_BRANCH:
+        if "rows" in decision or "work_addressee" in decision:
+            raise CensusError(f"{name}: {branch} допускает только разрешение класса целиком")
+        return
+    _review_text(decision, "work_addressee")
+    if name == PRODUCT_INVARIANT and branch == REQUIRE_ENFORCEMENT_BRANCH and "rows" not in decision:
+        # Обязательное доказательство по D-08 уже сверено в карточках и группах.
+        return
+
+    rows = _review_mapping(decision.get("rows", {}), "rows")
+    if changed := sorted(rows.keys() ^ cards.keys()):
+        raise CensusError(f"{name}: `rows` не совпадает с составом класса: {', '.join(changed)}")
+    for key, evidence in rows.items():
+        try:
+            _review_evidence(root, evidence)
+            if name == PRODUCT_INVARIANT:
+                measured = cards[key]["evidence"]
+                for field in GROUP_COVERAGE_FIELDS:
+                    if evidence.get(field) != measured.get(field):
+                        raise CensusError(f"D-08: evidence.{field} расходится с карточкой")
+            elif evidence["disposition"] != ENFORCED:
+                raise CensusError(f"`evidence.disposition`: требуется полное покрытие {ENFORCED}")
+        except CensusError as error:
+            raise CensusError(f"{name}: {key}: {error}") from error
+
+
+def _review_owner_response(
+    root: Path,
+    document: Mapping,
+    offers: Mapping[str, dict],
+    by_class: Mapping[str, dict[str, dict]],
+) -> dict[str, dict]:
+    response = _review_answer(document.get("response"), "response")
+    if "version" in document or "version" in response:
+        if _review_text(response, "version") != _review_text(document, "version"):
+            raise CensusError("`response.version` не совпадает с версией предложения")
+    decisions = _review_class_table(response, "decisions")
+    changed_branches: dict[str, str] = {}
+    for name, decision in decisions.items():
+        branch = _review_class_branch(decision, "branch", name)
+        _review_text(decision, "basis")
+        if unknown := sorted(decision.keys() - {"class", "branch", "basis", "work_addressee", "rows"}):
+            raise CensusError(f"{name}: недопустимые поля `decisions`: {unknown}")
+        _review_owner_rows(root, decision, by_class[name])
+        if branch != offers[name]["proposal"]:
+            changed_branches[name] = branch
+
+    exceptions: dict[str, str] = {}
+    for value in _review_list(response, "exceptions"):
+        exception = _review_mapping(value, "exceptions")
+        name = _review_text(exception, "class")
+        if name not in changed_branches:
+            raise CensusError(f"`exceptions`: {name}: нет изменения ветви класса")
+        branch = _review_text(exception, "branch")
+        if branch != changed_branches[name] or name in exceptions:
+            raise CensusError(f"`exceptions`: {name}: повтор или ветвь расходится с решением")
+        if unknown := sorted(exception.keys() - {"class", "branch", "keys"}):
+            raise CensusError(f"{name}: недопустимые поля `exceptions`: {unknown}")
+        if "keys" in exception:
+            keys = _review_list(exception, "keys")
+            if not all(isinstance(key, str) and key.strip() for key in keys):
+                raise CensusError(f"`exceptions`: {name}: нужны строковые `keys`")
+            if len(keys) != len(set(keys)) or not keys:
+                raise CensusError(f"`exceptions`: {name}: пустой список или повтор в `keys`")
+            decision_keys = decisions[name].get("rows", {})
+            if missing := sorted(set(keys) - decision_keys.keys()):
+                raise CensusError(f"`exceptions`: {name}: нет решения по {', '.join(missing)}")
+        exceptions[name] = branch
+    if missing := sorted(changed_branches.keys() - exceptions.keys()):
+        raise CensusError(f"`exceptions`: не подтверждены изменения по классам: {', '.join(missing)}")
+    return decisions
+
+
+def _review_owner(
+    root: Path,
+    cards: Mapping[ProhibitionIdentity, dict],
+    classes: Mapping[ProhibitionIdentity, str],
+    document: Mapping,
+    *,
+    approved: bool,
+) -> dict[str, dict]:
+    """Сверить предложение и, для approved, отдельное подтверждение каждой ветви."""
+    snapshot = _review_mapping(document.get("snapshot"), "snapshot")
+    expected = {
+        str(identity): {"digest": cards[identity]["statement_digest"], "class": name}
+        for identity, name in classes.items()
+    }
+    changed = snapshot.keys() ^ expected.keys()
+    changed.update(key for key in snapshot.keys() & expected.keys() if snapshot[key] != expected[key])
+    if changed:
+        raise CensusError("`snapshot` расходится с распределением:\n" + "\n".join(sorted(changed)))
+
+    _review_text(document, "question")
+    if "version" in document:
+        _review_text(document, "version")
+    offers = _review_class_table(document, "offer")
+    by_class: dict[str, dict[str, dict]] = {name: {} for name in PROHIBITION_CLASSES}
+    for identity, name in classes.items():
+        by_class[name][str(identity)] = cards[identity]
+    for name, entry in offers.items():
+        _review_class_branch(entry, "proposal", name)
+        current = by_class[name]
+        count = entry.get("count")
+        if type(count) is not int or count != len(current):
+            raise CensusError(f"{name}: `count` {count!r}, ожидается {len(current)}")
+        if not current:
+            if entry.get("example") != NO_CURRENT_EXAMPLE:
+                raise CensusError(f"{name}: `example` для нулевого класса — «{NO_CURRENT_EXAMPLE}»")
+            continue
+        example = _review_mapping(entry.get("example"), "example")
+        key = _review_text(example, "key")
+        if key not in current:
+            raise CensusError(f"{name}: `example` с ключом {key} вне класса")
+        for field in ("quote", "context"):
+            if example.get(field) != current[key][field]:
+                raise CensusError(f"{name}: `example.{field}` не совпадает с карточкой {key}")
+    if approved:
+        return _review_owner_response(root, document, offers, by_class)
+    return offers
+
+
 # --- режимы ------------------------------------------------------------------------
 
 
@@ -1781,6 +2067,37 @@ def _review(root: Path, batch_id: str, *, require_evidence: bool = False) -> int
     registry = _registry_rows(document)
     if problems := _agreement_problems(records, document, registry):
         raise CensusError("расхождение переписи с реестром:\n" + "\n".join(problems))
+    if batch_id in {"all", "cases", "resolved", "offer", "approved"}:
+        cards = _review_union(root, records, registry)
+        disputed = sum("candidates" in card for card in cards.values())
+        if batch_id == "all":
+            classes = {identity: card["class"] for identity, card in cards.items() if "class" in card}
+        else:
+            disputes = _read_review_yaml(root / REVIEW_PHASE_DIR / DISPUTES_FILENAME)
+            classes = _review_cases(root, cards, disputes, resolved=batch_id != "cases")
+        if batch_id in {"offer", "approved"}:
+            owner = _read_review_yaml(root / REVIEW_PHASE_DIR / OWNER_FILENAME)
+            table = _review_owner(root, cards, classes, owner, approved=batch_id == "approved")
+            print(f"СВЕРЕНО --review {batch_id}: записей {len(cards)}, классов {len(table)}")
+            return 0
+        print(f"СВЕРЕНО --review {batch_id}: записей {len(cards)}, спорных {disputed}")
+        if batch_id == "all":
+            for phase, count in phase_breakdown(
+                record for record in records if record.identity in cards
+            ).items():
+                print(f"  фаза {phase}: {count}")
+            for identity, card in sorted(cards.items()):
+                if "candidates" in card:
+                    print(f"  {identity}: candidates={', '.join(card['candidates'])}")
+        if batch_id in {"all", "resolved"}:
+            counts = Counter(classes.values())
+            for name in sorted(PROHIBITION_CLASSES):
+                print(f"  {name}: {counts[name]}")
+                if batch_id == "resolved":
+                    for identity, klass in sorted(classes.items()):
+                        if klass == name:
+                            print(f"    {identity}")
+        return 0
     cards = _review_batch(root, batch_id, records, registry, require_evidence=require_evidence)
     counts = Counter(card["class"] for card in cards.values() if "class" in card)
     disputed = len(cards) - sum(counts.values())
@@ -2067,7 +2384,10 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--breakdown", action="store_true", help="разбивка по фазам и полям")
     mode.add_argument("--reconcile", action="store_true", help="сличение с сетями по строке")
     mode.add_argument("--seed-registry", action="store_true", help="засев скелета реестра")
-    mode.add_argument("--review", metavar="NN", help="сверка карточек партии 01…11")
+    mode.add_argument(
+        "--review", metavar="РЕЖИМ",
+        help="сверка партии 01…11, all, cases, resolved, offer или approved",
+    )
     mode.add_argument(
         "--draft-classes", action="store_true", help="черновая разбивка: ВСЕ кандидаты"
     )
