@@ -16,17 +16,25 @@
 изменяемого состояния прибор не держит, поэтому ни порядок сбора pytest, ни параллельный
 прогон его вердикт изменить не могут, а контроль может подать изменённую копию словаря.
 
+НОВЫЙ ПЛАН. Запустите `--seed-registry` после добавления плана. `--check` отклоняет новые
+засеянные строки до разбора. Прочтите запреты в контексте плана и запишите класс, явный
+ответ владельца по своей области и диспозицию каждой строки. В `class_decisions` укажите
+`scope_id`, отсортированные `scope_phases`, `scope_digest`, числа по классам, владельца,
+дату и основание. Для отпечатка передайте в `_decision_digest(rows)` все строки области
+с ключами `plan`, `index`, `statement_digest` и `class`. D-03 переносит подтверждённое решение
+лишь на однозначные дополнения к согласованной области Фазы 23. Для новой области нужен свой
+ответ. Перед приёмкой запустите `--check` и весь модуль `test_plan_prohibitions_census.py`.
+
 Режимы:
-  --check           число элементов и разбивка по фазам; код 1, если перепись разошлась с
-                    реестром (число, `rows_declared`, биекция тождеств); печатает число ключей
-                    разрешения в строках и ответ владельца по классам (`class_decisions`)
+  --check           сверка переписи с реестром, класса, области и диспозиции каждой строки.
+                    Нарушение даёт код 1; число строк и решения печатаются для сверки.
   --list [--phase N] [--class NAME]
                     перечень записей глазам человека: тождество, фаза, `verification`, класс и
                     диспозиция из реестра, первые ~100 символов формулировки; `--class` —
                     перечень одного класса предмета
   --breakdown       разбивка по фазам, по значениям `verification`, по диспозициям и по КЛАССАМ
-                    реестра; для области решений (Фаза 10) — число запретов класса, число
-                    среди них с `verification: test` и ветвь ответа владельца по классу
+                    реестра, по областям и ветвям ответа владельца. Отдельно — историческая
+                    группа Фазы 10 с `verification: test`.
   --draft-classes   ЧЕРНОВАЯ разбивка области решений по классам ключевыми словами: по каждому
                     запрету печатаются ВСЕ классы-кандидаты, а не первый, рядом — класс,
                     записанный в реестр. ⚠️ Режим — для человека и для улики в сводке; гейт
@@ -39,6 +47,8 @@
   --seed-registry   засев скелета реестра; идемпотентен по тождествам — уже записанные поля
                     строк не двигаются, новые строки получают засеянные значения; блок ответа
                     владельца по классам (`class_decisions`) переносится как есть, не пишется
+  --apply-review    атомарно применить подтверждённый разбор Фазы 23
+  --review applied  сверить записанный реестр с повторным расчётом
   --record ТОЖДЕСТВО --disposition D --rule tests/…::имя [--rule …] [--coverage-note ТЕКСТ]
            [--permit-uncovered]
                     запись МЕРЫ ПОКРЫТИЯ одной строки области решений (план 15-22): диспозиция
@@ -2638,21 +2648,27 @@ def _decision_problems(
             if not isinstance(note, str) or not note.strip():
                 problems.append(f"{key}: непокрытая часть требует `{COVERAGE_NOTE_FIELD}`")
         permissions = set()
-        if branch == PERMIT_CLASS_BRANCH:
+        # При ошибке области форма ссылки на свой класс всё ещё проверяема, а право
+        # на это разрешение уже отклонено общей диагностикой области.
+        if valid_class and (branch == PERMIT_CLASS_BRANCH or scope is None):
             permissions.add(klass)
         if historical and key in row_permits:
             permissions.add(key)
         if disposition == PERMITTED:
             fields.add(PERMIT_SCOPE_FIELD)
             permit_scope = row.get(PERMIT_SCOPE_FIELD)
-            if not isinstance(permit_scope, str) or permit_scope not in permissions:
+            if not isinstance(permit_scope, str) or not permit_scope.strip() or (
+                valid_class and permit_scope not in permissions
+            ):
                 problems.append(f"{key}: `disposition` permitted без подходящего `permit_scope`")
             if historical and record.verification == DECLARED_RULE_VERIFICATION:
                 problems.append(f"{key}: `disposition` permitted запрещена при `verification: test`")
         if historical and disposition == PARTIALLY_ENFORCED:
             fields.add(PERMIT_SCOPE_UNCOVERED_FIELD)
             uncovered = row.get(PERMIT_SCOPE_UNCOVERED_FIELD)
-            if not isinstance(uncovered, str) or uncovered not in permissions:
+            if not isinstance(uncovered, str) or not uncovered.strip() or (
+                valid_class and uncovered not in permissions
+            ):
                 problems.append(f"{key}: остаток требует разрешения `{PERMIT_SCOPE_UNCOVERED_FIELD}`")
         if disposition == SEED_DISPOSITION:
             fields.add(UNRESOLVED_REASON_FIELD)
@@ -3143,9 +3159,26 @@ def main(argv: list[str] | None = None) -> int:
     по классу — `CensusError`, и она печатается строкой `ОТКАЗ: …` в поток ошибок с кодом 1,
     а не трассой мимо этого пути (IN-01, IN-02, план 15-20).
     """
-    parser = argparse.ArgumentParser(description="Перепись запретов планов вехи.")
+    parser = argparse.ArgumentParser(
+        description="Перепись запретов планов вехи.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "Новый план:\n"
+            "  1. Добавьте план и выполните --seed-registry. После засева --check отклоняет\n"
+            "     новые строки до разбора.\n"
+            "  2. Прочтите запрет в контексте плана, получите решение владельца для своей области\n"
+            "     и запишите класс и диспозицию. D-03 действует для однозначных дополнений к\n"
+            "     согласованной области Фазы 23.\n"
+            "  3. Запишите scope_id, scope_phases и scope_digest в class_decisions,\n"
+            "     укажите счётчики классов, владельца, дату и основание. Вычислите отпечаток\n"
+            "     через _decision_digest(rows) по plan, index, statement_digest и class\n"
+            "     всех строк области.\n"
+            "  4. Перед приёмкой выполните --check и\n"
+            "     uv run pytest tests/test_planning/test_plan_prohibitions_census.py -q"
+        ),
+    )
     mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--check", action="store_true", help="число, разбивка, согласие с реестром")
+    mode.add_argument("--check", action="store_true", help="биекция и решения во всех фазах")
     mode.add_argument("--list", action="store_true", help="перечень записей")
     mode.add_argument("--breakdown", action="store_true", help="разбивка по фазам и полям")
     mode.add_argument("--reconcile", action="store_true", help="сличение с сетями по строке")

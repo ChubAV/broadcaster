@@ -5364,7 +5364,11 @@ def test_cens_seeded_plan(tmp_path, monkeypatch, capsys):
         for field in ("class", "disposition"):
             assert any(line.startswith(f"{identity}:") and f"`{field}`" in line for line in problems), problems
             assert any(f"{identity}:" in line and f"`{field}`" in line for line in output.splitlines()), output
-        assert {line.split(":")[0] for line in problems if line.startswith(tool.LIVE_PHASES_DIR)} == {str(identity)}
+        for messages in (problems, output.splitlines()):
+            assert {
+                line.strip().split(":")[0] for line in messages
+                if line.strip().startswith(tool.LIVE_PHASES_DIR)
+            } == {str(identity)}
         assert "запрет без строки реестра" not in output
 
         # Отдельный ответ для новой области сохраняет прежние области и отпечатки.
@@ -5381,6 +5385,8 @@ def test_cens_seeded_plan(tmp_path, monkeypatch, capsys):
             changed = tool._registry_rows(broken)
             changed[identity][field] = value
             assert not tool._agreement_problems(records, broken, changed)
+            if field == "disposition":
+                assert tool._scoped_decisions(broken) == tool._scoped_decisions(document)
             path.write_text(tool.dump_registry(broken), encoding="utf-8")
             assert tool.main(["--check"]) == 1
             output = capsys.readouterr().out
