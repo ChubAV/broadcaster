@@ -16,17 +16,25 @@
 изменяемого состояния прибор не держит, поэтому ни порядок сбора pytest, ни параллельный
 прогон его вердикт изменить не могут, а контроль может подать изменённую копию словаря.
 
+НОВЫЙ ПЛАН. Запустите `--seed-registry` после добавления плана. `--check` отклоняет новые
+засеянные строки до разбора. Прочтите запреты в контексте плана и запишите класс, явный
+ответ владельца по своей области и диспозицию каждой строки. В `class_decisions` укажите
+`scope_id`, отсортированные `scope_phases`, `scope_digest`, числа по классам, владельца,
+дату и основание. Для отпечатка передайте в `_decision_digest(rows)` все строки области
+с ключами `plan`, `index`, `statement_digest` и `class`. D-03 переносит подтверждённое решение
+лишь на однозначные дополнения к согласованной области Фазы 23. Для новой области нужен свой
+ответ. Перед приёмкой запустите `--check` и весь модуль `test_plan_prohibitions_census.py`.
+
 Режимы:
-  --check           число элементов и разбивка по фазам; код 1, если перепись разошлась с
-                    реестром (число, `rows_declared`, биекция тождеств); печатает число ключей
-                    разрешения в строках и ответ владельца по классам (`class_decisions`)
+  --check           сверка переписи с реестром, класса, области и диспозиции каждой строки.
+                    Нарушение даёт код 1; число строк и решения печатаются для сверки.
   --list [--phase N] [--class NAME]
                     перечень записей глазам человека: тождество, фаза, `verification`, класс и
                     диспозиция из реестра, первые ~100 символов формулировки; `--class` —
                     перечень одного класса предмета
   --breakdown       разбивка по фазам, по значениям `verification`, по диспозициям и по КЛАССАМ
-                    реестра; для области решений (Фаза 10) — число запретов класса, число
-                    среди них с `verification: test` и ветвь ответа владельца по классу
+                    реестра, по областям и ветвям ответа владельца. Отдельно — историческая
+                    группа Фазы 10 с `verification: test`.
   --draft-classes   ЧЕРНОВАЯ разбивка области решений по классам ключевыми словами: по каждому
                     запрету печатаются ВСЕ классы-кандидаты, а не первый, рядом — класс,
                     записанный в реестр. ⚠️ Режим — для человека и для улики в сводке; гейт
@@ -39,6 +47,8 @@
   --seed-registry   засев скелета реестра; идемпотентен по тождествам — уже записанные поля
                     строк не двигаются, новые строки получают засеянные значения; блок ответа
                     владельца по классам (`class_decisions`) переносится как есть, не пишется
+  --apply-review    атомарно применить подтверждённый разбор Фазы 23
+  --review applied  сверить записанный реестр с повторным расчётом
   --record ТОЖДЕСТВО --disposition D --rule tests/…::имя [--rule …] [--coverage-note ТЕКСТ]
            [--permit-uncovered]
                     запись МЕРЫ ПОКРЫТИЯ одной строки области решений (план 15-22): диспозиция
@@ -78,6 +88,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass
@@ -128,7 +139,7 @@ DIGEST_LENGTH = 12
 # 15-12, диспозицию — план 15-13 по ответу владельца. Полей `permit_*` засев не пишет вовсе.
 SEED_CLASS = "unclassified"
 SEED_DISPOSITION = "unresolved"
-# Признак ключа разрешения. Такие ключи заводит ОТВЕТ ВЛАДЕЛЬЦА; `--check` их только считает.
+# Признак ключа разрешения. Такие ключи заводит ОТВЕТ ВЛАДЕЛЬЦА.
 PERMIT_PREFIX = "permit"
 
 # Блок документа реестра с ОТВЕТОМ ВЛАДЕЛЬЦА по классам (план 15-12, задача 3). Засев его НЕ
@@ -136,7 +147,7 @@ PERMIT_PREFIX = "permit"
 # решение владельца, а идемпотентность засева краснела бы на законной записи ответа.
 CLASS_DECISIONS_KEY = "class_decisions"
 # Поля, которыми решение называет свой класс: у разрешения — поле образца, у иного решения —
-# своё, без признака разрешения в имени. Прибор их только ПЕЧАТАЕТ; форму судит модуль теста.
+# своё, без признака разрешения в имени.
 PERMIT_SCOPE_FIELD = "permit_scope"
 DECISION_SCOPE_FIELD = "decision_scope"
 DECISION_BRANCH_FIELD = "decision_branch"
@@ -237,6 +248,8 @@ REGISTRY_HEADER = """\
 # а не ключеванию. `verification` отсутствует там, где элемент ключа не несёт: отсутствие
 # есть признак «не объявлено», а не значение `none`.
 #
+# Исторические записи о формате и области решений Фазы 15.
+#
 # ⚠️ ПОЛЯ ВЕРДИКТА ЗДЕСЬ НЕТ НАМЕРЕННО, и поле разрешения в СТРОКЕ стоит ТОЛЬКО по ответу
 # владельца: `permit_scope` (имя класса) несёт строка, чей класс получил в блоке
 # `class_decisions` ветвь `permit-class`, — по своему усмотрению исполнитель его не пишет.
@@ -310,6 +323,18 @@ REGISTRY_HEADER = """\
 # v2.1 — верно на день первого засева; файл остаётся в архиве v2.1, путь `REGISTRY_RELATIVE_PATH`
 # не меняется; вариант "живой реестр v2.2" владелец отверг. `rows_declared`: 741 (засев
 # 2026-09-25 по планам вехи v2.1) → 754 (засев 2026-10-08).
+#
+# Летопись (план 23-16, 2026-12-13). Описания засеянных строк вне области выше относятся к
+# историческому порядку. Теперь CLI `--check` и pytest проверяют класс и диспозицию каждой
+# строки. Строгая форма Фазы 10, её решения по классам и строкам сохраняются.
+# Решения вне Фазы 10 перенесены из 23-OWNER.yaml#response по ответу 23-14-v1 от 2026-12-13.
+# Дополнения к снимку перечислены в 23-ADDITIONS.yaml. Область связывают `scope_id`,
+# `scope_phases` и `scope_digest`. `permitted` требует `permit_scope` со своим классом.
+# `unresolved` с причиной «правила нет» фиксирует отсутствие правила у `product-invariant`
+# вне Фазы 10. У `partially-enforced` указаны правило и непокрытая часть.
+# Для будущего плана сначала засейте реестр, прочтите новый запрет и запишите класс,
+# решение владельца для своей области и диспозицию. Перед приёмкой запустите `--check` и
+# `tests/test_planning/test_plan_prohibitions_census.py`.
 """
 
 
@@ -462,27 +487,30 @@ def through_fixed_set(sources: Mapping[str, str]) -> dict[str, str]:
     }
 
 
-def _plan_sources(root: Path) -> dict[str, str]:
-    """Отображение «путь тождества плана → текст файла» по живому каталогу и архиву вехи.
+def _plan_files(root: Path) -> dict[str, Path]:
+    """Файлы переписи по логическому пути плана в живом каталоге или архиве.
 
     Путь тождества — `.planning/phases/<каталог>/<файл>` для обоих источников: план архива
     отвечает тем путём, под которым исполнялся. Каталог фазы, найденный и в живом каталоге,
     и в архиве, — `CensusError`: вторая копия молча заместила бы первую.
     """
-    sources = {
-        path.relative_to(root).as_posix(): path.read_text(encoding="utf-8")
-        for path in sorted(root.glob(PLAN_GLOB))
-    }
-    for archived_dir in ARCHIVED_PHASES_DIRS:
-        archived_glob = PLAN_GLOB.replace(LIVE_PHASES_DIR, archived_dir, 1)
-        for path in sorted(root.glob(archived_glob)):
-            identity = f"{LIVE_PHASES_DIR}/{path.relative_to(root / archived_dir).as_posix()}"
-            if identity in sources:
+    files = {}
+    for directory in (LIVE_PHASES_DIR, *ARCHIVED_PHASES_DIRS):
+        pattern = PLAN_GLOB.replace(LIVE_PHASES_DIR, directory, 1)
+        for path in sorted(root.glob(pattern)):
+            identity = f"{LIVE_PHASES_DIR}/{path.relative_to(root / directory).as_posix()}"
+            if identity in files:
                 raise CensusError(
                     f"`{identity}`: план найден дважды — в живом каталоге или в архивах двух вех"
                 )
-            sources[identity] = path.read_text(encoding="utf-8")
-    return dict(sorted(sources.items()))
+            files[identity] = path
+    return dict(sorted(files.items()))
+
+
+def _plan_sources(root: Path) -> dict[str, str]:
+    return {
+        identity: path.read_text(encoding="utf-8") for identity, path in _plan_files(root).items()
+    }
 
 
 def _frontmatter(text: str) -> dict:
@@ -712,7 +740,7 @@ def _class_decisions(document: Mapping) -> list[dict]:
     подстрочным тестом `in` и упало бы `TypeError` на индексации (IN-02). Отсутствие блока —
     пустой список, как прежде.
     """
-    decisions = document.get(CLASS_DECISIONS_KEY) or []
+    decisions = document.get(CLASS_DECISIONS_KEY, [])
     if not isinstance(decisions, list):
         raise CensusError(
             f"блок `{CLASS_DECISIONS_KEY}` реестра — не список, а {type(decisions).__name__}"
@@ -732,7 +760,7 @@ def _row_decisions(document: Mapping) -> list[dict]:
     Единственный вход в блок ответа владельца по строкам (план 15-32) для прибора. Отсутствие
     блока — пустой список: строк с разрешением строки тогда нет, и режим записи его откажет.
     """
-    decisions = document.get(ROW_DECISIONS_KEY) or []
+    decisions = document.get(ROW_DECISIONS_KEY, [])
     if not isinstance(decisions, list):
         raise CensusError(
             f"блок `{ROW_DECISIONS_KEY}` реестра — не список, а {type(decisions).__name__}"
@@ -952,6 +980,12 @@ def _measured_rules(
             raise CensusError(f"правило `{reference}` названо дважды")
         seen.add(reference)
         source = suite_root / path[len(SUITE_PREFIX):]
+        try:
+            within_suite = source.resolve().is_relative_to(suite_root.resolve())
+        except (OSError, RuntimeError, ValueError) as error:
+            raise CensusError(f"ссылка `{reference}`: невозможно открыть файл правила") from error
+        if ".." in Path(path).parts or not within_suite:
+            raise CensusError(f"ссылка `{reference}`: файл правила должен оставаться внутри tests/")
         if not source.is_file():
             raise CensusError(f"ссылка `{reference}`: файла `{path}` в дереве суиты нет")
         line = _definition_line(source, name)
@@ -1975,7 +2009,7 @@ def _scoped_decisions(
             for field in ("decided_by", "decided_on", "decision_basis", "work_addressee"):
                 _review_text(decision, field)
         else:
-            raise CensusError(f"{scope}: поля решения не совпадают с формой: {sorted(fields)}")
+            raise CensusError(f"{scope}: поля решения не совпадают с формой: {sorted(map(str, fields))}")
         if name not in PROHIBITION_CLASSES or (scope, name) in by_scope_class:
             raise CensusError(f"{scope}/{name}: неизвестный или повторный класс")
         by_scope_class[scope, name] = decision
@@ -2387,11 +2421,12 @@ def _review_preview(root: Path, records: list[ProhibitionRecord], document: Mapp
             raise CensusError("class_decisions расходится с подтверждённым ответом или дополнениями")
     _row_decisions(candidate)
     candidate[CLASS_DECISIONS_KEY] = historical + scoped
-    _scoped_decisions(candidate)
+    if problems := _decision_problems(root, records, candidate, _registry_rows(candidate)):
+        raise CensusError("нарушения решений реестра:\n" + "\n".join(problems))
     return candidate
 
 
-def _print_review_preview(candidate: Mapping, snapshot_size: int) -> None:
+def _print_review_preview(candidate: Mapping, snapshot_size: int, mode: str) -> None:
     phase_to_scope, _ = _scoped_decisions(candidate)
     counts = Counter(
         (phase_to_scope[row["phase"]], row["class"], row["disposition"])
@@ -2399,7 +2434,7 @@ def _print_review_preview(candidate: Mapping, snapshot_size: int) -> None:
     )
     reviewed = sum(count for (scope, _, _), count in counts.items() if scope != HISTORIC_PHASE)
     print(
-        f"СВЕРЕНО --review preview: строк {len(candidate['rows'])}, "
+        f"СВЕРЕНО --review {mode}: строк {len(candidate['rows'])}, "
         f"вне Фазы 10: {reviewed}, снимок: {snapshot_size}, дополнений: {reviewed - snapshot_size}"
     )
     for (scope, name, disposition), count in sorted(counts.items()):
@@ -2449,19 +2484,220 @@ def _agreement_problems(
     return problems
 
 
+def _validate_rule_sites(row: Mapping, suite: Path) -> None:
+    parts = [
+        _review_text(row, field).split(RULE_SEPARATOR)
+        for field in (RULE_NAME_FIELD, RULE_SITE_FIELD)
+    ]
+    names, sites = parts
+    if len(names) != len(sites) or any(not part.strip() for part in names + sites):
+        raise CensusError("нужны непустые пары `rule_name` и `rule_site` одинаковой длины")
+    references = []
+    for name, site in zip(names, sites):
+        path, _, line = site.rpartition(":")
+        if not re.fullmatch(r"[0-9]+", line) or not line.lstrip("0"):
+            raise CensusError(f"`rule_site`: координата {site!r} должна иметь форму tests/…py:строка")
+        references.append(f"{path}{RULE_REFERENCE_SEPARATOR}{name}")
+    try:
+        # Координата относится ко дню замера. AST подтверждает имя и файл правила.
+        _measured_rules(references, [], suite)
+    except CensusError as error:
+        raise CensusError(f"`rule_name` / `rule_site`: {error}") from error
+
+
+def _validated_row_permits(
+    document: Mapping, registry: Mapping[ProhibitionIdentity, dict], problems: list[str]
+) -> set[str]:
+    by_key = {str(identity): row for identity, row in registry.items()}
+    seen: set[str] = set()
+    permits: set[str] = set()
+    for position, decision in enumerate(_row_decisions(document)):
+        name = f"{ROW_DECISIONS_KEY}[{position}]"
+        try:
+            scope = _review_text(decision, PERMIT_SCOPE_FIELD)
+            name = f"{scope}: {name}"
+            if decision.keys() != PERMIT_DECISION_FIELDS or decision["permit_branch"] != PERMIT_ROW_BRANCH:
+                raise CensusError("поля или ветвь не совпадают с формой разрешения строки")
+            if scope in seen:
+                raise CensusError("повтор решения по строке")
+            seen.add(scope)
+            for flag in PERMIT_SPREAD_FLAGS:
+                if decision[flag] is not False:
+                    raise CensusError(f"`{flag}` должно быть false")
+            for field in ("permitted_by", "permitted_on", "permit_basis"):
+                _review_text(decision, field)
+            covers = decision["permit_covers_prohibitions"]
+            if type(covers) is not int or covers != 1:
+                raise CensusError("`permit_covers_prohibitions` должно быть равно 1")
+            row = by_key.get(scope)
+            if row is None or phase_of(row["plan"]) != HISTORIC_PHASE:
+                raise CensusError("разрешение отдельной строки допустимо только в Фазе 10")
+            if row.get(VERIFICATION_KEY) == DECLARED_RULE_VERIFICATION:
+                raise CensusError("разрешение строки с `verification: test` запрещено")
+            disposition = row.get("disposition")
+            carries = (
+                disposition == PERMITTED and row.get(PERMIT_SCOPE_FIELD) == scope
+            ) or (
+                disposition == PARTIALLY_ENFORCED and row.get(PERMIT_SCOPE_UNCOVERED_FIELD) == scope
+            )
+            if not carries:
+                raise CensusError("строка не несёт разрешения из ответа")
+            permits.add(scope)
+        except CensusError as error:
+            problems.append(f"{name}: {error}")
+    return permits
+
+
+def _historic_reference_problems(
+    root: Path, records: list[ProhibitionRecord], registry: Mapping[ProhibitionIdentity, dict]
+) -> list[str]:
+    problems = []
+    declared = {}
+    known_plans = None
+    for record in records:
+        row = registry.get(record.identity)
+        if row is None or record.phase != HISTORIC_PHASE:
+            continue
+        if _carries_declared_rule(record) and (name := declared_rule_of(record)) != RULE_UNDECLARED:
+            declared[record.identity] = name
+        if SUPERSEDED_BY_FIELD not in row:
+            continue
+        try:
+            if known_plans is None:
+                known_plans = plan_numbers(_plan_sources(root))
+            parts = _review_text(row, SUPERSEDED_BY_FIELD).split(RULE_SEPARATOR)
+            successors = _successors(records, record, parts, known_plans)
+            for successor in successors:
+                if PLAN_NUMBER_FORM.fullmatch(successor):
+                    continue
+                identity = _resolve_identity(records, successor).identity
+                if registry.get(identity, {}).get("disposition") not in COVERAGE_DISPOSITIONS:
+                    raise CensusError(f"преемник {successor} сам не принуждён")
+        except CensusError as error:
+            problems.append(f"{record.identity}: `{SUPERSEDED_BY_FIELD}`: {error}")
+    missing = set(declared.values())
+    for path in (root / SUITE_PREFIX).rglob("*.py"):
+        if not missing:
+            break
+        try:
+            source = path.read_text(encoding="utf-8")
+            if path.stem in missing or any(name in source for name in missing):
+                names = _definition_lines(path, source).keys() | {path.stem}
+                missing.difference_update(names)
+        except (CensusError, OSError, UnicodeError) as error:
+            problems.append(f"`declared_rule`: {path.relative_to(root)}: {error}")
+    problems.extend(
+        f"{identity}: `declared_rule` {name!r} отсутствует в дереве суиты"
+        for identity, name in declared.items() if name in missing
+    )
+    return problems
+
+
+def _decision_problems(
+    root: Path, records: list[ProhibitionRecord], document: Mapping,
+    registry: Mapping[ProhibitionIdentity, dict],
+) -> list[str]:
+    """Проверить диспозиции всех строк после отдельной сверки с переписью."""
+    problems: list[str] = []
+    allowed = {"measured", "rows_declared", "rows", CLASS_DECISIONS_KEY, ROW_DECISIONS_KEY}
+    if extra := document.keys() - allowed:
+        problems.append(f"лишние поля документа реестра: {sorted(map(str, extra))}")
+    try:
+        phase_to_scope, decisions = _scoped_decisions(document)
+    except CensusError as error:
+        # Неполная область не должна скрывать самостоятельную порчу класса или диспозиции.
+        problems.append(str(error))
+        phase_to_scope, decisions = {}, {}
+    try:
+        row_permits = _validated_row_permits(document, registry, problems)
+    except CensusError as error:
+        problems.append(str(error))
+        row_permits = set()
+
+    suite = root / SUITE_PREFIX.rstrip("/")
+    for record in records:
+        key = str(record.identity)
+        row = registry.get(record.identity)
+        if row is None:
+            problems.append(f"{key}: нет строки для проверки решения")
+            continue
+        historical = record.phase == HISTORIC_PHASE
+        klass, disposition = row.get("class"), row.get("disposition")
+        valid_class = isinstance(klass, str) and klass in PROHIBITION_CLASSES
+        if not valid_class:
+            problems.append(f"{key}: недопустимый `class` {klass!r}")
+        if disposition not in (*COVERAGE_DISPOSITIONS, PERMITTED, SEED_DISPOSITION):
+            problems.append(f"{key}: недопустимая `disposition` {disposition!r}")
+            continue
+
+        scope = phase_to_scope.get(record.phase)
+        decision = decisions.get((scope, klass), {}) if valid_class else {}
+        branch = decision.get("permit_branch", decision.get(DECISION_BRANCH_FIELD))
+        fields = set(registry_row(record))
+        if disposition in COVERAGE_DISPOSITIONS:
+            fields.update((RULE_NAME_FIELD, RULE_SITE_FIELD))
+            if historical:
+                fields.add(SUPERSEDED_BY_FIELD)
+            try:
+                _validate_rule_sites(row, suite)
+            except CensusError as error:
+                problems.append(f"{key}: {error}")
+        if disposition == PARTIALLY_ENFORCED:
+            fields.add(COVERAGE_NOTE_FIELD)
+            note = row.get(COVERAGE_NOTE_FIELD)
+            if not isinstance(note, str) or not note.strip():
+                problems.append(f"{key}: непокрытая часть требует `{COVERAGE_NOTE_FIELD}`")
+        permissions = set()
+        # При ошибке области форма ссылки на свой класс всё ещё проверяема, а право
+        # на это разрешение уже отклонено общей диагностикой области.
+        if valid_class and (branch == PERMIT_CLASS_BRANCH or scope is None):
+            permissions.add(klass)
+        if historical and key in row_permits:
+            permissions.add(key)
+        if disposition == PERMITTED:
+            fields.add(PERMIT_SCOPE_FIELD)
+            permit_scope = row.get(PERMIT_SCOPE_FIELD)
+            if not isinstance(permit_scope, str) or not permit_scope.strip() or (
+                valid_class and permit_scope not in permissions
+            ):
+                problems.append(f"{key}: `disposition` permitted без подходящего `permit_scope`")
+            if historical and record.verification == DECLARED_RULE_VERIFICATION:
+                problems.append(f"{key}: `disposition` permitted запрещена при `verification: test`")
+        if historical and disposition == PARTIALLY_ENFORCED:
+            fields.add(PERMIT_SCOPE_UNCOVERED_FIELD)
+            uncovered = row.get(PERMIT_SCOPE_UNCOVERED_FIELD)
+            if not isinstance(uncovered, str) or not uncovered.strip() or (
+                valid_class and uncovered not in permissions
+            ):
+                problems.append(f"{key}: остаток требует разрешения `{PERMIT_SCOPE_UNCOVERED_FIELD}`")
+        if disposition == SEED_DISPOSITION:
+            fields.add(UNRESOLVED_REASON_FIELD)
+            reason = row.get(UNRESOLVED_REASON_FIELD)
+            if historical or klass != PRODUCT_INVARIANT or reason != RULE_MISSING_REASON:
+                problems.append(
+                    f"{key}: `disposition` unresolved, `unresolved_reason` {reason!r}; "
+                    f"«{RULE_MISSING_REASON}» допустимо только для {PRODUCT_INVARIANT} вне Фазы 10"
+                )
+        if not historical and branch == PERMIT_CLASS_BRANCH and disposition != PERMITTED:
+            problems.append(f"{key}: `disposition` {disposition!r} при permit-class, требуется permitted")
+        if not historical and klass != PRODUCT_INVARIANT and disposition == PARTIALLY_ENFORCED:
+            problems.append(f"{key}: `disposition` partially-enforced допустима только для {PRODUCT_INVARIANT}")
+        if extra := row.keys() - fields:
+            problems.append(f"{key}: лишние поля для `disposition` {disposition!r}: {sorted(map(str, extra))}")
+    problems.extend(_historic_reference_problems(root, records, registry))
+    return problems
+
+
 def _check(root: Path) -> int:
     records = census(_plan_sources(root))
     _print_breakdown(records)
     document = load_registry(root / REGISTRY_RELATIVE_PATH)
     registry = _registry_rows(document)
     problems = _agreement_problems(records, document, registry)
-    # Ключи разрешения в строках реестра — ПЕЧАТАЮТСЯ, а не судятся: их заводит ответ владельца
-    # (план 15-12, задача 3; строки — план 15-13), и число здесь есть улика для человека.
     permit_keys = sum(
         1 for row in registry.values() for field in row if str(field).startswith(PERMIT_PREFIX)
     )
     print(f"ключей разрешения (`{PERMIT_PREFIX}*`) в строках реестра: {permit_keys}")
-    # Ответ владельца по классам — ПЕЧАТАЕТСЯ, а не судится: форму судит модуль теста.
     decisions = _class_decisions(document)
     permitted = sorted(
         str(decision[PERMIT_SCOPE_FIELD])
@@ -2480,7 +2716,6 @@ def _check(root: Path) -> int:
                 f"  класс {decision[DECISION_SCOPE_FIELD]}: "
                 f"{decision.get(DECISION_BRANCH_FIELD)}"
             )
-    # Ответ владельца по строкам (план 15-32) — ПЕЧАТАЕТСЯ, а не судится.
     row_decisions = _row_decisions(document)
     print(f"решений владельца по строкам (`{ROW_DECISIONS_KEY}`): {len(row_decisions)}")
     for decision in row_decisions:
@@ -2490,19 +2725,102 @@ def _check(root: Path) -> int:
         for problem in problems:
             print(f"  {problem}")
         return 1
+    if problems := _decision_problems(root, records, document, registry):
+        print("НАРУШЕНИЯ решений реестра:")
+        for problem in problems:
+            print(f"  {problem}")
+        return 1
     print(f"реестр: {len(registry)} строк, биекция с переписью — согласие")
+    return 0
+
+
+def _historical_registry(document: Mapping) -> tuple[dict, list, list]:
+    return (
+        {identity: row for identity, row in _registry_rows(document).items()
+         if phase_of(identity.plan_path) == HISTORIC_PHASE},
+        [decision for decision in _class_decisions(document) if not DECISION_SCOPE_FIELDS & decision.keys()],
+        _row_decisions(document),
+    )
+
+
+def _seed_review_candidate(
+    records: list[ProhibitionRecord], original: Mapping, candidate: Mapping,
+) -> tuple[dict, bytes]:
+    canonical = seed_registry(records, candidate, date.today().isoformat())
+    if _historical_registry(canonical) != _historical_registry(original):
+        raise CensusError("кандидат изменяет строки или решения Фазы 10")
+    if problems := _agreement_problems(records, canonical, _registry_rows(canonical)):
+        raise CensusError("расхождение после засева кандидата:\n" + "\n".join(problems))
+    payload = dump_registry(canonical).encode("utf-8")
+    if dump_registry(seed_registry(records, canonical, date.today().isoformat())).encode("utf-8") != payload:
+        raise CensusError("повторный засев кандидата изменяет байты реестра")
+    return canonical, payload
+
+
+def _review_inputs(root: Path) -> dict[Path, bytes]:
+    phase = root / REVIEW_PHASE_DIR
+    paths = [
+        root / REGISTRY_RELATIVE_PATH,
+        *(phase / f"23-BATCH-{batch}.yaml" for batch in REVIEW_BATCH_IDS),
+        *(phase / filename for filename in (DISPUTES_FILENAME, OWNER_FILENAME, ADDITIONS_FILENAME)),
+        *_plan_files(root).values(),
+        *(root / SUITE_PREFIX).rglob("*.py"),
+    ]
+    return {path: hashlib.sha256(path.read_bytes()).digest() for path in paths}
+
+
+def _apply_review(root: Path) -> int:
+    """Применить полный согласованный расчёт одним замещением после сверки входов."""
+    path = root / REGISTRY_RELATIVE_PATH
+    temporary = None
+    try:
+        inputs = _review_inputs(root)
+        original = load_registry(path)
+        records = census(_plan_sources(root))
+        candidate = _review_preview(root, records, original)
+        _, payload = _seed_review_candidate(records, original, candidate)
+        changed = hashlib.sha256(payload).digest() != inputs[path]
+        if changed:
+            with tempfile.NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.", delete=False) as handle:
+                temporary = Path(handle.name)
+                handle.write(payload)
+                handle.flush()
+                os.fsync(handle.fileno())
+            temporary.chmod(path.stat().st_mode & 0o777)
+        current = _review_inputs(root)
+        if current != inputs:
+            different = sorted(
+                item.relative_to(root).as_posix()
+                for item in inputs.keys() | current.keys() if inputs.get(item) != current.get(item)
+            )
+            raise CensusError("входы изменились во время --apply-review:\n" + "\n".join(different))
+        if temporary is not None:
+            if hashlib.sha256(path.read_bytes()).digest() != inputs[path]:
+                raise CensusError(f"реестр изменился перед записью: {path.relative_to(root)}")
+            os.replace(temporary, path)
+    except (OSError, UnicodeError) as error:
+        raise CensusError(f"--apply-review: {error}") from error
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+    status = "реестр записан" if changed else "реестр не изменился"
+    print(f"СВЕРЕНО --apply-review: {status}, строк {len(records)}")
     return 0
 
 
 def _review(root: Path, batch_id: str, *, require_evidence: bool = False) -> int:
     records = census(_plan_sources(root))
     document = load_registry(root / REGISTRY_RELATIVE_PATH)
-    if batch_id == "preview":
+    if batch_id in {"preview", "applied"}:
         candidate = _review_preview(root, records, document)
         if dump_registry(candidate) != dump_registry(_review_preview(root, records, document)):
             raise CensusError("повторный расчёт preview дал другой документ")
+        if batch_id == "applied":
+            candidate, payload = _seed_review_candidate(records, document, candidate)
+            if (root / REGISTRY_RELATIVE_PATH).read_bytes() != payload:
+                raise CensusError("--review applied: реестр на диске расходится с расчётом")
         owner = _read_review_owner(root / REVIEW_PHASE_DIR / OWNER_FILENAME)
-        _print_review_preview(candidate, len(owner["snapshot"]))
+        _print_review_preview(candidate, len(owner["snapshot"]), batch_id)
         return 0
     registry = _registry_rows(document)
     if problems := _agreement_problems(records, document, registry):
@@ -2841,16 +3159,34 @@ def main(argv: list[str] | None = None) -> int:
     по классу — `CensusError`, и она печатается строкой `ОТКАЗ: …` в поток ошибок с кодом 1,
     а не трассой мимо этого пути (IN-01, IN-02, план 15-20).
     """
-    parser = argparse.ArgumentParser(description="Перепись запретов планов вехи.")
+    parser = argparse.ArgumentParser(
+        description="Перепись запретов планов вехи.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "Новый план:\n"
+            "  1. Добавьте план и выполните --seed-registry. После засева --check отклоняет\n"
+            "     новые строки до разбора.\n"
+            "  2. Прочтите запрет в контексте плана, получите решение владельца для своей области\n"
+            "     и запишите класс и диспозицию. D-03 действует для однозначных дополнений к\n"
+            "     согласованной области Фазы 23.\n"
+            "  3. Запишите scope_id, scope_phases и scope_digest в class_decisions,\n"
+            "     укажите счётчики классов, владельца, дату и основание. Вычислите отпечаток\n"
+            "     через _decision_digest(rows) по plan, index, statement_digest и class\n"
+            "     всех строк области.\n"
+            "  4. Перед приёмкой выполните --check и\n"
+            "     uv run pytest tests/test_planning/test_plan_prohibitions_census.py -q"
+        ),
+    )
     mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--check", action="store_true", help="число, разбивка, согласие с реестром")
+    mode.add_argument("--check", action="store_true", help="биекция и решения во всех фазах")
     mode.add_argument("--list", action="store_true", help="перечень записей")
     mode.add_argument("--breakdown", action="store_true", help="разбивка по фазам и полям")
     mode.add_argument("--reconcile", action="store_true", help="сличение с сетями по строке")
     mode.add_argument("--seed-registry", action="store_true", help="засев скелета реестра")
+    mode.add_argument("--apply-review", action="store_true", help="применить подтверждённый разбор Фазы 23")
     mode.add_argument(
         "--review", metavar="РЕЖИМ",
-        help="сверка партии 01…11, all, cases, resolved, offer, approved, additions или preview",
+        help="сверка партии 01…11, all, cases, resolved, offer, approved, additions, preview или applied",
     )
     mode.add_argument(
         "--draft-classes", action="store_true", help="черновая разбивка: ВСЕ кандидаты"
@@ -2916,6 +3252,8 @@ def main(argv: list[str] | None = None) -> int:
             return _record(TREE_ROOT, arguments)
         if arguments.check:
             return _check(TREE_ROOT)
+        if arguments.apply_review:
+            return _apply_review(TREE_ROOT)
         if arguments.review is not None:
             return _review(TREE_ROOT, arguments.review, require_evidence=arguments.evidence)
         if arguments.list:
