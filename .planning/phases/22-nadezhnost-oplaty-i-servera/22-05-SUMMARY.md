@@ -24,7 +24,7 @@ Both Compose configurations remove the Docker socket mount from `web`. The defau
 
 1. **Task 1: Remove the socket from web** - `be1f668c` (test), `330a179b` (feat)
 2. **Task 2: Verify inherited Compose settings** - `99ce725b` (test), `404eef41` (feat), `6c022211` (test), `618342ba` (fix)
-3. **Task 3: Move the backfill recipe and help** - `3ce1d99d` (test), `59164b88` (feat)
+3. **Task 3: Move the backfill recipe and help** - `3ce1d99d` (test), `59164b88` (feat), `590160a1` (review fix)
 
 ## Verification
 
@@ -35,3 +35,5 @@ Targeted deployment and webhook checks passed 35 tests. The expanded Compose che
 Both Compose files rendered successfully with local settings. The rendered web services had neither a volume mount nor `DOCKER_HOST`. Live rollout and worker checks are the phase's owner acceptance gate.
 
 The first full Wave 3 suite found two failures in the PyYAML importer census. The Compose tests now use the parser from the existing HTTPS tests. This keeps the direct-import allowlist and dependency manifest intact. The census, Compose, billing and HTTPS regression rerun passed 56 tests.
+
+The production group collector also runs in `celery-worker-default` because its WA and MAX adapters use the container managers. The Compose guard follows inherited mounts and checks capabilities and environment on `web` itself.

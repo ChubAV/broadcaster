@@ -72,4 +72,6 @@ created: "2026-12-13"
 
 ## Security Audit Trail
 
-ASVS level 1 source and test evidence reviewed on 2026-12-13. All 35 registered threats have a disposition. High-severity open threats count is zero.
+ASVS level 1 source and test evidence reviewed on 2026-12-13. All 35 registered threats have a disposition. High-severity open threats in the planned register count is zero.
+
+The [review disposition](22-REVIEW-DISPOSITION.md) documents the remaining capacity limit of the shared Celery queue and the limits of per-attempt SDK socket timeouts.

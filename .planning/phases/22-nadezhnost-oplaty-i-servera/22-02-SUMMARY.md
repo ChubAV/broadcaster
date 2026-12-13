@@ -23,7 +23,7 @@ The owner-approved late-payment behavior is covered by a service test. A result 
 ## Task Commits
 
 1. **Task 1: Event-loop tracer and reservation deadline** - `cd4bf2ad` (test), `139844bb` (feat)
-2. **Task 2: Cancellation and reservation outcome** - `f001d979` (test), `7d5204e3` (feat)
+2. **Task 2: Cancellation and reservation outcome** - `f001d979` (test), `7d5204e3` (feat), `b24dc209` (review fix)
 3. **Task 3: SDK HTTP deadlines** - `b732f6cb` (test), `6470dd6d` (feat)
 
 ## Verification
@@ -33,3 +33,5 @@ The owner-approved late-payment behavior is covered by a service test. A result 
 The cancellation, intent and billing error suite passed 48 tests. The final SDK, payment and page suite passed 46 tests. Additional controls detected use of the default pool, a generic timeout event, a late ID attached to the reservation, removal of the adapter or its retry policy, and overriding an explicit timeout.
 
 Resumed the original Wave 2 worktree and kept its tracer commits.
+
+The review fix checks that subscription amounts fit the payment column and waits for reservation expiry to commit before unwinding a cancelled request. The regression test cancels the request during that commit and checks the result with a separate session. The user-facing deadline is 15 seconds. The SDK's per-attempt timeouts still govern the detached network call.
