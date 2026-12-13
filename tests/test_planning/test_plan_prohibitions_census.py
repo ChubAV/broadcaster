@@ -5416,3 +5416,177 @@ def test_cens_seeded_plan_fields_in_every_phase(live_census, registry_document):
         problems = _live_decision_offences(tool.TREE_ROOT, live_census, document)
         offenders = set(_named(line for line in problems if f"`{field}`" in line))
         assert {_row_name(row) for row in by_phase.values()} <= offenders
+
+
+def test_cens_gap_report(cens_review_union, tmp_path, capsys):
+    phase_dir, batch, registry_path = cens_review_union
+    phase_plan = phase_dir / "23-17-PLAN.md"
+    summary = phase_dir / "23-17-SUMMARY.md"
+    report = phase_dir / "23-GAPS.md"
+    verification = phase_dir / "23-VERIFICATION.md"
+    handoff = "<!-- CENS-03-POST-WAVE BEGIN -->\nПередача проверки.\n<!-- CENS-03-POST-WAVE END -->\n"
+    phase_plan.write_text(handoff, encoding="utf-8")
+    owner = _cens_approved_packet(phase_dir)
+    _write_cens_review_document(phase_dir / "23-ADDITIONS.yaml", {
+        "owner_version": owner["version"], "reviewed_on": "2026-12-13",
+        "rows": [], "groups": [],
+    })
+    document = tool.load_registry(registry_path)
+    [historical_row] = _decision_scope_rows(document["rows"])
+    historical_row.update({
+        "class": "gate-integrity", "disposition": "permitted", "permit_scope": "gate-integrity",
+    })
+    document["class_decisions"] = _cens_scope_answer([historical_row])
+    document["row_decisions"] = []
+
+    def apply():
+        registry_path.write_text(tool.dump_registry(document), encoding="utf-8")
+        assert tool.main(["--apply-review"]) == 0, capsys.readouterr().err
+        capsys.readouterr()
+
+    def check(mode, *errors):
+        result = tool.main(["--review", mode])
+        output = capsys.readouterr()
+        if errors:
+            assert result == 1, output
+            assert output.err.startswith("ОТКАЗ:"), output
+            assert all(error in output.err for error in errors), output
+        else:
+            assert result == 0, output.err
+            assert f"СВЕРЕНО {mode}" in output.out
+
+    empty = "# Находки\n\n- Отсутствуют: 0\n- Частичные: 0\n"
+    apply()
+    report.write_text(empty, encoding="utf-8")
+    check("gaps")
+    report.unlink()
+    check("gaps", "23-GAPS.md")
+
+    live_plan = tmp_path / batch[0]["plan"]
+    archived_plan = (
+        tmp_path / tool.ARCHIVED_PHASES_DIR / live_plan.parent.name / live_plan.name
+    )
+    archived_plan.parent.mkdir(parents=True)
+    live_plan.rename(archived_plan)
+    for card in batch:
+        card["class"] = "product-invariant"
+        card["context"] = f"{archived_plan.relative_to(tmp_path).as_posix()}#L1"
+    absent = _cens_absent_evidence()
+    batch[0]["evidence"] = absent
+    rule = tmp_path / "tests/test_sample.py"
+    rule.parent.mkdir()
+    rule.write_text("def test_guard():\n    assert True\n", encoding="utf-8")
+    batch[1]["evidence"] = {
+        "behavior": "Сохранить данные.",
+        "search": "Просмотрено временное дерево проверок.",
+        "finding": "Проверяется одиночная запись.",
+        "disposition": "partially-enforced",
+        "rules": ["tests/test_sample.py::test_guard"],
+        "sites": ["tests/test_sample.py:1"],
+        "coverage_note": "Повтор записи остаётся без проверки.",
+    }
+    _write_cens_batch(phase_dir / "23-BATCH-01.yaml", batch)
+    _cens_approved_packet(phase_dir)
+    apply()
+
+    registry_lines = registry_path.read_text(encoding="utf-8").splitlines()
+    plan_lines = archived_plan.read_text(encoding="utf-8").splitlines()
+    plan_positions = [pos for pos, line in enumerate(plan_lines, 1) if "- statement:" in line]
+    archive_link = f"../../milestones/v2.1-phases/{archived_plan.parent.name}/{archived_plan.name}"
+    registry_link = "../../milestones/v2.1-phases/" + "/".join(registry_path.parts[-2:])
+    keys, headings = [], []
+    for card, plan_line in zip(batch, plan_positions, strict=True):
+        key = f"{card['plan']}#{card['index']}"
+        prefix = f"- {{plan: {card['plan']}, index: {card['index']},"
+        registry_start = next(
+            pos for pos, line in enumerate(registry_lines, 1) if line.startswith(prefix)
+        )
+        keys.append(key)
+        headings.append(
+            f"- `{key}` — `{card['evidence']['disposition']}` — `{card['statement_digest']}`"
+            f" — [Реестр]({registry_link}#L{registry_start}) · [План]({archive_link}#L{plan_line})\n"
+        )
+    missing_row = headings[0] + f"  - Причина: правила нет\n  - Поиск: {absent['search']}\n"
+    partial_row = headings[1] + (
+        "  - Проверяется: Проверяется одиночная запись.\n"
+        "  - Правило: test_guard\n"
+        "  - Место: tests/test_sample.py:1\n"
+        "  - Остаток: Повтор записи остаётся без проверки.\n"
+    )
+    counts = "- Отсутствуют: 1\n- Частичные: 1"
+    link = "[Находки для следующей вехи](23-GAPS.md)"
+    group = (
+        f"# Находки\n\n{counts}\n\n"
+        "## Сохранение данных\n\n"
+        "- Серьёзность: высокая\n"
+        "- Последствия: потеря записи.\n"
+        "- Обоснование: восстановить запись невозможно.\n\n"
+    )
+    complete = group + missing_row + "\n" + partial_row
+    for bad_report, detail in (
+        (empty, keys[0]),
+        (group + partial_row, keys[0]),
+        (group + missing_row, keys[1]),
+        (complete + missing_row, keys[0]),
+        (complete.replace(keys[0], keys[0].replace("#0", "#9")), "#9"),
+        (complete.replace(batch[0]["statement_digest"], "a" * 12), keys[0]),
+        (complete.replace(f"#L{plan_positions[0]})", f"#L{plan_positions[1]})"), keys[0]),
+        (complete.replace(f"#L{registry_start})", "#L1)"), keys[1]),
+        (complete.replace(archive_link, registry_link), keys[0]),
+        (complete.replace("Правило: test_guard", "Правило: test_invented"), "Правило"),
+        (complete.replace("Место: tests/test_sample.py:1", "Место: tests/test_sample.py:2"), "Место"),
+        (complete.replace("Поиск: " + absent["search"], "Поиск: Выдуманный поиск."), "Поиск"),
+        (complete.replace("  - Остаток: Повтор записи остаётся без проверки.\n", ""), "Остаток"),
+        (complete.replace("Обоснование: восстановить запись невозможно.", "Обоснование:"), "Обоснование"),
+    ):
+        report.write_text(bad_report, encoding="utf-8")
+        check("gaps", report.name, detail)
+    report.write_text(complete, encoding="utf-8")
+    check("gaps")
+    check("final", verification.name)
+
+    summary.write_text(handoff, encoding="utf-8")
+    todo_name = "classify-420-prohibitions-outside-phase-10.md"
+    original = next(
+        path for path in (TREE_ROOT / ".planning/todos").glob(f"*/{todo_name}")
+        if path.parent.name in {"pending", "completed"}
+    ).read_bytes()
+    saved = tmp_path / ".planning/todos/completed" / todo_name
+    saved.parent.mkdir(parents=True)
+    saved.write_bytes(original)
+    intermediate = f"---\nstatus: gaps_found\n---\n\n## CENS-03\n\n{counts}\n\n{link}\n"
+    verification.write_text(intermediate, encoding="utf-8")
+    check("final")
+    for body in (
+        intermediate.replace(link, ""),
+        intermediate.replace("23-GAPS.md", "other.md"),
+        intermediate.replace("23-GAPS.md", "other.md").replace("gaps_found", "passed"),
+        intermediate.replace(link, f"<!-- {link} -->"),
+        intermediate.replace(link, f"```markdown\n{link}\n```"),
+        intermediate.replace(link, f"    {link}"),
+        intermediate.replace(link, f"`{link}`"),
+        intermediate.replace(link, f"> {link}"),
+        intermediate.replace(link, f"<pre>\n\n{link}\n\n</pre>"),
+        intermediate.replace(link, f"## Пример\n\n{link}"),
+        intermediate.replace("CENS-03", "CENS-04"),
+        intermediate.replace("Частичные: 1", "Частичные: 2"),
+        intermediate.replace("Отсутствуют: 1", "Отсутствуют: 0"),
+    ):
+        verification.write_text(body, encoding="utf-8")
+        check("final", verification.name, "CENS-03")
+    verification.write_text(intermediate, encoding="utf-8")
+    for wrong_handoff in ("", handoff.replace("Передача", "Подмена"), handoff * 2):
+        summary.write_text(wrong_handoff, encoding="utf-8")
+        check("final", summary.name, "CENS-03-POST-WAVE")
+    summary.write_text(handoff, encoding="utf-8")
+    saved.write_bytes(original + b"\n")
+    check("final", todo_name)
+    saved.unlink()
+    check("final", todo_name)
+    saved.write_bytes(original)
+    pending = saved.parent.parent / "pending" / todo_name
+    pending.parent.mkdir()
+    pending.write_bytes(original)
+    check("final", todo_name)
+    pending.unlink()
+    check("final")
