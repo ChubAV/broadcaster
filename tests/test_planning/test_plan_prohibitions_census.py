@@ -692,6 +692,12 @@ def _class_decision_offences(decisions, rows) -> list[str]:
     число решения и реестр не расходятся молча. Ни одно из них не знает, СКОЛЬКО классов
     разрешено: это ответ владельца, а не свойство формы.
     """
+    if any(tool.DECISION_SCOPE_FIELDS & decision.keys() for decision in decisions):
+        try:
+            tool._scoped_decisions({"class_decisions": decisions, "rows": list(rows)})
+        except tool.CensusError as error:
+            return [str(error)]
+        return []
     covered = Counter(str(row.get("class")) for row in _decision_scope_rows(rows))
     offences: list[str] = []
     seen: Counter = Counter()

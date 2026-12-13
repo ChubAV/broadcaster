@@ -74,6 +74,7 @@ from __future__ import annotations
 import argparse
 import ast
 import hashlib
+import json
 import os
 import re
 import sys
@@ -137,6 +138,16 @@ CLASS_DECISIONS_KEY = "class_decisions"
 PERMIT_SCOPE_FIELD = "permit_scope"
 DECISION_SCOPE_FIELD = "decision_scope"
 DECISION_BRANCH_FIELD = "decision_branch"
+PERMIT_SPREAD_FLAGS = ("permit_applies_to_phase", "permit_applies_to_milestone")
+PERMIT_DECISION_FIELDS = frozenset({
+    "permit_branch", "permitted_by", "permitted_on", "permit_basis", PERMIT_SCOPE_FIELD,
+    "permit_covers_prohibitions", *PERMIT_SPREAD_FLAGS,
+})
+OTHER_DECISION_FIELDS = frozenset({
+    DECISION_BRANCH_FIELD, "decided_by", "decided_on", "decision_basis", DECISION_SCOPE_FIELD,
+    "decision_covers_prohibitions", "work_addressee",
+})
+DECISION_SCOPE_FIELDS = {"scope_id", "scope_phases", "scope_digest"}
 
 # Порядок полей строки реестра — ради воспроизводимого вывода засева.
 REGISTRY_FIELD_ORDER = (
@@ -738,11 +749,14 @@ def _row_permits(document: Mapping) -> frozenset[str]:
 
     Форму записи судит модуль теста; режим записи берёт отсюда только ОБЛАСТЬ записи.
     """
-    return frozenset(
-        str(decision.get(PERMIT_SCOPE_FIELD))
-        for decision in _row_decisions(document)
-        if decision.get("permit_branch") == PERMIT_ROW_BRANCH
-    )
+    permits = set()
+    for decision in _row_decisions(document):
+        key = decision.get(PERMIT_SCOPE_FIELD)
+        if decision.get("permit_branch") == PERMIT_ROW_BRANCH and isinstance(key, str):
+            plan, _, index = key.rpartition("#")
+            if phase_of(plan) == HISTORIC_PHASE and index.isdecimal():
+                permits.add(key)
+    return frozenset(permits)
 
 
 def plan_numbers(sources: Mapping[str, str]) -> frozenset[str]:
@@ -1044,7 +1058,7 @@ def _permit_uncovered_fields(
     предмета не закрытым ничем, и гейт назвал бы строку. Отказ поднимается ДО первой записи.
     """
     klass = str(row.get("class"))
-    branch = _branch_by_class(document).get(klass)
+    branch = _branch_by_class(document, phase=str(row.get("phase"))).get(klass)
     permitted_class = branch == PERMIT_CLASS_BRANCH
     identity = f"{row.get('plan')}#{row.get('index')}"
     # Разрешение строки (план 15-32): запись блока `row_decisions` с областью = тождество.
@@ -1852,6 +1866,113 @@ def _review_class_branch(entry: Mapping, field: str, name: str) -> str:
     return branch
 
 
+def _decision_digest(rows: Iterable[Mapping]) -> str:
+    entries = sorted(
+        (row["plan"], row["index"], row["statement_digest"], row["class"])
+        for row in rows
+    )
+    return hashlib.sha256(
+        json.dumps(entries, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+
+
+def _scoped_decisions(
+    document: Mapping, *, allow_seeded: bool = False,
+) -> tuple[dict[str, str], dict[tuple[str, str], dict]]:
+    """Проверить непересекающиеся области и вернуть индексы по фазе и по (область, класс)."""
+    rows_by_phase: dict[str, list[dict]] = {}
+    for identity, row in _registry_rows(document).items():
+        phase = phase_of(identity.plan_path)
+        if row.get("phase") != phase:
+            raise CensusError(f"{identity}: `phase` расходится с фазой плана {phase}")
+        rows_by_phase.setdefault(phase, []).append(row)
+    by_scope_class: dict[tuple[str, str], dict] = {}
+    phases_by_scope: dict[str, tuple[str, ...]] = {}
+    phase_to_scope = {HISTORIC_PHASE: HISTORIC_PHASE}
+    for decision in _class_decisions(document):
+        scope_fields = decision.keys() & DECISION_SCOPE_FIELDS
+        fields = decision.keys() - DECISION_SCOPE_FIELDS
+        if scope_fields and scope_fields != DECISION_SCOPE_FIELDS:
+            raise CensusError(f"неполные поля области: {sorted(DECISION_SCOPE_FIELDS - scope_fields)}")
+        scope = HISTORIC_PHASE
+        if scope_fields:
+            scope = _review_text(decision, "scope_id")
+            phases = decision["scope_phases"]
+            if scope == HISTORIC_PHASE or not (
+                isinstance(phases, list) and phases
+                and all(isinstance(phase, str) and phase != HISTORIC_PHASE for phase in phases)
+                and phases == sorted(set(phases))
+            ):
+                raise CensusError(f"{scope}: недопустимые `scope_phases`: {phases!r}")
+            if _review_text(decision, "scope_digest").strip() != decision["scope_digest"]:
+                raise CensusError(f"{scope}: пробелы в `scope_digest`")
+            if phases_by_scope.setdefault(scope, tuple(phases)) != tuple(phases):
+                raise CensusError(f"{scope}: разные `scope_phases` внутри области")
+            for phase in phases:
+                if phase_to_scope.setdefault(phase, scope) != scope:
+                    raise CensusError(f"фаза {phase} включена в две области")
+
+        if fields == PERMIT_DECISION_FIELDS:
+            name = _review_text(decision, PERMIT_SCOPE_FIELD)
+            if decision["permit_branch"] != PERMIT_CLASS_BRANCH:
+                raise CensusError(f"{scope}/{name}: неверная ветвь `permit_branch`")
+            for flag in PERMIT_SPREAD_FLAGS:
+                if decision[flag] is not False:
+                    raise CensusError(f"{scope}/{name}: `{flag}` должно быть false")
+            for field in ("permitted_by", "permitted_on", "permit_basis"):
+                _review_text(decision, field)
+            if scope_fields:
+                _review_class_branch(decision, "permit_branch", name)
+        elif fields == OTHER_DECISION_FIELDS:
+            name = _review_text(decision, DECISION_SCOPE_FIELD)
+            if decision[DECISION_BRANCH_FIELD] not in (REQUIRE_ENFORCEMENT_BRANCH, ROW_BY_ROW_BRANCH):
+                raise CensusError(f"{scope}/{name}: неверная ветвь `{DECISION_BRANCH_FIELD}`")
+            for field in ("decided_by", "decided_on", "decision_basis", "work_addressee"):
+                _review_text(decision, field)
+        else:
+            raise CensusError(f"{scope}: поля решения не совпадают с формой: {sorted(fields)}")
+        if name not in PROHIBITION_CLASSES or (scope, name) in by_scope_class:
+            raise CensusError(f"{scope}/{name}: неизвестный или повторный класс")
+        by_scope_class[scope, name] = decision
+
+    if not allow_seeded or phases_by_scope:
+        if missing := sorted(rows_by_phase.keys() - phase_to_scope.keys()):
+            raise CensusError(f"фазы без области решения: {', '.join(missing)}")
+    if any(scope == HISTORIC_PHASE for scope, _ in by_scope_class) or (
+        HISTORIC_PHASE in rows_by_phase and (not allow_seeded or phases_by_scope)
+    ):
+        phases_by_scope[HISTORIC_PHASE] = (HISTORIC_PHASE,)
+    for scope, phases in sorted(phases_by_scope.items()):
+        if scope != HISTORIC_PHASE and (unknown := sorted(set(phases) - rows_by_phase.keys())):
+            raise CensusError(f"{scope}: лишние фазы в `scope_phases`: {', '.join(unknown)}")
+        rows = [row for phase in phases for row in rows_by_phase.get(phase, ())]
+        for row in rows:
+            klass = row.get("class")
+            if not isinstance(klass, str) or klass not in PROHIBITION_CLASSES:
+                raise CensusError(f"{row['plan']}#{row['index']}: неизвестный класс {klass!r}")
+            digest = row.get("statement_digest")
+            if scope != HISTORIC_PHASE and (
+                not isinstance(digest, str) or not re.fullmatch(rf"[0-9a-f]{{{DIGEST_LENGTH}}}", digest)
+            ):
+                raise CensusError(f"{row['plan']}#{row['index']}: неверный `statement_digest`")
+        counts = Counter(row["class"] for row in rows)
+        digest = _decision_digest(rows) if scope != HISTORIC_PHASE else None
+        for name in sorted(PROHIBITION_CLASSES):
+            decision = by_scope_class.get((scope, name))
+            if decision is None:
+                raise CensusError(f"{scope}/{name}: решение отсутствует")
+            if digest is not None and decision["scope_digest"] != digest:
+                raise CensusError(f"{scope}/{name}: `scope_digest` расходится с составом области")
+            field = (
+                "permit_covers_prohibitions" if PERMIT_SCOPE_FIELD in decision
+                else "decision_covers_prohibitions"
+            )
+            covers = decision[field]
+            if type(covers) is not int or covers != counts[name]:
+                raise CensusError(f"{scope}/{name}: `{field}` {covers!r}, ожидается {counts[name]}")
+    return phase_to_scope, by_scope_class
+
+
 def _review_owner_rows(root: Path, decision: Mapping, cards: Mapping[str, dict]) -> None:
     name = decision["class"]
     branch = decision["branch"]
@@ -2233,28 +2354,27 @@ def _list(root: Path, phase: str | None, klass: str | None = None) -> int:
     return 0
 
 
-def _branch_by_class(document: Mapping) -> dict[str, str]:
-    """Ветвь ответа владельца по имени класса — для глаз человека и режима записи, не для гейта.
+def _branch_by_class(document: Mapping, *, phase: str = HISTORIC_PHASE) -> dict[str, str]:
+    """Ветви классов только в области указанной фазы."""
+    phase_to_scope, table = _scoped_decisions(document, allow_seeded=True)
+    return _scope_branches(table, phase_to_scope.get(phase))
 
-    Режим `--record` берёт отсюда ветвь класса строки, чтобы поставить либо отказать в
-    `permit_scope_uncovered`; гейт судит то же своим помощником `_branch_of_class`.
-    """
-    branches: dict[str, str] = {}
-    for decision in _class_decisions(document):
-        if PERMIT_SCOPE_FIELD in decision:
-            branches[str(decision[PERMIT_SCOPE_FIELD])] = str(decision.get("permit_branch"))
-        elif DECISION_SCOPE_FIELD in decision:
-            branches[str(decision[DECISION_SCOPE_FIELD])] = str(
-                decision.get(DECISION_BRANCH_FIELD)
-            )
-    return branches
+
+def _scope_branches(
+    table: Mapping[tuple[str, str], dict], scope: str | None,
+) -> dict[str, str]:
+    return {
+        name: decision.get("permit_branch", decision.get(DECISION_BRANCH_FIELD))
+        for (area, name), decision in table.items() if area == scope
+    }
 
 
 def _breakdown(root: Path) -> int:
     records = census(_plan_sources(root))
     document = load_registry(root / REGISTRY_RELATIVE_PATH)
     registry = _registry_rows(document)
-    branches = _branch_by_class(document)
+    phase_to_scope, table = _scoped_decisions(document, allow_seeded=True)
+    branches = _scope_branches(table, HISTORIC_PHASE)
     print("по фазам:")
     for phase, count in phase_breakdown(records).items():
         print(f"  фаза {phase}: {count}")
@@ -2292,6 +2412,14 @@ def _breakdown(root: Path) -> int:
         f"  сумма по классам области решений: {sum(by_class.values())} "
         f"(классов {len(by_class)})"
     )
+    current_counts = Counter(
+        (phase_to_scope.get(record.phase), class_of(record)) for record in records
+    )
+    for area in sorted(set(phase_to_scope.values()) - {HISTORIC_PHASE}):
+        phases = sorted(phase for phase, scope_id in phase_to_scope.items() if scope_id == area)
+        print(f"по классам области решений {area} (фазы {', '.join(phases)}):")
+        for name, branch in sorted(_scope_branches(table, area).items()):
+            print(f"  {name}: {current_counts[area, name]} — {branch}")
 
     def row_of(record: ProhibitionRecord) -> Mapping:
         return registry.get(record.identity, {})
