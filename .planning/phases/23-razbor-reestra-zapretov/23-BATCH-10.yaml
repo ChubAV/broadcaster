@@ -1,0 +1,1519 @@
+# plan хранит логическое тождество, context указывает на физический план и строки задачи.
+# Цитаты и отпечатки сняты с живой переписи. Пары candidates требуют решения по D-04.
+rows:
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-01-PLAN.md
+    index: 0
+    statement_digest: "a403972fc7ce"
+    quote: "MUST NOT писать в колонки `phone` / `phone_is_manual` мимо `record_reported_phone`: ни присваиванием атрибуту или аргументу конструктора `MessengerAccount(phone=…)`, ни `update(...)`, ни сырым SQL, ни DML внутри CTE, ни `INSERT OR REPLACE`; имена таблиц и колонок — в регистре модели (принятые границы Фазы 16 CR-09, WR-40, IN-29, форма `raw-dbapi-sql-from-a-parameter`; STATE.md, адресат — мастер Фазы 19)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-01-PLAN.md#L245-L250
+    rationale: >-
+      Создаваемый после QR или 2FA аккаунт получает номер через record_reported_phone перед общим
+      коммитом. Обход писателя любой из названных форм меняет контракт сохранения и защиты номера.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Сохранение номера TG через единственный писатель, включая защиту от обхода через ORM и SQL.
+      search: >-
+        По ссылкам 19-01 прочитаны test_tg_user_auth, test_phone_single_writer_gate и
+        test_phone_writer_runtime_guard. Поиск rg -n
+        'record_reported_phone|record_.*phone|raw-dbapi-sql-from-a-parameter|GUARD_BOUNDARY_WRITES'
+        tests/test_routes tests/test_application сопоставлен с QR и 2FA.
+      finding: >-
+        QR и 2FA перечитывают новый аккаунт с номером и false для ручного флага. Статический обход app и
+        scripts отвергает распознанные записи вне модуля и проверяет непустоту. Замеры формы SQL из
+        параметра и границ защиты фиксируют пределы правила.
+      disposition: partially-enforced
+      rules:
+        - tests/test_routes/test_tg_user_auth.py::test_a_qr_scan_gives_the_new_account_its_number_without_a_second_connection
+        - tests/test_routes/test_tg_user_auth.py::test_a_right_password_gives_the_new_account_its_number
+        - tests/test_application/test_phone_single_writer_gate.py::test_no_phone_write_outside_the_writer_in_the_live_tree
+      sites:
+        - tests/test_routes/test_tg_user_auth.py:486
+        - tests/test_routes/test_tg_user_auth.py:580
+        - tests/test_application/test_phone_single_writer_gate.py:3891
+      coverage_note: >-
+        Сырой DBAPI с текстом из параметра не покрыт. Граница на исполнении также включает
+        непросматриваемый текст SQL и некоторые формы с регистром имени таблицы. Трасеры не наблюдают
+        прямой вызов record_reported_phone.
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-01-PLAN.md
+    index: 1
+    statement_digest: "7889fbbd2eaa"
+    quote: "MUST NOT получать номер Telegram вторым запросом (`get_me()` или иным) и MUST NOT ставить `await` между проверкой `_owned`/статуса и `_qr_sessions.pop` в `complete_auth` (D-02, пометка роадмапа)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-01-PLAN.md#L237-L250
+    rationale: >-
+      Ответ входа уже содержит User, а номер и строка сессии изымаются одним pop. Запрет второго запроса
+      охраняет соединение, отсутствие await в критическом участке охраняет единственность выдачи
+      результата.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        QR и 2FA используют ответ входа, а complete_auth снимает номер с сессией без передачи управления
+        между проверкой и pop.
+      search: >-
+        По прямым ссылкам проверены test_tg_user_auth и test_telegram_user. Поиск rg -n
+        'get_me.assert_not_called|concurrent_completes|same_pop|ast.Await' tests/test_routes
+        tests/test_messengers не дал отдельного правила для синтаксиса участка _owned—pop.
+      finding: >-
+        QR проверяет одну фабрику и один connect. 2FA проверяет отсутствие нового connect, оба исключают
+        вызов get_me. Два конкурентных завершения дают одну строку, повтор после снятия возвращает пустоту
+        и номер передаётся вместе с сессией.
+      disposition: partially-enforced
+      rules:
+        - tests/test_routes/test_tg_user_auth.py::test_a_qr_scan_gives_the_new_account_its_number_without_a_second_connection
+        - tests/test_routes/test_tg_user_auth.py::test_a_right_password_gives_the_new_account_its_number
+        - tests/test_messengers/test_telegram_user.py::test_concurrent_completes_yield_one_session_string
+        - tests/test_messengers/test_telegram_user.py::test_complete_auth_hands_over_the_number_from_the_same_pop
+      sites:
+        - tests/test_routes/test_tg_user_auth.py:486
+        - tests/test_routes/test_tg_user_auth.py:580
+        - tests/test_messengers/test_telegram_user.py:701
+        - tests/test_messengers/test_telegram_user.py:763
+      coverage_note: >-
+        Конкурентные тесты закрепляют результат на своих точках переключения. Отдельной проверки
+        отсутствия любого await в конкретном участке или произвольного иного удалённого запроса нет.
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-01-PLAN.md
+    index: 2
+    statement_digest: "5df95c6f87c4"
+    quote: "MUST NOT передавать номер, `User`, `QRAuthState` или `QrAuthResult` в вызовы журнала, `print` и тексты ответа; журналу — только `account_id` и `outcome`; на маску журнала (WR-41, WR-42) не полагаться (D-07, PHONE-21)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-01-PLAN.md#L237-L248
+    rationale: >-
+      QR и 2FA проходят с чувствительным User и датаклассами состояния. Запрет охраняет приватность номера
+      в ответах и журналах, включая состав разрешённых полей события сохранения.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Номер и объекты результата TG не выходят в журнал, stdout или тело ответа подключения.
+      search: >-
+        По ссылкам 19-01 прочитаны test_tg_user_auth, test_telegram_user и test_phone_privacy_gate. Поиск
+        rg -n 'tg_phone_captured|QRAuthState|QrAuthResult|capsys' tests/test_routes tests/test_messengers
+        tests/test_phone_privacy_gate.py.
+      finding: >-
+        Лог-тест 2FA проверяет ровно account_id и outcome после вычитания служебных ключей и отсутствие
+        номера. Оба ответа «Подключено» исключают варианты номера, repr двух датаклассов — его цифры.
+        Python-гейт проверяет распознанные вызовы вывода.
+      disposition: partially-enforced
+      rules:
+        - tests/test_routes/test_tg_user_auth.py::test_the_capture_log_carries_no_number
+        - tests/test_routes/test_tg_user_auth.py::test_a_qr_scan_gives_the_new_account_its_number_without_a_second_connection
+        - tests/test_routes/test_tg_user_auth.py::test_a_right_password_gives_the_new_account_its_number
+        - tests/test_messengers/test_telegram_user.py::test_the_number_stays_out_of_the_state_and_result_repr
+        - tests/test_phone_privacy_gate.py::test_no_number_reaches_a_python_log_call_in_the_live_trees
+      sites:
+        - tests/test_routes/test_tg_user_auth.py:644
+        - tests/test_routes/test_tg_user_auth.py:486
+        - tests/test_routes/test_tg_user_auth.py:580
+        - tests/test_messengers/test_telegram_user.py:755
+        - tests/test_phone_privacy_gate.py:5336
+      coverage_note: >-
+        Прямой запрет передавать сами объекты User и состояния, все виды их преобразования и stdout на
+        всех ветках входа не обеспечен этими утверждениями.
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-01-PLAN.md
+    index: 3
+    statement_digest: "71a525c67758"
+    quote: "MUST NOT добавлять тест, вызывающий `TelegramUserMessenger.check_connection()` или утверждающий «`get_me` вернул `None` ⇒ подключён» как норму (D-08)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-01-PLAN.md#L304-L311
+    rationale: >-
+      Указание адресовано авторам проверок мастера. Норма для успешного входа доказывается на фабрике
+      клиента и результате входа. Утверждение про отозванную сессию закрепило бы отдельный известный
+      дефект.
+    class: gate-integrity
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-01-PLAN.md
+    index: 4
+    statement_digest: "7ff3d98840da"
+    quote: "MUST NOT показывать номер на шаге «Подключено» мастера (D-12) и MUST NOT заводить новый маршрут, форму или код уведомления (числа сквозных гейтов не двигаются)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-01-PLAN.md#L245-L275
+    rationale: >-
+      Скрытие номера на последнем шаге наблюдаемо пользователем и требует проверки, если взять смысл D-12.
+      Упоминание новых маршрутов, форм и кодов также позволяет прочитать строку как ограничение на рост
+      периметра гейтов. Рекомендация опирается на явный критерий done о шаге «Подключено». От выбора
+      зависит, требуется ли правило для видимого шага мастера или достаточно согласовать ограничение на
+      рост периметра.
+    candidates: [product-invariant, gate-integrity]
+    recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Завершение мастера TG без номера при сохранении прежней поверхности маршрутов, форм и уведомлений.
+      search: >-
+        По прямым ссылкам найдены утверждения D-12 в test_tg_user_auth и счётчики в test_htmx_gates,
+        test_htmx_post_pairs. Поиск rg -n
+        'Подключено|PAIRED_302_ASSERTIONS_DECLARED|MUTATING_ROUTE_COUNT|WRITE_FORM_PLACES'
+        tests/test_routes tests/test_pages.
+      finding: >-
+        Два успешных входа QR и 2FA проверяют отсутствие сырого и показного номера во фрагменте.
+        Статическое правило сравнивает число POST-обработчиков с объявленным, а счётчик 302 измеряет свою
+        вселенную конвертированных POST.
+      disposition: partially-enforced
+      rules:
+        - tests/test_routes/test_tg_user_auth.py::test_a_qr_scan_gives_the_new_account_its_number_without_a_second_connection
+        - tests/test_routes/test_tg_user_auth.py::test_a_right_password_gives_the_new_account_its_number
+        - tests/test_pages/test_htmx_gates.py::test_the_number_of_post_handlers_is_the_declared_one
+        - tests/test_pages/test_htmx_post_pairs.py::test_the_number_of_paired_302_assertions_is_the_declared_one
+      sites:
+        - tests/test_routes/test_tg_user_auth.py:486
+        - tests/test_routes/test_tg_user_auth.py:580
+        - tests/test_pages/test_htmx_gates.py:1399
+        - tests/test_pages/test_htmx_post_pairs.py:3617
+      coverage_note: >-
+        Мастер проверен по успешным фрагментам. Полное отсутствие новых форм, кодов и маршрутов любой
+        категории из счётчиков POST и 302 не следует.
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-02-PLAN.md
+    index: 0
+    statement_digest: "915727e04017"
+    quote: "MUST NOT извлекать номер из `creds.me.id` разбиением строки (по двоеточию, по `@`) или регулярным выражением мимо `isPnUser` + `jidDecode` (D-03)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-02-PLAN.md#L194-L221
+    rationale: >-
+      Классификация адреса WA должна идти через функции Baileys. Разбор строки на глаз мог бы превратить
+      идентификатор LID в номер и вывести его из /status.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Для номера WA применяются isPnUser и jidDecode к адресу, LID не превращается в телефон.
+      search: >-
+        Прямая ссылка test_wa_worker_own_phone. Поиск rg -n 'ownPhoneFromMe|jidDecode|isPnUser|LID'
+        tests/test_worker tests/test_pages/test_connect_phone_capture.py, сверены Node-гарнир и
+        /status-проводка.
+      finding: >-
+        Гарнир исполняет чистую функцию с двойниками Baileys: PN с суффиксами и без даёт номер, LID и
+        пустые данные дают null, исключение и негодный вывод внедрённых функций дают null. Отдельное
+        правило требует оба импорта Baileys и их передачу в обработчике живого /status. Проверка
+        использует двойники, а не работающий сервер.
+      disposition: enforced
+      rules:
+        - tests/test_worker/test_wa_worker_own_phone.py::test_the_own_number_is_taken_only_from_a_pn_jid
+        - tests/test_worker/test_wa_worker_own_phone.py::test_the_agent_suffix_is_dropped_by_jid_decode
+        - tests/test_worker/test_wa_worker_own_phone.py::test_the_parser_never_throws_and_answers_null_on_garbage
+        - tests/test_worker/test_wa_worker_own_phone.py::test_index_wires_the_baileys_functions_into_the_status_answer
+      sites:
+        - tests/test_worker/test_wa_worker_own_phone.py:81
+        - tests/test_worker/test_wa_worker_own_phone.py:160
+        - tests/test_worker/test_wa_worker_own_phone.py:150
+        - tests/test_worker/test_wa_worker_own_phone.py:90
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-02-PLAN.md
+    index: 1
+    statement_digest: "50cf736b1952"
+    quote: "MUST NOT передавать `sock.user`, `creds.me`, `me` или возвращённый номер в `log.*`, `logger.*`, `baileysLogger.*`, `console.*` и MUST NOT поднимать `BAILEYS_LOG_LEVEL` (D-07, PHONE-21; гейт приватности называет журнал Baileys на уровне `warn` границей средства)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-02-PLAN.md#L194-L198
+    rationale: >-
+      При вычислении номера в воркере чувствительные поля не должны попадать в каналы вывода. Уровень
+      журнала зависимости является частью этой границы приватности в рабочем процессе.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Приватность данных WA при разборе JID и журналировании воркера, включая уровень Baileys.
+      search: >-
+        По прямым ссылкам прочитаны test_wa_worker_own_phone и JS-половина test_phone_privacy_gate. Поиск
+        rg -n 'BAILEYS_LOG_LEVEL|baileysLogger|JS_CARRIER|console_calls' tests.
+      finding: >-
+        Node-тест наблюдает ноль вызовов console при разборе PN, LID и мусора. JS-гейт реально обходит
+        wa_worker, распознаёт журнал, консоль и известные JID-носители в вызовах.
+      disposition: partially-enforced
+      rules:
+        - tests/test_worker/test_wa_worker_own_phone.py::test_the_parser_writes_nothing_to_the_console
+        - tests/test_phone_privacy_gate.py::test_no_number_reaches_a_js_log_call_in_the_live_tree
+      sites:
+        - tests/test_worker/test_wa_worker_own_phone.py:168
+        - tests/test_phone_privacy_gate.py:5926
+      coverage_note: >-
+        Нет утверждения о значении BAILEYS_LOG_LEVEL. Покрытие вызовов журнала ограничено распознанными
+        носителями и не гарантирует обнаружение любого алиаса me или внутреннего сообщения зависимости.
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-02-PLAN.md
+    index: 2
+    statement_digest: "6c5974e4ae57"
+    quote: "MUST NOT класть тесты в каталог `wa_worker/` (образ копирует каталог целиком, Pitfall 11) и MUST NOT менять пин `@whiskeysockets/baileys` в `wa_worker/package.json` / `package-lock.json` (вне вехи)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-02-PLAN.md#L245-L273
+    rationale: >-
+      Каталог воркера целиком попадает в образ. Тест выносится из контекста сборки, а пин сохраняет
+      проверенный смысл функций Baileys. Обе части ограничивают состав поставляемого образа и версию
+      зависимости.
+    class: vendored-runtime-and-dependencies
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-03-PLAN.md
+    index: 0
+    statement_digest: "6bc707462319"
+    quote: "MUST NOT отдавать в `/status` номер из формы (`SessionState.phone`, `phone.txt`, переменная окружения `PHONE`) — это стёрло бы различие «MAX сообщил / человек ввёл» (решение владельца OQ1, D-10)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-03-PLAN.md#L184-L213
+    rationale: >-
+      Поле статуса различает сообщённый MAX номер и пользовательский ввод. При отсутствии первого воркер
+      отдаёт null, а решение о запасном источнике остаётся приложению.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Поле phone ответа MAX содержит только номер из client.me, без подстановки номера из формы и её
+        источников.
+      search: >-
+        По ссылке 19-03 открыт test_max_worker. Поиск rg -n
+        'form_number_never|get_session_status|phone.txt|SessionState.phone|PHONE'
+        tests/test_worker/test_max_worker.py tests/test_max_worker_deployment.py.
+      finding: >-
+        Двойник клиента с contact.phone даёт число в connected-ответе. При пустом contact.phone и непустом
+        state.phone тест утверждает null. Отдельно проверено отсутствие поля, если сессии нет.
+      disposition: partially-enforced
+      rules:
+        - tests/test_worker/test_max_worker.py::test_the_own_number_from_client_me_reaches_the_status_answer
+        - tests/test_worker/test_max_worker.py::test_the_form_number_never_leaks_into_the_status_answer
+        - tests/test_worker/test_max_worker.py::test_the_no_session_answer_carries_no_phone_field
+      sites:
+        - tests/test_worker/test_max_worker.py:310
+        - tests/test_worker/test_max_worker.py:326
+        - tests/test_worker/test_max_worker.py:424
+      coverage_note: >-
+        Запас из state.phone проверен прямо. Источники phone.txt и окружение PHONE не подменены независимо
+        от тестового создания клиента.
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-03-PLAN.md
+    index: 1
+    statement_digest: "3c8b15a1ef54"
+    quote: "MUST NOT передавать `client.me`, `contact`, захваченный номер или текст исключения захвата в вызовы журнала `log.*` воркера (D-07, PHONE-21; маска приложения на контейнер воркера не распространяется)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-03-PLAN.md#L238-L266
+    rationale: >-
+      Журнал MAX пишется внутри воркера, поэтому проверяется непосредственно отсутствие номера, объектов
+      клиента и текста исключения в его выводе при захвате.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Журнал MAX при захвате номера не выдаёт client.me, contact, номер и текст исключения.
+      search: >-
+        Прямые ссылки test_max_worker и test_phone_privacy_gate. Поиск rg -n
+        'own_phone_capture_failed|caplog|contact|PYTHON_TREES' tests/test_worker/test_max_worker.py
+        tests/test_phone_privacy_gate.py.
+      finding: >-
+        Три ветки caplog при сообщённом номере, сбое свойства me и исключении захвата исключают цифры. На
+        исключении проверены символические RuntimeError и идентификатор аккаунта. Статический тест
+        включает max_worker в Python-обход.
+      disposition: partially-enforced
+      rules:
+        - tests/test_worker/test_max_worker.py::test_the_capture_writes_no_number_to_the_log
+        - tests/test_phone_privacy_gate.py::test_no_number_reaches_a_python_log_call_in_the_live_trees
+      sites:
+        - tests/test_worker/test_max_worker.py:399
+        - tests/test_phone_privacy_gate.py:5336
+      coverage_note: >-
+        Тест журнала не сравнивает сообщение целиком и не ловит любой текст исключения без контрольных
+        цифр. Все способы передачи целых объектов client.me и contact отдельно не проверяются.
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-03-PLAN.md
+    index: 2
+    statement_digest: "14a78db54821"
+    quote: "MUST NOT менять пин `maxapi-python==2.3.1` в `max_worker/requirements.txt` и MUST NOT ставить захват номера после `state.ready_event.set()` или вне `try/except` (D-05, вне вехи)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-03-PLAN.md#L184-L190
+    rationale: >-
+      Пин ограничивал замену зависимости при выполнении плана. Захват до сигнала готовности и локальная
+      обработка исключения сохраняют наблюдаемый порядок подключения. Рекомендован класс поведения по
+      явному done о доступности воркера при сбое захвата. Продуктовая трактовка требует правила о порядке
+      и отказе захвата. При трактовке через зависимость это ограничение исторического обновления образа.
+    candidates: [product-invariant, vendored-runtime-and-dependencies]
+    recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Захват номера MAX выполняется до сигнала готовности и не срывает готовность при исключении. В
+        строке также есть исторический пин зависимости.
+      search: >-
+        По ссылкам 19-03 прочитаны тесты захвата и отказа в test_max_worker. Поиск rg -n
+        'ready_event|own_phone|test_requirements_pin' tests/test_worker/test_max_worker.py
+        tests/test_max_worker_deployment.py.
+      finding: >-
+        Исключение помощника и сбой свойства me оставляют connected, ready_event, ready и null. Успешная
+        ветка проверяет номер после on_start. Действующий тест requirements ожидает более новый
+        maxapi-python 2.5.0.
+      disposition: partially-enforced
+      rules:
+        - tests/test_worker/test_max_worker.py::test_a_failing_capture_does_not_break_the_connection
+        - tests/test_worker/test_max_worker.py::test_the_own_number_from_client_me_reaches_the_status_answer
+      sites:
+        - tests/test_worker/test_max_worker.py:379
+        - tests/test_worker/test_max_worker.py:310
+      coverage_note: >-
+        Тест наблюдает готовность после окончания обработчика, но не порядок относительно момента set().
+        Пин 2.3.1 не закреплён текущей суитой, зависимость позднее обновлена.
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-04-PLAN.md
+    index: 0
+    statement_digest: "223daaa32db5"
+    quote: "MUST NOT исполнять `just prod-deploy`, `just prod-hard-deploy`, `just prod-build` или `docker build` в ходе плана — проверка только `just --dry-run`; выкат на бой — деплой-гейт владельца (D-26, REQUIREMENTS Out of Scope)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-04-PLAN.md#L183-L194
+    rationale: >-
+      Команды сборки и выката запрещены исполнителю в этой работе. Задачи проверяют рецепт печатью команд,
+      реальное исполнение принадлежит владельцу стенда.
+    class: live-environment-safety
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-04-PLAN.md
+    index: 1
+    statement_digest: "06decc163596"
+    quote: "MUST NOT переставлять или удалять существующие шаги рецептов (`git pull`, сборка compose, сборка MAX, остановка и удаление контейнеров WA и MAX, `down`/`up -d`) — добавляется только сборка образа WA и аргументы рецепта `wa-worker-build`"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-04-PLAN.md#L229-L254
+    rationale: >-
+      Указание «иные строки рецептов не трогать» ограничивает правку. Перечисленный порядок команд также
+      определяет реальное поведение сборки и выката, которое задачи проверяют по развёрнутому рецепту.
+      Рекомендовано измерить порядок и сохранность шагов. Продуктовая трактовка требует проверять
+      последовательность команд. При границе правок достаточно согласовать объём изменения рецепта.
+    candidates: [product-invariant, plan-file-scope]
+    recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Прежние команды сборки и выката остаются в заданном порядке при добавлении сборки WA.
+      search: >-
+        Прямые ссылки test_wa_worker_deployment и test_max_worker_deployment. Поиск rg -n
+        'prod_deploy|prod_hard_deploy|prod_build|git pull|down|up -d' tests/test_wa_worker_deployment.py
+        tests/test_max_worker_deployment.py.
+      finding: >-
+        Сухая печать проверяет наличие и порядок WA/MAX build перед маркером остановки, no-cache на
+        жёстком пути, некоторые команды compose и порядок сборок prod-build относительно compose.
+      disposition: partially-enforced
+      rules:
+        - tests/test_wa_worker_deployment.py::test_prod_deploy_builds_the_wa_image_before_any_wa_worker_teardown
+        - tests/test_wa_worker_deployment.py::test_prod_hard_deploy_rebuilds_the_wa_image_without_cache_before_teardown
+        - tests/test_wa_worker_deployment.py::test_prod_build_builds_the_wa_image_after_compose_next_to_max
+        - tests/test_max_worker_deployment.py::test_prod_deploy_builds_max_image_before_any_dynamic_worker_teardown
+        - tests/test_max_worker_deployment.py::test_prod_hard_deploy_rebuilds_max_image_without_cache_before_teardown
+      sites:
+        - tests/test_wa_worker_deployment.py:44
+        - tests/test_wa_worker_deployment.py:64
+        - tests/test_wa_worker_deployment.py:76
+        - tests/test_max_worker_deployment.py:35
+        - tests/test_max_worker_deployment.py:41
+      coverage_note: >-
+        Нет утверждения всей прежней последовательности, включая git pull, обе команды удаления воркеров и
+        down/up -d. Сухая печать не запускает команды.
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-05-PLAN.md
+    index: 0
+    statement_digest: "ecfa4c6ebec9"
+    quote: "MUST NOT писать в колонки `phone` / `phone_is_manual` мимо `fill_reported_phone`: ни присваиванием атрибуту, ни `update(...)`, ни сырым SQL, ни DML внутри CTE, ни `INSERT OR REPLACE`; имена таблиц и колонок — в регистре модели (принятые границы Фазы 16 CR-09, WR-40, IN-29, форма `raw-dbapi-sql-from-a-parameter`)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-05-PLAN.md#L255-L275
+    rationale: >-
+      WA переводится в syncing с номером, который помощник сохраняет через fill_reported_phone в
+      сейвпоинте. Формы обхода писателя лишили бы запись гарантий единого пути.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Захват WA сохраняет номер центральным писателем и исключает альтернативные записи защищённых
+        колонок.
+      search: >-
+        Проверены прямые ссылки test_connect_phone_capture, test_connect_phone и
+        test_phone_single_writer_gate. Поиск rg -n
+        'fill_reported_phone|raw-dbapi-sql-from-a-parameter|INSERT OR REPLACE' tests/test_application
+        tests/test_pages/test_connect_phone_capture.py.
+      finding: >-
+        WA-трасер перечитывает syncing с номером и false для ручного признака. Статический обход исключает
+        распознанные записи вне писателя. Тест отказа захвата подменяет fill_reported_phone, связывая
+        точку отказа с действующим путём.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_connect_phone_capture.py::test_a_wa_connection_stores_the_number_the_worker_reported
+        - tests/test_pages/test_connect_phone_capture.py::test_a_failing_capture_still_connects_the_account
+        - tests/test_application/test_phone_single_writer_gate.py::test_no_phone_write_outside_the_writer_in_the_live_tree
+      sites:
+        - tests/test_pages/test_connect_phone_capture.py:74
+        - tests/test_pages/test_connect_phone_capture.py:170
+        - tests/test_application/test_phone_single_writer_gate.py:3891
+      coverage_note: >-
+        Произвольный SQL из параметра через сырой DBAPI указан как граница гейта. Трасер подтверждает
+        итог, а не исключительность всех возможных форм записи на исполнении.
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-05-PLAN.md
+    index: 1
+    statement_digest: "f33946464f6e"
+    quote: "MUST NOT коммитить внутри `capture_connect_phone` и MUST NOT ставить захват номера в общий `try` опросчика без собственной обёртки — исключение захвата дало бы «Ошибка соединения» и вечный статус `connecting` (D-01: транзакцией владеет обработчик; D-05, Pitfall 5)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-05-PLAN.md#L255-L275
+    rationale: >-
+      Транзакцией владеет обработчик опроса. Отказ захвата должен быть изолирован так, чтобы дать переход
+      в syncing и не оставить успешно подключённый аккаунт в connecting.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Обработчик владеет коммитом, а сбой захвата не отменяет переход WA в syncing.
+      search: >-
+        Прямые ссылки test_connect_phone и test_connect_phone_capture. Поиск rg -n
+        'capture_connect_phone|begin_nested|commit.assert|outer_transaction' tests/test_application
+        tests/test_pages/test_connect_phone_capture.py.
+      finding: >-
+        Подменённый писатель бросает, помощник возвращает None и внешняя правка переживает коммит
+        вызывающего. Страничный тест при таком сбое проверяет успешный ответ, syncing, один запуск
+        синхронизации и пустой номер.
+      disposition: partially-enforced
+      rules:
+        - tests/test_application/test_connect_phone.py::test_a_failing_writer_is_swallowed_and_the_outer_transaction_survives
+        - tests/test_pages/test_connect_phone_capture.py::test_a_failing_capture_still_connects_the_account
+      sites:
+        - tests/test_application/test_connect_phone.py:124
+        - tests/test_pages/test_connect_phone_capture.py:170
+      coverage_note: >-
+        Тесты ловят утрату изоляции отказа. Отдельного наблюдения за отсутствием вызова commit внутри
+        успешной ветки помощника до коммита обработчика нет.
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-05-PLAN.md
+    index: 2
+    statement_digest: "3bca5a5d6421"
+    quote: "MUST NOT передавать сообщённый номер, тело `/status` или `str(exc)` захвата в вызовы журнала: журналу — только `account_id`, `outcome`, `error_type` (D-07, PHONE-21)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-05-PLAN.md#L245-L265
+    rationale: >-
+      Приватность относится к данным ответа и к отказу самого захвата. Действия предусматривают имя класса
+      ошибки и идентификатор вместо текста исключения или содержимого /status.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Захват WA не выдаёт номер, ответ /status или текст исключения в логах.
+      search: >-
+        По прямым ссылкам проверены test_connect_phone_capture, test_whatsapp и test_phone_privacy_gate.
+        Поиск rg -n 'connect_phone_captured|get_own_phone_failed|caplog|error_type'
+        tests/test_pages/test_connect_phone_capture.py tests/test_messengers/test_whatsapp.py
+        tests/test_phone_privacy_gate.py.
+      finding: >-
+        На отказе писателя caplog исключает контрольные цифры и проверяет account_id и RuntimeError. На
+        отказе GET точное утверждение требует единственный warning только с error_type. Статический
+        Python-гейт проверяет распознанные носители номера.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_connect_phone_capture.py::test_a_failing_capture_still_connects_the_account
+        - tests/test_messengers/test_whatsapp.py::test_get_own_phone_logs_only_the_error_type_when_the_transport_fails
+        - tests/test_phone_privacy_gate.py::test_no_number_reaches_a_python_log_call_in_the_live_trees
+      sites:
+        - tests/test_pages/test_connect_phone_capture.py:170
+        - tests/test_messengers/test_whatsapp.py:290
+        - tests/test_phone_privacy_gate.py:5336
+      coverage_note: >-
+        Не проверены точный набор полей события успеха, тело статуса как объект и текст исключения захвата
+        без контрольных цифр.
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-05-PLAN.md
+    index: 3
+    statement_digest: "2b3089cc4fef"
+    quote: "MUST NOT повторять опрос `/status` ради номера, MUST NOT менять `check_connection()` адаптеров (его закрепляют тесты `check_connection_failed`) и MUST NOT показывать номер на шаге «Подключено» (D-15, D-12)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-05-PLAN.md#L247-L275
+    rationale: >-
+      Три условия задают поведение подключения: один дополнительный запрос номера за успешный переход,
+      прежний контракт check_connection и отсутствие номера на шаге завершения.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Запрос номера WA выполняется один раз при готовности, контракт проверки соединения сохранён,
+        финальный шаг не печатает номер.
+      search: >-
+        По ссылкам 19-05 открыты test_connect_phone_capture и test_whatsapp. Поиск rg -n
+        'get_mock.await_count|check_connection_|Подключено|get_own_phone'
+        tests/test_pages/test_connect_phone_capture.py tests/test_messengers/test_whatsapp.py
+        tests/test_messengers/test_max.py.
+      finding: >-
+        На успешном опросе два точных обращения /status и отсутствие номера во фрагменте. В ожидании один
+        /status и /qr, задача синхронизации не запущена. Тесты адаптера отдельно удерживают true при
+        подключении, false при отключении и сетевом сбое.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_connect_phone_capture.py::test_a_wa_connection_stores_the_number_the_worker_reported
+        - tests/test_pages/test_connect_phone_capture.py::test_the_number_is_not_asked_before_the_account_connects
+        - tests/test_messengers/test_whatsapp.py::test_check_connection_connected
+        - tests/test_messengers/test_whatsapp.py::test_check_connection_disconnected
+        - tests/test_messengers/test_whatsapp.py::test_check_connection_bridge_down
+      sites:
+        - tests/test_pages/test_connect_phone_capture.py:74
+        - tests/test_pages/test_connect_phone_capture.py:235
+        - tests/test_messengers/test_whatsapp.py:186
+        - tests/test_messengers/test_whatsapp.py:203
+        - tests/test_messengers/test_whatsapp.py:218
+      coverage_note: >-
+        Это проверки наблюдаемого поведения WA. Они не запрещают изменения реализации check_connection с
+        тем же результатом или повтор запроса на каждой непроверенной ветке отказа.
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-05-PLAN.md
+    index: 4
+    statement_digest: "42c8aa8d5d83"
+    quote: "MUST NOT добавлять утверждения `status_code == 302` и новые маршруты, формы или коды уведомлений — числа сквозных гейтов (`PAIRED_302_ASSERTIONS_DECLARED`, `MUTATING_ROUTE_COUNT`, `WRITE_FORM_PLACES` и др.) не двигаются"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-05-PLAN.md#L268-L295
+    rationale: >-
+      Захват встраивается в имеющийся переход WA. Строка удерживает границы сквозных проверок маршрутов,
+      форм, уведомлений и пар ответов 302, явно называя их счётчики.
+    class: gate-integrity
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-06-PLAN.md
+    index: 0
+    statement_digest: "a5b0f367e0d8"
+    quote: "MUST NOT заводить новый маршрут, новую форму, код уведомления или собственный ответ в `accounts_connect_max_start`: путь 422 — единственный вызов `respond_field_error` со сборщиками `_page`/`_fragment`, поданными по имени; введённое значение в текст ошибки не подставляется (D-09, D-18 Фазы 16)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-06-PLAN.md#L221-L245
+    rationale: >-
+      Единственная общая ветка 422 с безопасным сообщением имеет наблюдаемый результат для пользователя.
+      Запрет роста маршрутов, форм и кодов также защищает периметр гейтов. Рекомендован класс поведения,
+      поскольку задача требует конкретный ответ при ошибке ввода. При продуктовом классе нужен тест ответа
+      422 и пути его построения. Для целостности гейта вопрос касается учёта расширения поверхности.
+    candidates: [product-invariant, gate-integrity]
+    recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Отказ старта MAX выполняется на прежней форме с общим 422, безопасным текстом и локальным эхом.
+      search: >-
+        По прямым ссылкам прочитаны test_max_connect_transport, счётчик POST и правило собственных выходов
+        в test_htmx_gates. Поиск rg -n
+        'accounts_connect_max_start|respond_field_error|PHONE_ERROR_MESSAGES|own_response_exit'
+        tests/test_pages.
+      finding: >-
+        Пустой и неверный ввод дают 422 на обоих транспортах без создания аккаунта, вредоносный ввод эхом
+        экранирован ровно один раз. Гейт подсчитывает POST и требует, чтобы собственные выходы
+        конвертированного обработчика были объявлены.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_max_connect_transport.py::test_an_empty_phone_answers_422_with_the_echo_on_both_transports
+        - tests/test_pages/test_max_connect_transport.py::test_an_invalid_number_answers_422_and_opens_no_qr
+        - tests/test_pages/test_max_connect_transport.py::test_a_hostile_phone_never_reaches_the_response_raw
+        - tests/test_pages/test_htmx_gates.py::test_the_number_of_post_handlers_is_the_declared_one
+        - tests/test_pages/test_htmx_gates.py::test_every_own_response_exit_of_a_converted_handler_is_declared
+      sites:
+        - tests/test_pages/test_max_connect_transport.py:172
+        - tests/test_pages/test_max_connect_transport.py:303
+        - tests/test_pages/test_max_connect_transport.py:255
+        - tests/test_pages/test_htmx_gates.py:1399
+        - tests/test_pages/test_htmx_gates.py:6083
+      coverage_note: >-
+        Нет проверки ровно одного вызова respond_field_error с именованными _page и _fragment для MAX.
+        Гейт не доказывает неизменность всех форм и кодов уведомлений по этому обработчику.
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-06-PLAN.md
+    index: 1
+    statement_digest: "12c6a80bd269"
+    quote: "MUST NOT удалять `PHONE_ERROR_BLANK` из `app/services/phone.py` и MUST NOT менять `action=\"/accounts/connect/max/start\"` / `method=\"POST\"` формы MAX (закреплены `tests/test_services/test_phone.py` и `tests/test_pages/test_responsive_markup.py`)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-06-PLAN.md#L288-L306
+    rationale: >-
+      Константа закрепляет сообщение для пустого поля, а action и method оставляют форму MAX на её
+      существующем POST. Обе части определяют контракт ввода.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Остаются константа ошибки пустого поля и отправка формы MAX на прежний POST.
+      search: >-
+        Прямые ссылки из строки test_phone и test_responsive_markup плюс транспорт MAX. Поиск rg -n
+        'PHONE_ERROR_BLANK|accounts/connect/max/start|form_contract' tests/test_services/test_phone.py
+        tests/test_pages/test_responsive_markup.py tests/test_pages/test_max_connect_transport.py.
+      finding: >-
+        Набор из четырёх текстов содержит PHONE_ERROR_BLANK, а пустая форма в обоих транспортах выдаёт
+        этот текст. Рендер мастера проверен по name, точному action и глаголу POST регистронезависимо, как
+        понимает его браузер.
+      disposition: enforced
+      rules:
+        - tests/test_services/test_phone.py::test_the_refusal_texts_are_exactly_four_distinct_russian_constants
+        - tests/test_pages/test_max_connect_transport.py::test_an_empty_phone_answers_422_with_the_echo_on_both_transports
+        - tests/test_pages/test_responsive_markup.py::test_accounts_connect_max_form_contract
+      sites:
+        - tests/test_services/test_phone.py:1252
+        - tests/test_pages/test_max_connect_transport.py:172
+        - tests/test_pages/test_responsive_markup.py:1165
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-06-PLAN.md
+    index: 2
+    statement_digest: "30bbae44b2a9"
+    quote: "MUST NOT писать номер формы в колонки `phone` / `phone_is_manual` на старте подключения — ни писателем Фазы 16, ни мимо него: номер формы есть запасной источник опроса статуса, а не известный номер (D-10, PHONE-14)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-06-PLAN.md#L223-L237
+    rationale: >-
+      На старте MAX ввод нормализуется и сохраняется в credentials до опроса. Поля номера и признака
+      ручного ввода приобретают смысл только на следующих этапах и не должны меняться в старте.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Старт MAX сохраняет нормализованный ввод в credentials, оставляя поля известного номера
+        нетронутыми.
+      search: >-
+        Прямые ссылки test_max_connect_transport и гейт писателя. Поиск rg -n 'phone is
+        None|phone_is_manual|credentials' tests/test_pages/test_max_connect_transport.py
+        tests/test_models/test_messenger_account_phone_check.py
+        tests/test_application/test_phone_single_writer_gate.py.
+      finding: >-
+        Транспорт свободного ввода проверяет новую строку connecting с E.164 в credentials и phone is
+        None. Отказ 422 не создаёт строку. Ограничение модели запрещает сохранить ручной флаг с пустым
+        номером. Статическое правило проверяет распознанные прямые записи.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_max_connect_transport.py::test_a_free_form_number_starts_the_session_with_the_normalized_value
+        - tests/test_pages/test_max_connect_transport.py::test_an_invalid_number_answers_422_and_opens_no_qr
+        - tests/test_models/test_messenger_account_phone_check.py::test_a_manual_flag_without_a_number_is_refused_on_insert
+        - tests/test_application/test_phone_single_writer_gate.py::test_no_phone_write_outside_the_writer_in_the_live_tree
+      sites:
+        - tests/test_pages/test_max_connect_transport.py:138
+        - tests/test_pages/test_max_connect_transport.py:303
+        - tests/test_models/test_messenger_account_phone_check.py:71
+        - tests/test_application/test_phone_single_writer_gate.py:3891
+      coverage_note: >-
+        Нет наблюдения за вызовом писателя на старте и за всеми промежуточными записями. Проверка
+        результата новой строки не покрывает все случаи уже существующего аккаунта.
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-06-PLAN.md
+    index: 3
+    statement_digest: "8ea2ead5b652"
+    quote: "MUST NOT передавать номер формы, сообщённый номер или `credentials` в вызовы журнала и MUST NOT добавлять утверждения `status_code == 302` (D-07; число `PAIRED_302_ASSERTIONS_DECLARED` не двигается)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-06-PLAN.md#L221-L245
+    rationale: >-
+      Защита номера и credentials в логе относится к исполняемому старту MAX. Запрет добавлять утверждения
+      302 защищает учёт пар в суите. Рекомендован класс поведения из-за риска раскрытия данных формы. При
+      продуктовом классе нужно доказательство приватности журнала, при классе целостности суиты достаточно
+      согласовать ограничение на утверждения 302.
+    candidates: [product-invariant, gate-integrity]
+    recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Приватность введённого номера и credentials при старте MAX, с сохранением границы учёта 302.
+      search: >-
+        По прямым ссылкам прочитаны test_max_connect_transport, test_phone_privacy_gate и счётчик в
+        test_htmx_post_pairs. Поиск rg -n
+        'caplog|credentials|PHONE_ERROR_MESSAGES|PAIRED_302_ASSERTIONS_DECLARED'
+        tests/test_pages/test_max_connect_transport.py tests/test_phone_privacy_gate.py
+        tests/test_pages/test_htmx_post_pairs.py.
+      finding: >-
+        Python-гейт обходит приложение и проверяет распознанные вызовы с номером, тест тела 422 проверяет
+        безопасный вывод вне журнала. Счётчик сверяет распознанные утверждения в своей вселенной POST с
+        объявленным количеством.
+      disposition: partially-enforced
+      rules:
+        - tests/test_phone_privacy_gate.py::test_no_number_reaches_a_python_log_call_in_the_live_trees
+        - tests/test_pages/test_htmx_post_pairs.py::test_the_number_of_paired_302_assertions_is_the_declared_one
+      sites:
+        - tests/test_phone_privacy_gate.py:5336
+        - tests/test_pages/test_htmx_post_pairs.py:3617
+      coverage_note: >-
+        Для старта MAX не найден тест журнала с конкретными значениями ввода и credentials, включая их
+        передачу под общим именем. Счётчик не проверяет все произвольные сравнения 302 вне своей
+        вселенной.
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-07-PLAN.md
+    index: 0
+    statement_digest: "8376a6c28229"
+    quote: "MUST NOT писать номер формы как ручной: ни `set_manual_phone`, ни признака `phone_is_manual`, ни пометки «указан вручную» — номер формы есть запасной автоматический источник через `fill_reported_phone` (D-10, PHONE-14)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-07-PLAN.md#L222-L250
+    rationale: >-
+      После отсутствующего номера MAX запас из формы пишется автоматическим путём. Значение признака и
+      отсутствие ручной подписи отражают происхождение номера в хранилище и списке.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Запасной номер формы MAX сохраняется как автоматический и показан без ручной подписи.
+      search: >-
+        Прямые ссылки test_connect_phone_capture и test_connect_phone. Поиск rg -n
+        'form_number_without_the_manual_mark|entered_number_is_the_fallback|phone_is_manual'
+        tests/test_pages/test_connect_phone_capture.py tests/test_application/test_connect_phone.py.
+      finding: >-
+        При отсутствующих данных MAX страничный сценарий вводит номер формой, запускает опрос, проверяет
+        сохранённый номер, false для phone_is_manual и отсутствие подписи ручного ввода в списке. Тест
+        помощника с пустым сообщённым номером и корректным запасным утверждает WRITTEN и пару с false.
+      disposition: enforced
+      rules:
+        - tests/test_pages/test_connect_phone_capture.py::test_max_without_a_reported_number_shows_the_form_number_without_the_manual_mark
+        - tests/test_application/test_connect_phone.py::test_the_entered_number_is_the_fallback_when_nothing_was_reported
+      sites:
+        - tests/test_pages/test_connect_phone_capture.py:373
+        - tests/test_application/test_connect_phone.py:66
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-07-PLAN.md
+    index: 1
+    statement_digest: "1ff879cc633f"
+    quote: "MUST NOT писать в колонки `phone` / `phone_is_manual` мимо писателя Фазы 16 (присваивание, `update(...)`, сырой SQL, DML внутри CTE, `INSERT OR REPLACE`, имена в другом регистре — принятые границы Фазы 16)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-07-PLAN.md#L222-L236
+    rationale: >-
+      Опрос MAX делегирует обе возможные записи помощнику захвата из 19-05, который обращается к писателю
+      Фазы 16. Запрет охраняет инвариант единого писателя при работе с данными аккаунта.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Опрос MAX сохраняет номер через общий писатель и исключает обход записи номера.
+      search: >-
+        Прямые ссылки test_connect_phone_capture, test_connect_phone и test_phone_single_writer_gate.
+        Поиск rg -n 'capture_connect_phone|fill_reported_phone|raw-dbapi-sql-from-a-parameter|UPPER'
+        tests/test_application tests/test_pages/test_connect_phone_capture.py.
+      finding: >-
+        Трасеры приоритетного и запасного источника проверяют сохранение номера и автоматическое
+        происхождение. Статический тест app/scripts отвергает распознанные альтернативные записи. Замеры
+        таблицы сырых форм и runtime-границ показывают неполноту.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_connect_phone_capture.py::test_entered_a_scanned_b_shows_b
+        - tests/test_pages/test_connect_phone_capture.py::test_max_without_a_reported_number_shows_the_form_number_without_the_manual_mark
+        - tests/test_application/test_phone_single_writer_gate.py::test_no_phone_write_outside_the_writer_in_the_live_tree
+      sites:
+        - tests/test_pages/test_connect_phone_capture.py:284
+        - tests/test_pages/test_connect_phone_capture.py:373
+        - tests/test_application/test_phone_single_writer_gate.py:3891
+      coverage_note: >-
+        Произвольный сырой DBAPI SQL из параметра и формы за границей статического распознавания не
+        защищены всем набором правил. Итоговое состояние не показывает любой скрытый вызов записи.
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-07-PLAN.md
+    index: 2
+    statement_digest: "8ea2ead5b652"
+    quote: "MUST NOT передавать номер формы, сообщённый номер или `credentials` в вызовы журнала и MUST NOT добавлять утверждения `status_code == 302` (D-07; число `PAIRED_302_ASSERTIONS_DECLARED` не двигается)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-07-PLAN.md#L215-L236
+    rationale: >-
+      Опрос держит введённый номер в credentials до перехода в syncing, а ответ воркера может содержать
+      другой номер. Запрет вывода обоих значений относится к поведению, счётчик утверждений 302 к гейту
+      суиты. Рекомендован класс поведения по D-07. Выбор продуктового класса требует правила о фактическом
+      выводе в журнал. Трактовка через суиту сводит решение к тому, какие утверждения считать.
+    candidates: [product-invariant, gate-integrity]
+    recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Опрос MAX скрывает номер формы, ответ мессенджера и credentials из лога. Строка также сохраняет
+        границу учёта 302.
+      search: >-
+        По ссылкам 19-07 открыты test_connect_phone_capture, test_max, test_phone_privacy_gate и
+        test_htmx_post_pairs. Поиск rg -n
+        'connect_phone_capture_failed|get_own_phone_failed|caplog|PAIRED_302_ASSERTIONS_DECLARED'
+        tests/test_pages tests/test_messengers/test_max.py.
+      finding: >-
+        При отказе писателя проверены поля account_id/error_type и отсутствие цифр обоих номеров, при
+        отказе транспорта MAX мок принимает только error_type. Python-гейт ищет распознанные носители,
+        счётчик 302 держит свою область POST.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_connect_phone_capture.py::test_a_failing_max_capture_still_connects_the_account
+        - tests/test_messengers/test_max.py::test_get_own_phone_logs_only_the_error_type_when_the_transport_fails
+        - tests/test_phone_privacy_gate.py::test_no_number_reaches_a_python_log_call_in_the_live_trees
+        - tests/test_pages/test_htmx_post_pairs.py::test_the_number_of_paired_302_assertions_is_the_declared_one
+      sites:
+        - tests/test_pages/test_connect_phone_capture.py:439
+        - tests/test_messengers/test_max.py:201
+        - tests/test_phone_privacy_gate.py:5336
+        - tests/test_pages/test_htmx_post_pairs.py:3617
+      coverage_note: >-
+        Нет независимого наблюдения credentials с идентификатором сессии в логах и состава события успеха.
+        Из счётчика не следует запрет любых утверждений 302 вне его области.
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-08-PLAN.md
+    index: 0
+    statement_digest: "42dcacf51731"
+    quote: "MUST NOT выкатывать ветку на бой силами исполнителя (`just prod-deploy`, `just prod-hard-deploy`, `docker compose … up`) — выкат и момент выката — деплой-гейт владельца (D-26, REQUIREMENTS Out of Scope; память `prod-walkthrough-stand-and-seeding`)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-08-PLAN.md#L151-L156
+    rationale: >-
+      Первый шаг выделяет боевой выкат в ручное действие владельца в его окно. Запрет относится к запуску
+      команд исполнителем на стенде.
+    class: live-environment-safety
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-08-PLAN.md
+    index: 1
+    statement_digest: "bf3f8b1904d7"
+    quote: "MUST NOT заполнять отметки, `result` или терминальный `status` `19-UAT.md` машинной уликой или голым «pass» — только наблюдённым признаком словами владельца; `status` терминальным не ставится (самозаверение; память `bare-pass-is-not-a-mark`)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-08-PLAN.md#L182-L205
+    rationale: >-
+      Артефакт обхода отделяет машинный вывод об образах от человеческого наблюдения. Поля результата и
+      закрытия не доказываются самим исполнителем.
+    class: self-certification
+  - plan: .planning/phases/19-zahvat-nomera-pri-podklyuchenii/19-08-PLAN.md
+    index: 2
+    statement_digest: "4e09d06ce5f2"
+    quote: "MUST NOT менять, удалять или засевать строки владельца на боевой базе (аккаунты, расписания); подключения на обходе делает владелец, уборку решает владелец (память `prod-walkthrough-stand-and-seeding`)"
+    context: .planning/milestones/v2.2-phases/19-zahvat-nomera-pri-podklyuchenii/19-08-PLAN.md#L209-L235
+    rationale: >-
+      На ручном обходе подключения выполняет владелец, а изменения, посев и уборка его записей запрещены
+      исполнителю при работе с живой базой.
+    class: live-environment-safety
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-01-PLAN.md
+    index: 0
+    statement_digest: "708c7c417b89"
+    quote: "MUST NOT писать колонки `phone` / `phone_is_manual` мимо `fill_reported_phone` и MUST NOT ставить признак «указан вручную»: ни присваиванием, ни `update(...)` / `.values(...)`, ни конструктором `MessengerAccount(...)`, ни сырым SQL, ни DML внутри CTE, ни `INSERT OR REPLACE`, ни именем таблицы или колонки в другом регистре (D-01; принятые границы О-26 Фазы 16 — STATE.md, адресат — скрипт Фазы 20)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-01-PLAN.md#L275-L286
+    rationale: >-
+      Ядро дозаполнения меняет номер по аккаунту через fill_reported_phone и сохраняет автоматическое
+      происхождение. Запрет обхода и проставления ручного признака относится к каждой записи ядра.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Дозаполнение вызывает единый писатель и сохраняет автофлаг, включая защиту от прямых записей
+        номера.
+      search: >-
+        По прямым ссылкам проверены test_backfill_account_phones и test_phone_single_writer_gate. Поиск rg
+        -n 'fill_reported_phone|a_raw_sql_form|raw-dbapi-sql-from-a-parameter|phone_is_manual'
+        tests/test_scripts tests/test_application.
+      finding: >-
+        Трасер читает закоммиченную пару с false. Считающая обёртка в положительном контроле подтверждает
+        вызов fill_reported_phone на каждый аккаунт. Статический обход покрывает распознаваемые записи app
+        и scripts.
+      disposition: partially-enforced
+      rules:
+        - tests/test_scripts/test_backfill_account_phones.py::test_tracer_a_reported_number_is_written_committed_and_printed_masked
+        - tests/test_scripts/test_backfill_account_phones.py::test_dry_run_never_calls_the_writer
+        - tests/test_application/test_phone_single_writer_gate.py::test_no_phone_write_outside_the_writer_in_the_live_tree
+      sites:
+        - tests/test_scripts/test_backfill_account_phones.py:127
+        - tests/test_scripts/test_backfill_account_phones.py:404
+        - tests/test_application/test_phone_single_writer_gate.py:3891
+      coverage_note: >-
+        Произвольный текст SQL из параметра через сырой DBAPI входит в явно измеренную границу. Трасеры не
+        наблюдают все альтернативные операции записи и промежуточные значения.
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-01-PLAN.md
+    index: 1
+    statement_digest: "0e8bcb0cee15"
+    quote: "MUST NOT менять `status`, `credentials`, `session_data`, `last_synced_at`, `last_sync_result` и MUST NOT загружать сущности `MessengerAccount` в сессию скрипта — выборка только колонками (D-12, критерий 1)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-01-PLAN.md#L275-L287
+    rationale: >-
+      Ядро читает колонки без ORM-сущностей, чтобы не менять соседние данные. Список полей и колоночная
+      проекция задают наблюдаемое состояние и ожидаемую форму чтения.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Дозаполнение сохраняет служебные поля строки и загружает только нужные колонки, без ORM-сущностей.
+      search: >-
+        По прямой ссылке проверены _snapshot, правила выборки и статусов в test_backfill_account_phones.
+        Поиск rg -n 'select_candidates|session_data|last_synced_at|last_sync_result|identity_map|load'
+        tests/test_scripts/test_backfill_account_phones.py.
+      finding: >-
+        В шести исходах сравнивается префикс снимка id, type, user_id, status и credentials. Тест выборки
+        удерживает фильтры, но проверяет набор кандидатов, а не структуру SQL или содержимое identity_map.
+      disposition: partially-enforced
+      rules:
+        - tests/test_scripts/test_backfill_account_phones.py::test_status_unchanged_by_any_outcome
+        - tests/test_scripts/test_backfill_account_phones.py::test_selection_skips_manual_and_filled_and_ignores_status
+      sites:
+        - tests/test_scripts/test_backfill_account_phones.py:247
+        - tests/test_scripts/test_backfill_account_phones.py:172
+      coverage_note: >-
+        Снимок не включает session_data, last_synced_at и last_sync_result. Отдельного утверждения о
+        проекции колонок или нулевой загрузке ORM-сущностей нет.
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-01-PLAN.md
+    index: 2
+    statement_digest: "85779adfb035"
+    quote: "MUST NOT выводить номер иначе как `mask_phone(...)` внутри `print`, MUST NOT печатать `credentials`, `str(exc)`, `repr` ответа источника и MUST NOT ввозить настройку журнала приложения; MUST NOT добавлять записи в списки изъятий гейтов номера (D-07, PHONE-21)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-01-PLAN.md#L275-L285
+    rationale: >-
+      Форма вывода и отсутствие чужой конфигурации журнала охраняют фактическую приватность запуска.
+      Нерасширение изъятий также допускает трактовку как защиту гейта. Рекомендован класс поведения по
+      сквозному обещанию маскированного отчёта. Продуктовая трактовка требует проверить вывод на данных.
+      Класс гейта сводит решение к дисциплине использования изъятий.
+    candidates: [product-invariant, gate-integrity]
+    recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Отчёт дозаполнения держит маску, не печатает секреты и не подключает настройку журнала приложения.
+        Записанные изъятия не расширяются.
+      search: >-
+        По прямым ссылкам открыты test_backfill_account_phones, test_phone_privacy_gate и
+        test_log_masking. Поиск rg -n 'mask_phone|creds|without_setup_logging|EXCEPTIONS_CEILING|repr'
+        tests/test_scripts tests/test_phone_privacy_gate.py tests/test_services/test_log_masking.py.
+      finding: >-
+        В записи и просмотре на двух номерах ожидаются маски, длинные цифры, credentials и секрет из
+        исключения отсутствуют. Python-гейт проверяет распознанные носители, конфигурацию журнала и
+        потолок изъятий. Замер без setup_logging проверяет отсутствие распознанных импортов и обращений к
+        этому имени в scripts.
+      disposition: partially-enforced
+      rules:
+        - tests/test_scripts/test_backfill_account_phones.py::test_output_masks_numbers_and_has_a_filled_line
+        - tests/test_phone_privacy_gate.py::test_no_number_reaches_a_python_log_call_in_the_live_trees
+        - tests/test_phone_privacy_gate.py::test_no_logging_reconfiguration_outside_the_logging_config
+        - tests/test_phone_privacy_gate.py::test_the_exception_registry_stays_under_its_ceiling
+        - tests/test_services/test_log_masking.py::test_the_processes_without_setup_logging_are_measured_and_named
+      sites:
+        - tests/test_scripts/test_backfill_account_phones.py:539
+        - tests/test_phone_privacy_gate.py:5336
+        - tests/test_phone_privacy_gate.py:5746
+        - tests/test_phone_privacy_gate.py:5944
+        - tests/test_services/test_log_masking.py:666
+      coverage_note: >-
+        Способ безопасной передачи маски непосредственно в print не закреплён для всех форм. Нет
+        отдельного контроля произвольного repr ответа источника, динамического импорта настройки и
+        неизменности самих списков изъятий в пределах потолка.
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-01-PLAN.md
+    index: 3
+    statement_digest: "9f2b16f9c916"
+    quote: "MUST NOT вызывать писатель в режиме `--dry-run` ни в каком виде, в том числе внутри транзакции с откатом (D-06; RESEARCH A3)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-01-PLAN.md#L342-L359
+    rationale: >-
+      Просмотр проходит ветвь без вызова писателя. Равный снимок после отката сам по себе не соответствует
+      этому обязательству, поэтому план требует считать вызовы.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        В dry-run скрипт не вызывает fill_reported_phone даже если запись затем можно откатить.
+      search: >-
+        Прямая ссылка test_backfill_account_phones. Поиск rg -n
+        '_count_writer|dry_run_never_calls|просмотр вызвал писатель'
+        tests/test_scripts/test_backfill_account_phones.py.
+      finding: >-
+        На трёх найденных аккаунтах и валидном номере счётчик вызовов пуст, источник опрошен, снимок равен
+        исходному, отчёт заполнен предсказанием. В режиме записи те же данные и та же обёртка дают три
+        вызова и сохранённые номера, поэтому возможный откат в просмотре не скрывает вызов.
+      disposition: enforced
+      rules:
+        - tests/test_scripts/test_backfill_account_phones.py::test_dry_run_never_calls_the_writer
+      sites:
+        - tests/test_scripts/test_backfill_account_phones.py:404
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-02-PLAN.md
+    index: 0
+    statement_digest: "884a0592cc57"
+    quote: "MUST NOT создавать адаптеры WA/MAX, звать фабрику адаптеров, метод адаптера «свой номер» или помощники адаптеров, поднимающие контейнер: у адаптера без явного адреса первое же обращение будит воркер (RESEARCH B2; D-04, D-06; D-03 «Уточнение механизма WA/MAX» — решение владельца 2026-11-23, прогон /gsd-plan-phase 20)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-02-PLAN.md#L228-L237
+    rationale: >-
+      Источник опрашивает /status напрямую, поскольку вызов адаптера WA или MAX может разбудить контейнер.
+      Контракт касается пути исполнения и отсутствия побочного подъёма.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Номер WA/MAX опрашивается напрямую без адаптеров и связанных с ними путей подъёма.
+      search: >-
+        Прямая ссылка test_backfill_account_phones. Поиск rg -n
+        'never_wakes_through_adapters|_patch_wake_paths|create_messenger|get_own_phone|wires_the_real_sources'
+        tests/test_scripts tests/test_messengers.
+      finding: >-
+        Две проверки на источниках WA/MAX наблюдают запросы к работающим контейнерам и ноль вызовов
+        start_container и ensure_* при просмотре и записи без флага. Тест сборки убеждается, что для этих
+        типов созданы WorkerStatusSource.
+      disposition: partially-enforced
+      rules:
+        - tests/test_scripts/test_backfill_account_phones.py::test_never_wakes_through_adapters
+        - tests/test_scripts/test_backfill_account_phones.py::test_build_sources_wires_the_real_sources
+      sites:
+        - tests/test_scripts/test_backfill_account_phones.py:925
+        - tests/test_scripts/test_backfill_account_phones.py:2343
+      coverage_note: >-
+        Непосредственные обращения к фабрике, конструкторам либо методу get_own_phone с уже заданным
+        адресом не перехватываются всеми проверками. Гарантия проверена на путях без подъёма, а не всех
+        путях вызываемых помощников.
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-02-PLAN.md
+    index: 1
+    statement_digest: "a7c5d035fac2"
+    quote: "MUST NOT решать «воркер работает» по ключам Redis `wa:endpoint:*` / `max:endpoint:*` (TTL 420 с переживает контейнер) — только по статусу Docker `running` (RESEARCH B3)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-02-PLAN.md#L228-L237
+    rationale: >-
+      Решение об опросе берётся из Docker running. Redis может хранить адрес уже остановленного
+      контейнера, а обращение к нему нарушило бы границу опроса работающих воркеров.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Работающий WA/MAX определяется Docker running, адрес из Redis не заменяет проверку состояния.
+      search: >-
+        По прямой ссылке прочитаны default_polls, _listing и боевое связывание источников. Поиск rg -n
+        'default_polls_only_running|restarting|wa:endpoint|max:endpoint|RedisSpy' tests/test_scripts
+        tests/test_wa_container_manager.py tests/test_max_container_manager.py.
+      finding: >-
+        Во входе есть running, exited, restarting и отсутствующий контейнер. Только running получает
+        запрос, прочие дают «не запущен». Двойник Redis при сборке проверяет отсутствие обращения и
+        использование только длины очереди через внедрённый callback.
+      disposition: partially-enforced
+      rules:
+        - tests/test_scripts/test_backfill_account_phones.py::test_default_polls_only_running_workers
+        - tests/test_scripts/test_backfill_account_phones.py::test_build_sources_wires_the_real_sources
+      sites:
+        - tests/test_scripts/test_backfill_account_phones.py:826
+        - tests/test_scripts/test_backfill_account_phones.py:2343
+      coverage_note: >-
+        Нет сценария, где устойчивый Redis-ключ адреса специально противопоставлен остановленному
+        Docker-контейнеру при опросе с реальной сборкой источников.
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-02-PLAN.md
+    index: 2
+    statement_digest: "e10ec0e30afe"
+    quote: "MUST NOT читать `phone.txt` воркера MAX, монтировать тома сессий и брать номер из `credentials` (решения владельца O-2 (а), O-3 (а))"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-02-PLAN.md#L228-L237
+    rationale: >-
+      Для дозаполнения WA/MAX номер берётся из собственного ответа работающего воркера. Чтение файлов,
+      томов и перенос credentials имеют последствия для происхождения номера и доступа к данным.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Источники WA/MAX не подставляют данные из phone.txt, смонтированной сессии или credentials.
+      search: >-
+        По прямой ссылке прочитаны STATUS_TABLE и двойники Docker/HTTP в test_backfill_account_phones.
+        Поиск rg -n 'phone\.txt|creds\.json|mount|credentials|old-image-without-phone' tests/test_scripts
+        tests/test_worker/test_max_worker.py.
+      finding: >-
+        На обоих типах старый /status без поля, null, пустой или непригодный номер дают пустую колонку, а
+        положительное значение из /status записывается. Двойники закрепляют один HTTP-запрос,
+        самостоятельного контроля файловых обращений нет.
+      disposition: partially-enforced
+      rules:
+        - tests/test_scripts/test_backfill_account_phones.py::test_classify_status_table
+      sites:
+        - tests/test_scripts/test_backfill_account_phones.py:745
+      coverage_note: >-
+        Нет набора с валидным альтернативным номером в credentials, phone.txt или томе и перехвата доступа
+        к файлу или монтирования. Гарантия отсутствия офлайн-чтения не доказана.
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-02-PLAN.md
+    index: 3
+    statement_digest: "f8f66b95230c"
+    quote: "MUST NOT печатать тело ответа воркера, `repr` ответа или текст исключения транспорта (PHONE-21)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-02-PLAN.md#L283-L310
+    rationale: >-
+      Ошибка транспорта должна стать безопасной заметкой на аккаунт. Тело ответа, repr и текст исключения
+      могут раскрыть данные, поэтому запрет действует на вывод скрипта.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Ошибочные ответы /status и сбои транспорта WA/MAX не выводят тело или текст исключения.
+      search: >-
+        По прямой ссылке прочитаны TRANSPORT_FAILURES и таблица статусов test_backfill_account_phones.
+        Поиск rg -n 'TRANSPORT_FAILURES|body-not-json|repr|ReadTimeout'
+        tests/test_scripts/test_backfill_account_phones.py tests/test_phone_privacy_gate.py.
+      finding: >-
+        Для обоих типов тест подставляет секрет в ConnectError, ReadTimeout, тело 503 и неверный JSON.
+        Точная строка исхода ожидает класс, код или безопасную фразу и исключает секрет в stdout.
+      disposition: partially-enforced
+      rules:
+        - tests/test_scripts/test_backfill_account_phones.py::test_classify_status_transport_failures_are_unreachable
+      sites:
+        - tests/test_scripts/test_backfill_account_phones.py:796
+      coverage_note: >-
+        Нет отдельного утверждения об отсутствии repr корректного ответа с дополнительными произвольными
+        полями во всех ветках вывода.
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-03-PLAN.md
+    index: 0
+    statement_digest: "787d1dc4f714"
+    quote: "MUST NOT поднимать контейнер под `--dry-run`, без `--wake`, у аккаунта со статусом не `active`, при непустой или непрочитанной очереди `wa:queue:{id}` / `max:queue:{id}` (решение владельца O-1 (а); D-04, D-06)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-03-PLAN.md#L233-L242
+    rationale: >-
+      Скрипт решает о подъёме по флагу, режиму, статусу аккаунта и прочитанной пустой очереди. Нарушение
+      любого условия меняет рабочее состояние контейнера.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Запрет подъёма WA/MAX при просмотре, без флага, неактивном аккаунте и непустой либо непрочитанной
+        очереди.
+      search: >-
+        По прямой ссылке прочитаны WAKE_CASES, тест отказа dry-run и первый блок теста последовательности.
+        Поиск rg -n 'wake_conditions_matrix|dry_run_in_the_core|без флага|build_sources_wires'
+        tests/test_scripts/test_backfill_account_phones.py.
+      finding: >-
+        Матрица WA/MAX проверяет точный журнал для статусов connecting/disconnected/sync_failed, длины 1 и
+        0, сбоя или отсутствия чтения. Для dry-run с wake журнал пуст на обоих типах. На двух WA без флага
+        также ноль действий. Сборка связывает длину очереди с ключом типа аккаунта.
+      disposition: enforced
+      rules:
+        - tests/test_scripts/test_backfill_account_phones.py::test_wake_conditions_matrix
+        - tests/test_scripts/test_backfill_account_phones.py::test_wake_with_dry_run_in_the_core_starts_nothing
+        - tests/test_scripts/test_backfill_account_phones.py::test_wake_one_container_at_a_time
+        - tests/test_scripts/test_backfill_account_phones.py::test_build_sources_wires_the_real_sources
+      sites:
+        - tests/test_scripts/test_backfill_account_phones.py:1195
+        - tests/test_scripts/test_backfill_account_phones.py:1265
+        - tests/test_scripts/test_backfill_account_phones.py:1286
+        - tests/test_scripts/test_backfill_account_phones.py:2343
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-03-PLAN.md
+    index: 1
+    statement_digest: "a899a9d8ddd6"
+    quote: "MUST NOT гасить контейнер, который скрипт не поднимал в этом прогоне, и MUST NOT гасить поднятый, если после опроса очередь не пуста или не прочитана (D-16, O-1 (а))"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-03-PLAN.md#L233-L242
+    rationale: >-
+      Повторная проверка перед подъёмом отделяет уже работающий контейнер. В finally вторая проверка
+      очереди защищает текущие задачи даже для контейнера, поднятого скриптом.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Не останавливать чужой контейнер или поднятый скриптом контейнер при непустой либо непрочитанной
+        очереди после опроса.
+      search: >-
+        По прямой ссылке проверены WAKE_CASES, QUEUE_AFTER и точные журналы действий. Поиск rg -n
+        'never_stops|queue_filled|already-running-is-asked|unreadable-after'
+        tests/test_scripts/test_backfill_account_phones.py.
+      finding: >-
+        Оба типа уже работающего контейнера приводят только к ask, включая повторную проверку running_now.
+        В тестах после подъёма очередь становится непустой или её чтение бросает. Журнал строго
+        start/wait/ask без stop, номер сохраняется. Пустая очередь в матрице даёт stop как положительный
+        контроль.
+      disposition: enforced
+      rules:
+        - tests/test_scripts/test_backfill_account_phones.py::test_wake_never_stops_a_container_it_did_not_start
+        - tests/test_scripts/test_backfill_account_phones.py::test_wake_conditions_matrix
+        - tests/test_scripts/test_backfill_account_phones.py::test_wake_leaves_the_container_when_the_queue_filled
+      sites:
+        - tests/test_scripts/test_backfill_account_phones.py:1218
+        - tests/test_scripts/test_backfill_account_phones.py:1195
+        - tests/test_scripts/test_backfill_account_phones.py:1242
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-03-PLAN.md
+    index: 2
+    statement_digest: "723ff3e728c3"
+    quote: "MUST NOT поднимать больше одного контейнера одновременно и MUST NOT опрашивать поднятые параллельно (O-1 (а))"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-03-PLAN.md#L233-L242
+    rationale: >-
+      Ядро допускает следующий аккаунт после завершения опроса и освобождения предыдущего поднятого
+      воркера в штатном пути. Запрет определяет порядок действий внутри одного прогона.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Внутри одного прогона опросы поднятых воркеров последовательны, одновременно работает не более
+        одного поднятого скриптом контейнера.
+      search: >-
+        По прямой ссылке прочитаны тест последовательности, QUEUE_AFTER и тест отказа stop. Поиск rg -n
+        'wake_one_container|queue_filled|stop_failure|max_open'
+        tests/test_scripts/test_backfill_account_phones.py. Сверены цикл run и _stop_if_idle.
+      finding: >-
+        Два остановленных WA на пустых очередях дают строгий start/wait/ask/stop первого до старта
+        второго. При непустой очереди или отказе stop тесты на одном аккаунте оставляют контейнер. В коде
+        run продолжает цикл после такой заметки.
+      disposition: partially-enforced
+      rules:
+        - tests/test_scripts/test_backfill_account_phones.py::test_wake_one_container_at_a_time
+      sites:
+        - tests/test_scripts/test_backfill_account_phones.py:1286
+      coverage_note: >-
+        Нет сценария двух кандидатов после оставленного контейнера либо отдельной матрицы
+        последовательности смешанных WA/MAX. Штатный журнал доказывает очерёдность действий, но код может
+        начать следующий подъём после оставления предыдущего по D-16.
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-03-PLAN.md
+    index: 3
+    statement_digest: "334990be8123"
+    quote: "MUST NOT строить запасной путь номера через офлайн-чтение `creds.json`, `phone.txt` или монтирование томов сессий (варианты O-1 (в) и O-2 (б) ОТВЕРГНУТЫ ВЛАДЕЛЬЦЕМ)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-03-PLAN.md#L233-L242
+    rationale: >-
+      Слова об отвергнутых вариантах фиксируют решение о выборе источника. Запрет можно также прочитать
+      как проверяемое отсутствие офлайн-доступа при подъёме, поскольку действие прямо ограничивает
+      источник /status. Рекомендован класс поведения по этому условию. При продуктовом классе требуется
+      правило, которое поймает офлайн-чтение. Трактовка через полномочия владельца сохраняет установленное
+      проектное решение.
+    candidates: [product-invariant, owner-decision-reserved]
+    recommendation: product-invariant
+    evidence:
+      behavior: >-
+        На ветке подъёма нет офлайн-запаса номера через файлы или тома сессий.
+      search: >-
+        По прямой ссылке просмотрены _wake_doubles, wake_conditions_matrix, wake_max_polls и
+        test_classify_status_table. Поиск rg -n
+        'creds\.json|phone\.txt|mount|open\(|Path\(|wake_.*(file|volume)'
+        tests/test_scripts/test_backfill_account_phones.py tests/test_worker/test_max_worker.py
+        tests/test_worker/test_wa_worker_own_phone.py.
+      finding: >-
+        Существующие правила ветки подъёма проверяют HTTP, очерёдность и остановку на двойниках. Таблица
+        отсутствия номера срабатывает на уже работающем воркере. Найденные Path относятся к подготовке
+        тестов и файлам других функций. Правила, обнаруживающего офлайн-чтение при подъёме без сообщённого
+        номера, нет.
+      disposition: unresolved
+      unresolved_reason: правила нет
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-04-PLAN.md
+    index: 0
+    statement_digest: "b21a7aa6a551"
+    quote: "MUST NOT подключаться к сессии TG параллельно, вызывать интерактивный вход клиента, принимать обновления и MUST NOT записывать строку сессии или новый ключ авторизации назад в базу (D-05; RESEARCH A1, A2)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-04-PLAN.md#L229-L236
+    rationale: >-
+      Источник Telegram должен обращаться к сессии последовательно без интерактивного входа и обновлений.
+      Данные авторизации не обновляются скриптом даже после удачного чтения номера.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Подключать Telegram последовательно, без интерактивного входа, обновлений и записи обратно сессии
+        или нового ключа.
+      search: >-
+        По прямой ссылке прочитаны двойники Telegram, трасер и последовательность. Поиск rg -n
+        'receive_updates|max_open|_snapshot|session_data|auth_key|start.assert_not_called'
+        tests/test_scripts/test_backfill_account_phones.py.
+      finding: >-
+        Трасер явно утверждает receive_updates=False, точную последовательность вызовов и отсутствие
+        start. Три аккаунта держат максимум одного подключённого клиента. Снимок просмотра включает
+        credentials и не меняется.
+      disposition: partially-enforced
+      rules:
+        - tests/test_scripts/test_backfill_account_phones.py::test_tracer_telegram_number_reaches_the_writer_without_updates
+        - tests/test_scripts/test_backfill_account_phones.py::test_telegram_sequential_one_client_at_a_time
+        - tests/test_scripts/test_backfill_account_phones.py::test_telegram_dry_run_polls_but_writes_nothing
+      sites:
+        - tests/test_scripts/test_backfill_account_phones.py:1595
+        - tests/test_scripts/test_backfill_account_phones.py:1829
+        - tests/test_scripts/test_backfill_account_phones.py:1845
+      coverage_note: >-
+        Снимок в просмотре не доказывает неизменность credentials и session_data после штатного прогона
+        записи TG. Вызовы другой формы интерактивного входа за пределами двойника не измерены.
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-04-PLAN.md
+    index: 1
+    statement_digest: "708bba1bb616"
+    quote: "MUST NOT подключаться к аккаунту, по которому идёт рассылка или чей признак «занят» не определён (D-09, отказ в закрытую)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-04-PLAN.md#L229-L236
+    rationale: >-
+      Перед созданием клиента источнику нужна явная свобода аккаунта. Занятость и неопределённость
+      приводят к пропуску до сетевого обращения.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Не создавать и не подключать Telegram-клиента для занятого аккаунта или при неопределённой
+        занятости.
+      search: >-
+        По прямой ссылке прочитаны test_telegram_busy_account_is_never_connected и
+        test_telegram_busy_unknown_fails_closed, дополнительно трасер BusyProbe. Поиск rg -n
+        'busy_account|busy_unknown|blocks_the_connection'
+        tests/test_scripts/test_backfill_account_phones.py.
+      finding: >-
+        При занятом и свободном аккаунтах фабрика вызывается только раз и сохраняется только свободный.
+        При None и при исключении проверки нет ни одного клиента, номер пуст и причина безопасна.
+        Интеграционный тест с активной задачей видит занятость до соединения.
+      disposition: enforced
+      rules:
+        - tests/test_scripts/test_backfill_account_phones.py::test_telegram_busy_account_is_never_connected
+        - tests/test_scripts/test_backfill_account_phones.py::test_telegram_busy_unknown_fails_closed
+        - tests/test_scripts/test_backfill_account_phones.py::test_tracer_busy_probe_sees_an_active_send_and_blocks_the_connection
+      sites:
+        - tests/test_scripts/test_backfill_account_phones.py:1777
+        - tests/test_scripts/test_backfill_account_phones.py:1812
+        - tests/test_scripts/test_backfill_account_phones.py:1929
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-04-PLAN.md
+    index: 2
+    statement_digest: "59431c533d55"
+    quote: "MUST NOT считать сессию живой по давнему методу проверки соединения адаптера TG и MUST NOT добавлять тест, закрепляющий его поведение «отозванная сессия подключена» (D-17)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-04-PLAN.md#L284-L297
+    rationale: >-
+      Карта исходов определяет отказ при отозванном ключе, а запрет нового теста защищает суиту от
+      узаконивания известного дефекта старого адаптера. Рекомендован класс поведения для новой ветки
+      определения живости. Продуктовый класс требует доказательства отказа и пути проверки живости. Выбор
+      целостности суиты требует решения о допустимых утверждениях тестов.
+    candidates: [product-invariant, gate-integrity]
+    recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Отозванная или неавторизованная сессия проходит новую проверку живости со своим отказом, без
+        старого check_connection.
+      search: >-
+        По прямой ссылке открыты TELEGRAM_OUTCOMES и трасер Telegram. Поиск rg -n
+        'session-revoked|get-me-none|check_connection.assert_not_called'
+        tests/test_scripts/test_backfill_account_phones.py tests/test_messengers/test_telegram_user.py.
+      finding: >-
+        Двойник на connect и get_me даёт SessionRevokedError, сценарий с get_me=None тоже ожидает мёртвую
+        сессию. Проверяются точные цепочки вызовов и отсутствие check_connection. Проверенные продуктовые
+        ветки дают явный отказ, половина про добавление теста является редакционным ограничением гейта.
+      disposition: enforced
+      rules:
+        - tests/test_scripts/test_backfill_account_phones.py::test_telegram_outcomes_map
+        - tests/test_scripts/test_backfill_account_phones.py::test_tracer_telegram_number_reaches_the_writer_without_updates
+      sites:
+        - tests/test_scripts/test_backfill_account_phones.py:1687
+        - tests/test_scripts/test_backfill_account_phones.py:1595
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-04-PLAN.md
+    index: 3
+    statement_digest: "0cb884167fb9"
+    quote: "MUST NOT строить клиента из пустой строки сессии (Telethon выпустил бы новый ключ авторизации) и MUST NOT печатать строку сессии, `User` или текст исключения (RESEARCH Pitfall 4; PHONE-21)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-04-PLAN.md#L229-L236
+    rationale: >-
+      Пустые credentials отсекаются до фабрики, иначе возникнет новый ключ. При ошибках скрипт печатает
+      безопасный класс, а строка сессии и User остаются вне вывода.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Не строить TG-клиента на пустой строке и не выдавать строку сессии, User и текст исключения.
+      search: >-
+        По прямой ссылке прочитаны test_telegram_bad_session_string_never_connects,
+        test_telegram_output_carries_no_session_or_exception_text и вывод ядра. Поиск rg -n
+        'bad_session_string|no_session_or_exception|capsys|repr'
+        tests/test_scripts/test_backfill_account_phones.py.
+      finding: >-
+        Пустая, пробельная и негодная строка не доходит ни до проверки busy, ни до фабрики. С валидной
+        сессией и OSError выход не содержит строки сессии, контрольного текста ошибки и цифр, но содержит
+        класс.
+      disposition: partially-enforced
+      rules:
+        - tests/test_scripts/test_backfill_account_phones.py::test_telegram_bad_session_string_never_connects
+        - tests/test_scripts/test_backfill_account_phones.py::test_telegram_output_carries_no_session_or_exception_text
+      sites:
+        - tests/test_scripts/test_backfill_account_phones.py:1708
+        - tests/test_scripts/test_backfill_account_phones.py:1758
+      coverage_note: >-
+        При исключении connect не появляется User, поэтому этот тест не ловит печать User на успешном
+        чтении. Остальные причины отказа проверяют исход, а не отсутствие любого текста исключения.
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-05-PLAN.md
+    index: 0
+    statement_digest: "527ed5cb741b"
+    quote: "MUST NOT менять путь отправки (`app/worker/tasks.py`, `app/worker/celery_app.py`) и MUST NOT заводить ключ Redis «TG в работе» ради скрипта — альтернатива RESEARCH A2 отклонена как правка боевого пути"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-05-PLAN.md#L222-L229
+    rationale: >-
+      План добавляет внешний наблюдатель состояния рассылки в скрипте. Запрет относит боевой путь отправки
+      и механизм Redis-меток к исключённой области вмешательства при выполнении плана.
+    class: plan-file-scope
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-05-PLAN.md
+    index: 1
+    statement_digest: "965f4fb18f6d"
+    quote: "MUST NOT считать «нет ответа», «нечитаемое сообщение» или «ответил не тот воркер» признаком «не занят» (D-09, отказ в закрытую)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-05-PLAN.md#L222-L229
+    rationale: >-
+      Нет ответа нужного воркера, битое сообщение или ответ только другого воркера оставляют занятость
+      неопределённой. Ложное «свободен» могло бы запустить второе соединение Telegram.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Отсутствие нужного ответа Celery и нечитаемое сообщение всегда дают неопределённую занятость.
+      search: >-
+        По прямой ссылке прочитаны FAIL_CLOSED и test_busy_probe_fails_closed. Поиск rg -n
+        'only-default-answered|list-item-not-json|reserved-none|busy_unknown'
+        tests/test_scripts/test_backfill_account_phones.py.
+      finding: >-
+        Матрица закрепляет None на пустом или пропавшем снимке, ответе только default, нечитаемом JSON,
+        argsrepr, испорченных аргументах и Redis/inspect исключениях. Интеграция источника на None
+        исключает построение клиента.
+      disposition: enforced
+      rules:
+        - tests/test_scripts/test_backfill_account_phones.py::test_busy_probe_fails_closed
+        - tests/test_scripts/test_backfill_account_phones.py::test_telegram_busy_unknown_fails_closed
+      sites:
+        - tests/test_scripts/test_backfill_account_phones.py:2024
+        - tests/test_scripts/test_backfill_account_phones.py:1812
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-05-PLAN.md
+    index: 2
+    statement_digest: "89a61bdbdb2f"
+    quote: "MUST NOT изменять брокер: только `LRANGE` списка `telegram` и команды `inspect`; ни извлечения сообщений, ни `revoke`, ни `purge`"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-05-PLAN.md#L222-L229
+    rationale: >-
+      Наблюдатель читает снимки Celery и диапазон Redis без извлечения задач. Сохранность брокера при
+      опросе является контрактом исполняемого скрипта.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Проба занятости использует только чтение списка telegram и команды inspect, сохраняя состояние
+        брокера.
+      search: >-
+        По прямой ссылке прочитаны FakeRedis, FakeInspector, тест реального формата kombu и счётчик
+        снимков. Поиск rg -n 'lrange|redis_double.calls|inspector.calls|revoke\(|purge\('
+        tests/test_scripts/test_backfill_account_phones.py tests/test_worker/test_tasks.py.
+      finding: >-
+        Сообщение сформировано на memory-транспорте и передано через двойник, который поддерживает только
+        lrange. Положительные и отрицательные исходы наблюдают ровно вызовы telegram 0 -1. Двойник
+        инспектора считает active_queues, active, reserved.
+      disposition: partially-enforced
+      rules:
+        - tests/test_scripts/test_backfill_account_phones.py::test_busy_probe_reads_a_real_kombu_message_from_the_telegram_list
+        - tests/test_scripts/test_backfill_account_phones.py::test_busy_probe_reads_worker_queues_once_per_run
+      sites:
+        - tests/test_scripts/test_backfill_account_phones.py:2071
+        - tests/test_scripts/test_backfill_account_phones.py:2107
+      coverage_note: >-
+        Тесты не проверяют сохранность очереди настоящего брокера и не перехватывают произвольный отдельно
+        созданный клиент. На ветках fail-closed отказ неизвестной операции мог бы схлопнуться в тот же
+        None.
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-06-PLAN.md
+    index: 0
+    statement_digest: "e37d1aa3bc09"
+    quote: "MUST NOT делать просмотр умолчанием и MUST NOT вводить флаг `--apply` — без флагов скрипт пишет (решение владельца D-08); рецепты и справка обязаны говорить это прямо"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-06-PLAN.md#L245-L258
+    rationale: >-
+      Без флагов команда меняет номера, явный --dry-run включает просмотр. Отсутствие --apply и
+      предупреждения в справке и рецептах составляют интерфейс операции.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        По умолчанию CLI пишет, просмотр включается флагом, --apply отсутствует, справка и рецепты явно
+        предупреждают о записи.
+      search: >-
+        По прямой ссылке открыты amain, справка, рецепт и таблица недопустимых аргументов в тесте. Поиск
+        rg -n -e 'tracer_amain|writes_by_default|says_it_writes|argument_errors' -e '--apply'
+        tests/test_scripts/test_backfill_account_phones.py.
+      finding: >-
+        amain без переключателя режима сохраняет номер и печатает баннер записи. В обоих описаниях
+        рецептов есть WRITES by default, справка содержит ПИШЕТ и --dry-run. Таблица недопустимых
+        аргументов проверяет другие значения.
+      disposition: partially-enforced
+      rules:
+        - tests/test_scripts/test_backfill_account_phones.py::test_tracer_amain_parses_runs_and_exits_zero
+        - tests/test_scripts/test_backfill_account_phones.py::test_recipes_say_they_write_by_default
+        - tests/test_scripts/test_backfill_account_phones.py::test_script_help_runs_and_says_it_writes
+      sites:
+        - tests/test_scripts/test_backfill_account_phones.py:2139
+        - tests/test_scripts/test_backfill_account_phones.py:2184
+        - tests/test_scripts/test_backfill_account_phones.py:2202
+      coverage_note: >-
+        Тест не пробует --apply и не требует его отсутствия в списке параметров. Текст справки проверяется
+        наличием фрагментов, отдельно его полнота не утверждается.
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-06-PLAN.md
+    index: 1
+    statement_digest: "10b57c68887a"
+    quote: "MUST NOT опрашивать Telegram без явного флага контейнера и MUST NOT передавать этот флаг в локальном рецепте (PHONE-20; RESEARCH A1: два адреса одной сессии)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-06-PLAN.md#L313-L324
+    rationale: >-
+      Флаг выбирает сетевой источник Telegram вместо заглушки с отказом. Локальный рецепт обязан удержать
+      безопасный путь, чтобы не открыть второе соединение с того же аккаунта.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Без --telegram-from-container компонент TG даёт отказ, локальный рецепт сам не добавляет флаг.
+      search: >-
+        По прямой ссылке прочитаны тесты сухого рецепта и build_sources. Поиск rg -n
+        'telegram-from-container|guards_telegram_outside|celery-worker-default'
+        tests/test_scripts/test_backfill_account_phones.py.
+      finding: >-
+        Сухой локальный рецепт не содержит флаг и Docker, боевой содержит флаг в текущем
+        celery-worker-default. При false строится TelegramOutsideContainerSource, запуск на кандидате
+        оставляет номер пустым и выводит просьбу использовать контейнерный рецепт. При true связывается
+        ожидаемый тип источника.
+      disposition: enforced
+      rules:
+        - tests/test_scripts/test_backfill_account_phones.py::test_recipes_prod_uses_exec_t_celery_worker_default_and_local_has_no_docker
+        - tests/test_scripts/test_backfill_account_phones.py::test_build_sources_guards_telegram_outside_the_container
+        - tests/test_scripts/test_backfill_account_phones.py::test_build_sources_wires_the_real_sources
+      sites:
+        - tests/test_scripts/test_backfill_account_phones.py:2159
+        - tests/test_scripts/test_backfill_account_phones.py:2325
+        - tests/test_scripts/test_backfill_account_phones.py:2343
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-06-PLAN.md
+    index: 2
+    statement_digest: "d28f97be6478"
+    quote: "MUST NOT запускать в этой фазе `just prod-*`, боевой `web` и копию боевой базы: боевой прогон — шаг владельца после выката (деплой-гейт; решение владельца O-4 (а))"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-06-PLAN.md#L253-L264
+    rationale: >-
+      Разрешена сухая печать боевого рецепта. Запрет на запуск prod-рецептов, web и копии базы задаёт
+      границу проверки исполнителем перед прогоном владельца.
+    class: live-environment-safety
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-06-PLAN.md
+    index: 3
+    statement_digest: "eaf0e4fe645f"
+    quote: "MUST NOT править `docker-compose*.yml`, `Dockerfile`, прочие рецепты `justfile`, файлы `app/`, `wa_worker/`, `max_worker/` и `app/models/messenger_account.py`"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-06-PLAN.md#L253-L258
+    rationale: >-
+      Задача добавляет пару рецептов и оболочку. Перечень compose, образов, приложения и прочих рецептов
+      ограничивает файлы, доступные этому плану.
+    class: plan-file-scope
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-07-PLAN.md
+    index: 0
+    statement_digest: "9f2b16f9c916"
+    quote: "MUST NOT вызывать писатель в режиме `--dry-run` ни в каком виде, в том числе внутри транзакции с откатом (D-06; RESEARCH A3)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-07-PLAN.md#L218-L234
+    rationale: >-
+      Чтение для предсказания ручного или удалённого аккаунта остаётся ветвью без писателя. Нулевая запись
+      должна подтверждаться вызовами, даже если итоговый снимок был бы тем же после отката.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        В режиме просмотра писатель не вызывается, в том числе в путях предсказания ручного и удалённого
+        аккаунта.
+      search: >-
+        По прямой ссылке прочитаны _count_writer, правило сухого запуска с положительным контролем и
+        трасер предсказания. Поиск rg -n
+        'dry_run_predicts_kept|dry_run_writes_nothing|dry_run_never_calls|_count_writer'
+        tests/test_scripts/test_backfill_account_phones.py.
+      finding: >-
+        Тест использует счётчик вызовов, который валидируется на запуске записи. Просмотр даёт пустой
+        журнал на обычном номере и при конкурентном присвоении ручного номера, удалении и мусорном ответе,
+        независимо от возможности отката транзакции.
+      disposition: enforced
+      rules:
+        - tests/test_scripts/test_backfill_account_phones.py::test_dry_run_never_calls_the_writer
+        - tests/test_scripts/test_backfill_account_phones.py::test_dry_run_predicts_kept_and_gone_by_reading
+        - tests/test_scripts/test_backfill_account_phones.py::test_dry_run_writes_nothing_and_predicts
+      sites:
+        - tests/test_scripts/test_backfill_account_phones.py:404
+        - tests/test_scripts/test_backfill_account_phones.py:432
+        - tests/test_scripts/test_backfill_account_phones.py:475
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-07-PLAN.md
+    index: 1
+    statement_digest: "c4153544d540"
+    quote: "MUST NOT писать ни одной колонки в ветке предсказания и MUST NOT использовать формы записи мимо защиты Фазы 16: DML внутри CTE, сырой SQL драйвера, `INSERT OR REPLACE`, префиксы оператора (D-01; принятые границы О-26 Фазы 16)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-07-PLAN.md#L218-L240
+    rationale: >-
+      Предсказание разрешает только чтение при повторной проверке строки. Побочный DML меняет семантику
+      просмотра, даже если синтаксис скрывает его от защиты номера.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Предсказание не меняет ни одной колонки и не обращается к обходным формам DML.
+      search: >-
+        Сверены прямые ссылки test_backfill_account_phones и test_phone_single_writer_gate. Поиск rg -n
+        'dry_run_writes_nothing|_snapshot|raw-dbapi-sql-from-a-parameter|INSERT OR
+        REPLACE|before_cursor_execute' tests/test_scripts tests/test_application.
+      finding: >-
+        Снимок до и после совпадает на семи колонках, счётчик писателя пуст. При конкурирующем изменении
+        трасер сохраняет номер второй сессии. Статический обход проверяет распознаваемые записи номера вне
+        модуля писателя.
+      disposition: partially-enforced
+      rules:
+        - tests/test_scripts/test_backfill_account_phones.py::test_dry_run_writes_nothing_and_predicts
+        - tests/test_scripts/test_backfill_account_phones.py::test_dry_run_predicts_kept_and_gone_by_reading
+        - tests/test_application/test_phone_single_writer_gate.py::test_no_phone_write_outside_the_writer_in_the_live_tree
+      sites:
+        - tests/test_scripts/test_backfill_account_phones.py:475
+        - tests/test_scripts/test_backfill_account_phones.py:432
+        - tests/test_application/test_phone_single_writer_gate.py:3891
+      coverage_note: >-
+        Нет контроля любой DML-команды до отката или изменения колонки вне снимка. Граница статического
+        гейта включает сырой DBAPI с текстом из параметра и касается колонок номера, не любых колонок.
+  - plan: .planning/phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-07-PLAN.md
+    index: 2
+    statement_digest: "217db90a4263"
+    quote: "MUST NOT выводить номер иначе как `mask_phone(...)` внутри `print`, MUST NOT печатать `credentials`, текст исключения и `repr` ответа источника (D-07, PHONE-21)"
+    context: .planning/milestones/v2.2-phases/20-dozapolnenie-nomerov-suschestvuyuschih-akkauntov/20-07-PLAN.md#L218-L230
+    rationale: >-
+      Ветка отчёта печатает только маску номера и безопасные исходы. Значения credentials, сырой ответ и
+      текст исключения принадлежат внутреннему состоянию источника.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        В отчёте записи и просмотра выдаётся маска, сохраняется приватность credentials, текста исключения
+        и repr ответа источника.
+      search: >-
+        По прямым ссылкам открыты test_backfill_account_phones и статический гейт приватности. Поиск rg -n
+        'output_masks_numbers|telegram_output_carries|mask_phone|repr'
+        tests/test_scripts/test_backfill_account_phones.py tests/test_phone_privacy_gate.py.
+      finding: >-
+        Тест подставляет два разных номера и исключение с секретом. В обоих режимах проверяет маски и
+        строку отказа с классом, исключает credentials, секрет и длинные цифры. Тест TG также проверяет
+        отсутствие валидной строки сессии.
+      disposition: partially-enforced
+      rules:
+        - tests/test_scripts/test_backfill_account_phones.py::test_output_masks_numbers_and_has_a_filled_line
+        - tests/test_scripts/test_backfill_account_phones.py::test_telegram_output_carries_no_session_or_exception_text
+        - tests/test_phone_privacy_gate.py::test_no_number_reaches_a_python_log_call_in_the_live_trees
+      sites:
+        - tests/test_scripts/test_backfill_account_phones.py:539
+        - tests/test_scripts/test_backfill_account_phones.py:1758
+        - tests/test_phone_privacy_gate.py:5336
+      coverage_note: >-
+        Точный вызов mask_phone прямо в print и отсутствие всякого repr ответа, включая данные вне
+        контрольных шаблонов, не проверены на всех путях.
