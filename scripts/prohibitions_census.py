@@ -966,7 +966,8 @@ def _definition_lines(path: Path, source: str, *, strict_test: bool = False) -> 
                             repeated.add(target.value.id)
                     elif isinstance(target, ast.Name):
                         repeated.add(target.id)
-        return {name: line for name, line in lines.items() if name not in repeated}
+        return {name: line for name, line in lines.items()
+                if name.startswith("test_") and name not in repeated}
     return lines
 
 
@@ -1747,6 +1748,7 @@ def _evidence_rule_pairs(evidence: Mapping) -> list[tuple[str, str]]:
 
 def _review_evidence(
     root: Path, evidence: object, recorded: list[tuple[str, str]] | None = None,
+    *, historic_measurement: bool = False,
 ) -> None:
     """Проверить форму замера и снять текущие координаты названных правил."""
     if not isinstance(evidence, dict):
@@ -1786,6 +1788,17 @@ def _review_evidence(
             raise CensusError(f"`rules`: невозможно прочитать ссылку `{reference}`") from error
         if ".." in source.parts or not within_suite:
             raise CensusError(f"`rules`: ссылка `{reference}` должна оставаться внутри tests/")
+    if historic_measurement:
+        # У разрешённой строки реестра нет rule_site. Карточка сохраняет день замера,
+        # но правило по-прежнему должно существовать в том же файле тестов.
+        sites = evidence.get("sites")
+        if not isinstance(sites, list) or len(sites) != len(rules):
+            raise CensusError("`sites`: нужны координаты для всех правил")
+        for rule, site in zip(rules, sites, strict=True):
+            path = rule.rpartition(RULE_REFERENCE_SEPARATOR)[0]
+            if not isinstance(site, str) or not re.fullmatch(rf"{re.escape(path)}:[1-9][0-9]*", site):
+                raise CensusError(f"`sites`: неверная координата правила {rule}")
+        recorded = _evidence_rule_pairs(evidence)
     sites = [site for _, site in _measured_rules(rules, recorded or [], suite_root, strict_test=True)]
     if evidence.get("sites") != sites:
         raise CensusError(f"`sites`: ожидаются координаты правил по порядку: {sites}")
@@ -1822,7 +1835,9 @@ def _review_batch(
             _review_card(root, row, expected[identity], registry[identity])
             needs_proof = "candidates" in row or row.get("class") == PRODUCT_INVARIANT
             if "evidence" in row or (require_evidence and needs_proof):
-                _review_evidence(root, row.get("evidence"), _rule_pairs(registry[identity]))
+                saved = registry[identity]
+                _review_evidence(root, row.get("evidence"), _rule_pairs(saved),
+                                 historic_measurement=saved.get("disposition") == PERMITTED)
         except CensusError as error:
             raise CensusError(f"{path.name}: {identity}: {error}") from error
         cards[identity] = row
@@ -2294,7 +2309,9 @@ def _review_additions(
         try:
             _review_card(root, row, expected[identity], registry[identity])
             if "evidence" in row or "candidates" in row or row.get("class") == PRODUCT_INVARIANT:
-                _review_evidence(root, row.get("evidence"), _rule_pairs(registry[identity]))
+                saved = registry[identity]
+                _review_evidence(root, row.get("evidence"), _rule_pairs(saved),
+                                 historic_measurement=saved.get("disposition") == PERMITTED)
         except CensusError as error:
             raise CensusError(f"{path.name}: {identity}: {error}") from error
         cards[identity] = row
@@ -2322,7 +2339,8 @@ def _review_confirmation(root: Path, owner: Mapping, decisions: Mapping[str, dic
     response = owner["response"]
     for exception in response["exceptions"]:
         name = exception["class"]
-        if "keys" in exception and set(exception["keys"]) != decisions[name]["rows"].keys():
+        rows = decisions[name].get("rows", {})
+        if set(exception.get("keys", [])) != rows.keys():
             raise CensusError(f"{name}: исключение охватывает часть класса, требуется уточнение по 23-14")
     confirmations = re.findall(r"^[ \t]*- `confirm` — «([^»\n]+)»", question, re.MULTILINE)
     if len(confirmations) != 1 or _review_text(owner, "version") not in confirmations[0]:
@@ -2341,8 +2359,15 @@ def _review_confirmation(root: Path, owner: Mapping, decisions: Mapping[str, dic
             if addressee:
                 line += f" Адресат: {addressee.rstrip('.')}."
             expected.append(line)
+            for key, evidence in decisions[name].get("rows", {}).items():
+                finding = " ".join(evidence["finding"].split())
+                rules = ", ".join(evidence.get("rules", [])) or "правила нет"
+                expected.append(f"{key} — {finding} ({rules})")
         if not lines or lines[0] not in explicit or Counter(lines[1:]) != Counter(expected):
-            raise CensusError("response.quote требует явного согласия с остальными предложениями и точных решений по исключениям")
+            raise CensusError(
+                "response.quote требует явного согласия с остальными предложениями, "
+                "решения по каждому исключению и строк `ключ — основание (ссылки на правила)`"
+            )
     elif quote != confirmation:
         raise CensusError("response.quote не совпадает с вариантом confirm (23-14)")
     addressee = re.search(r"Предлагаемый адресат этой работы — ([^.]+)\.", question)

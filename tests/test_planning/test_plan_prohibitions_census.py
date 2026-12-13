@@ -4529,7 +4529,8 @@ def test_cens_owner(cens_review_union, tmp_path, capsys):
     response = {
         **_cens_test_answer(),
         "quote": "Остальные предложения подтверждаю.\n"
-        "plan-file-scope: require-enforcement. Адресат: Адресат временной проверки.",
+        "plan-file-scope: require-enforcement. Адресат: Адресат временной проверки.\n"
+        f"{process_key} — {evidence['finding']} ({evidence['rules'][0]})",
         "version": owner["version"],
         "decisions": decisions,
         "exceptions": [exception],
@@ -4539,6 +4540,8 @@ def test_cens_owner(cens_review_union, tmp_path, capsys):
         ({"source": ""}, "source"),
         ({"quote": ""}, "quote"),
         ({"quote": "Не подтверждаю plan-file-scope: require-enforcement."}, "response.quote"),
+        ({"quote": response["quote"].replace(process_key, product_key)}, "response.quote"),
+        ({"quote": response["quote"].replace(evidence["finding"], "Другое основание.")}, "response.quote"),
         ({"proposal_commit": "a" * 40}, "proposal_commit"),
         ({"version": "fixture-v0"}, "version"),
         ({"decisions": decisions[:-1]}, "work-owned-elsewhere"),
@@ -4705,6 +4708,23 @@ def test_cens_evidence(cens_review, tmp_path, capsys):
         sample.write_text(source, encoding="utf-8")
         assert tool.main(arguments) == 1
         assert "test_first" in capsys.readouterr().err
+    sample.write_text(original_sample + "\ndef helper():\n    pass\n", encoding="utf-8")
+    with pytest.raises(tool.CensusError, match="helper"):
+        tool._validate_rule_sites({
+            "phase": "23", "rule_name": "helper", "rule_site": "tests/test_sample.py:7",
+        }, suite)
+
+    registry_path = tmp_path / tool.REGISTRY_RELATIVE_PATH
+    original_registry = registry_path.read_bytes()
+    registry = tool.load_registry(registry_path)
+    saved = tool._registry_rows(registry)[tool.ProhibitionIdentity(first["plan"], first["index"])]
+    saved.update({"class": "gate-integrity", "disposition": PERMITTED, "permit_scope": "gate-integrity"})
+    registry_path.write_text(tool.dump_registry(registry), encoding="utf-8")
+    _write_cens_batch(path, [{**first, "evidence": evidence}, second])
+    sample.write_text("\n" + original_sample, encoding="utf-8")
+    assert tool.main(arguments) == 0, capsys.readouterr().err
+    capsys.readouterr()
+    registry_path.write_bytes(original_registry)
     sample.write_text(original_sample, encoding="utf-8")
 
     partial = {
@@ -4812,15 +4832,22 @@ def _cens_approved_packet(phase_dir, *, groups=(), overrides=None):
                   if entry["branch"] != proposal["proposal"]]
     quote = confirmation
     if exceptions:
-        quote = "Остальные предложения подтверждаю.\n" + "\n".join(
-            f"{item['class']}: {item['branch']}."
-            + (f" Адресат: {item['work_addressee'].rstrip('.')}." if item.get("work_addressee") else "")
-            for item in exceptions
-        )
+        lines = ["Остальные предложения подтверждаю."]
+        for item in exceptions:
+            address = item.get("work_addressee", "").rstrip(".")
+            lines.append(f"{item['class']}: {item['branch']}." + (f" Адресат: {address}." if address else ""))
+            for key, evidence in item.get("rows", {}).items():
+                rules = ", ".join(evidence.get("rules", [])) or "правила нет"
+                lines.append(f"{key} — {evidence['finding']} ({rules})")
+        quote = "\n".join(lines)
     owner_path = phase_dir / "23-OWNER.yaml"
     owner["response"] = _cens_bind_proposal(owner_path, owner, {
         **_cens_test_answer(), "quote": quote, "version": "fixture-v1", "decisions": decisions,
-        "exceptions": [{"class": item["class"], "branch": item["branch"]} for item in exceptions],
+        "exceptions": [
+            {"class": item["class"], "branch": item["branch"],
+             **({"keys": list(item["rows"])} if item.get("rows") else {})}
+            for item in exceptions
+        ],
     })
     _write_cens_review_document(owner_path, owner)
     _write_cens_review_document(phase_dir / "23-DISPUTES.yaml", {"groups": list(groups)})
