@@ -1,0 +1,932 @@
+# plan хранит логическое тождество, context указывает на физический план и связанные строки.
+# candidates и recommendation фиксируют развилки D-04 для общей сверки по D-05.
+rows:
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-01-PLAN.md
+    index: 0
+    statement_digest: 49e7a84b226b
+    quote: 'MUST NOT оставлять снимки страниц админки, платежей и экранов под имперсонацией в localStorage чужого
+      браузера после выхода из системы: данные в браузерах пользователей не отзываются, и «сбросится при следующем
+      создании объявления либо не сбросится никогда» — не закрытие требования, а его отсрочка (D-10, D-11, QUAL-05)'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-01-PLAN.md#L450-L489
+    rationale: >-
+      Задача 3 требует, чтобы после выхода чувствительные снимки старого htmx уже исчезли из браузерного localStorage.
+      Момент фактического удаления определяет приватность на общем устройстве.
+    class: product-invariant
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-01-PLAN.md
+    index: 1
+    statement_digest: 81fc289ee3a0
+    quote: 'MUST NOT ослаблять фенцу одного источника — значение `selfRequestsOnly` не переводится в ложь ради
+      отладки и не снимается из блока: это единственное средство защиты, полученное вехой бесплатно, и откручено
+      оно будет тихо, а замечено — нескоро'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-01-PLAN.md#L263-L314
+    rationale: >-
+      В общем блоке настроек selfRequestsOnly остаётся логической истиной в обоих шеллах. Это граница источника
+      запросов работающего интерфейса, и запрет прямо исключает ослабление даже для отладки.
+    class: product-invariant
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-01-PLAN.md
+    index: 2
+    statement_digest: 9026a6360ea8
+    quote: 'MUST NOT ставить атрибут проверки целостности на тег рантайма: тот же хеш оказался бы в двух местах,
+      и при рассинхроне браузер отбросил бы файл, а страница осталась бы без htmx МОЛЧА — пользователь получил
+      бы мёртвый интерфейс без единого сообщения (D-04)'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-01-PLAN.md#L275-L303
+    rationale: >-
+      D-04 задаёт способ поставки локального htmx: тег без SRI, отпечаток фиксируется в тесте байтов. Молчаливая
+      остановка интерфейса объясняет отказ от двух носителей хеша.
+    class: vendored-runtime-and-dependencies
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-01-PLAN.md
+    index: 3
+    statement_digest: e1e1a9791ffb
+    quote: 'MUST NOT подставлять иной артефакт при недоступности зеркала — другую версию, самостоятельно переминифицированный
+      файл, копию из чужого проекта: константа хеша в тесте есть запись о том, ЧТО именно ввезено, и молчаливая
+      подмена превращает её в запись о том, чего в репозитории нет'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-01-PLAN.md#L208-L240
+    rationale: >-
+      Предусловие загрузки и сверка артефакта привязаны к одной оригинальной сборке. Подмена версии, источника
+      или минификации разрушает воспроизводимость поставки.
+    class: vendored-runtime-and-dependencies
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-02-PLAN.md
+    index: 0
+    statement_digest: 193e40f00b7a
+    quote: 'MUST NOT возвращать выглядящую исправной версию при пустом или частичном охвате: расчёт, нашедший
+      ноль файлов, отдаёт вернувшемуся пользователю тот же `?v=`, что и до подмены рантайма, и превращает инвалидацию
+      кеша в её видимость — пользователь остаётся на старом рантайме против сервера, говорящего на новом контракте,
+      и ни один экран об этом не сообщает'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-02-PLAN.md#L225-L252
+    rationale: >-
+      Вычислитель при пустом охвате или ошибке чтения целевого файла возвращает явное значение деградации. Для
+      пользователя результат расчёта определяет параметр версии статики и инвалидацию кеша.
+    class: product-invariant
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-02-PLAN.md
+    index: 1
+    statement_digest: 30d081f15b44
+    quote: 'MUST NOT выводить ожидаемый состав охвата из самого охвата: перечень трёх файлов выписывается в тесте,
+      а не собирается тем же globом, который проверяется — иначе четвёртый вендоренный рантайм, привезённый будущей
+      фазой мимо расчёта, будет молча узаконен собственным гейтом'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-02-PLAN.md#L311-L340
+    rationale: >-
+      Задача 2 сравнивает результат рабочего обхода с независимо заданным множеством трёх путей. Источник ожидаемого
+      множества определяет, заметит ли гейт лишний файл или выпавший путь.
+    class: gate-integrity
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-03-PLAN.md
+    index: 0
+    statement_digest: ee888bb45776
+    quote: 'MUST NOT отмечать пункт обхода закрытым без записи о том, ЧТО наблюдалось: отметка «ок» без наблюдаемого
+      признака превращает единственный ручной инструмент фазы в подпись под непроверенным, а Фаза 15 наследует
+      её как факт — при том, что зелёная суита здесь не значит ничего и роадмап говорит это дословно'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-03-PLAN.md#L322-L346
+    rationale: >-
+      В таблице UAT закрытие требует наблюдённого признака и исхода, внесённых человеком на приёмке. Запрет относится
+      к достоверности отметки.
+    class: self-certification
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-03-PLAN.md
+    index: 1
+    statement_digest: 23497e4bfcc5
+    quote: 'MUST NOT выводить ожидаемое число мест из проверяемых шаблонов: перечень, посчитанный по коду в момент
+      прогона, согласится с любой правкой и молча переживёт исчезновение места — ровно тот отказ, ради которого
+      инвентарные гейты в проекте и заведены'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-03-PLAN.md#L165-L228
+    rationale: >-
+      Литералы 12, 8 и 2 в гейте инвентаря служат независимым эталоном. Пересчёт ожидания из шаблонов при запуске
+      скрыл бы потерю места.
+    class: gate-integrity
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-03-PLAN.md
+    index: 2
+    statement_digest: 37d0a8cd6d5c
+    quote: 'MUST NOT объявлять обход закрытым по одному экрану механизма: пары «список + карточки списка» несут
+      одну разметку, но условная подгрузка (механизм 3) видна только в состоянии синхронизации, и экран, не приведённый
+      в это состояние, обхода не проходил — он показал ту же страницу без атрибутов'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-03-PLAN.md#L298-L345
+    rationale: >-
+      Приёмка проверяет каждый адрес в нужном состоянии, в том числе два экрана в процессе синхронизации. По одному
+      наблюдению исполнителю нельзя засчитать весь механизм.
+    class: self-certification
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-04-PLAN.md
+    index: 0
+    statement_digest: 1cdc3238448e
+    quote: 'MUST NOT оставлять снимки страниц админки, платежей и экранов под имперсонацией в localStorage чужого
+      браузера после выхода из системы. Прохибиция плана 07-01 записана верификацией как НЕ СОБЛЮДЁННАЯ (измеренное
+      нарушение, не «не проверено»): очистка срабатывает только при рендере auth-шелла, и пользователь, не заходящий
+      на `/login`, остаток 1.9.10 не теряет никогда'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-04-PLAN.md#L305-L339
+    rationale: >-
+      Исправление QUAL-05 переносит миграционную очистку в общий include. Посетитель основного шелла, включая
+      не заходивших на экран входа, должен избавиться от снимков прежнего рантайма.
+    class: product-invariant
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-04-PLAN.md
+    index: 1
+    statement_digest: 7d347cf9d64e
+    quote: 'MUST NOT утверждать в несущем комментарии, докстринге или критерии приёмки факт о вендоренном артефакте,
+      не сверенный с самим артефактом. Именно этот класс ошибки и есть предмет плана: посылка была снята с ВЫБЫВАЮЩЕГО
+      рантайма и после обновления не пересчитана'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-04-PLAN.md#L426-L477
+    rationale: >-
+      Требуется заново измерить факты по поставленному артефакту перед формулированием предусловий и критериев.
+      Задача обнаружила, что проверки опирались на измерение уже заменённого файла.
+    class: gate-integrity
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-04-PLAN.md
+    index: 2
+    statement_digest: 037e789097dc
+    quote: MUST NOT заменять `localStorage` на `sessionStorage` в строке очистки одним словом. Наивная правка
+      проходит суиту, но теряет единственный реальный эффект строки — снятие остатка 1.9.10 — и дублирует то,
+      что рантайм 2.0.10 делает сам в `zt()`
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-04-PLAN.md#L348-L396
+    rationale: >-
+      Вендорная трактовка ограничивает написание миграционной JS-строки рядом с htmx. Продуктовая требует доказать
+      удаление старых снимков из localStorage при загрузке шелла. Она точнее передаёт цель задачи, поскольку замена
+      хранилища оставила бы данные на устройстве.
+    candidates:
+      - product-invariant
+      - vendored-runtime-and-dependencies
+    recommendation: product-invariant
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-04-PLAN.md
+    index: 3
+    statement_digest: e34e7b4a8b32
+    quote: MUST NOT писать гейт, считающий вхождения строки ключа, не назвав в тексте самого гейта, чего он НЕ
+      доказывает. Зелёный счёт вхождений означает «строка доставлена», а не «остаточных данных нет», и разница
+      между этими утверждениями есть в точности предмет QUAL-05
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-04-PLAN.md#L305-L347
+    rationale: >-
+      Докстринг проверки счёта обязан перечислить границы метода. Утверждение о доставленном имени ключа можно
+      проверить HTTP-ответом, а удаление в браузере вынесено в обход QUAL-05.
+    class: gate-integrity
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-04-PLAN.md
+    index: 4
+    statement_digest: 6b06fd554cb7
+    quote: 'MUST NOT заполнять отметки о закрытии в 07-UAT.md, помечать пункт обхода закрытым и закрывать WINDOWS.md
+      #11: обход требует браузера, исполняющего JS, и профиля с накопленными снимками — ни того ни другого у исполнителя
+      нет (прохибиция плана 07-03, остаётся в силе)'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-04-PLAN.md#L641-L668
+    rationale: >-
+      Эта задача обновляет инструкцию обхода, но закрытие пункта и окна №11 требует наблюдения в браузере с историческими
+      снимками. Приёмочные отметки зарезервированы за наблюдавшим человеком.
+    class: self-certification
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-04-PLAN.md
+    index: 5
+    statement_digest: ce5667452722
+    quote: 'MUST NOT трогать состав шести ключей конфигурации, порядок пяти правил `responseHandling` и ни один
+      `hx-*` атрибут: правка правила `422` принадлежит плану 07-05, разметка — рамке фазы'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-04-PLAN.md#L359-L389
+    rationale: >-
+      Задача переноса очистки ограничена общим включением. Владелец изменения правила 422 указан явно — 07-05,
+      а за границы правки hx-разметки отвечает рамка фазы.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-05-PLAN.md
+    index: 0
+    statement_digest: 595c17bc9047
+    quote: 'MUST NOT переставлять, снимать или дописывать правила `responseHandling` и MUST NOT заводить седьмой
+      ключ верхнего уровня: порядок пяти правил есть содержание требования FOUND-02, а состав шести ключей закреплён
+      решением D-03 «ни при каком исходе»'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-05-PLAN.md#L204-L250
+    rationale: >-
+      Порядок сопоставления кодов и множество верхних ключей — объявленный контракт конфигурации в отрендеренных
+      шеллах. От порядка зависит, получит ли 422 специальную обработку раньше общего правила.
+    class: product-invariant
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-05-PLAN.md
+    index: 1
+    statement_digest: 4dcbd83fb0d3
+    quote: 'MUST NOT снимать подмену содержимым у правила `422`: требование FORM-08 строится на перерисовке формы
+      с эхо-возвратом введённого, и отмена свопа сделала бы кнопку сохранения мёртвой — тот самый отказ, ради
+      предотвращения которого правило и стоит выше общего'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-05-PLAN.md#L217-L250
+    rationale: >-
+      Ответ 422 должен заменить фрагмент формы, чтобы пользователь увидел введённые данные и ошибки. Правило swаp
+      сохранено при добавлении признака ошибки.
+    class: product-invariant
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-05-PLAN.md
+    index: 2
+    statement_digest: 409484e9869a
+    quote: 'MUST NOT заводить обработчик ошибок валидации, шаблон фрагмента формы, слой ответа или канал уведомлений:
+      это предмет Фазы 8 (FOUND-04, FOUND-05, FOUND-06, QUAL-03), и вторжение в него из прогона закрытия разрывов
+      размножило бы решение, которое Фаза 8 ещё не приняла'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-05-PLAN.md#L217-L244
+    rationale: >-
+      Эта задача меняет конфигурацию 422. Обработчик ошибок, форма, слой ответа и канал сообщений закреплены за
+      отдельными требованиями Фазы 8.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-05-PLAN.md
+    index: 3
+    statement_digest: ecd886dea653
+    quote: 'MUST NOT выводить ожидаемое число мест инвентарного гейта из самого проверяемого охвата: перечень
+      выписывается в тесте, иначе гейт узаконит собственным зелёным цветом любое появление нового места'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-05-PLAN.md#L298-L338
+    rationale: >-
+      Количество обнаруженных мест серверной обработки 422 сравнивается с литералом и летописью. Иначе первое
+      найденное в дереве место само расширило бы ожидаемое множество.
+    class: gate-integrity
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-05-PLAN.md
+    index: 4
+    statement_digest: d0ffbd2b7814
+    quote: 'MUST NOT утверждать состав конфигурации грепом исходника шаблона: сломанное экранирование кавычек
+      внутри значения атрибута отбросило бы все шесть ключей в умолчания при зелёном грепе — гейт обязан разбирать
+      отрендеренный документ'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-05-PLAN.md#L330-L362
+    rationale: >-
+      Утверждения строятся на JSON, извлечённом из результата рендера двух шеллов. Предмет запрета — достоверность
+      метода измерения после кавычек, экранирования и Jinja-включения.
+    class: gate-integrity
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-06-PLAN.md
+    index: 0
+    statement_digest: 1c40f98a56c9
+    quote: 'MUST NOT возвращать исправную на вид версию при пустом или частичном охвате: стабильный хеш пустой
+      строки неотличим от исправного расчёта, а означает он, что сброс кеша не работает ни для одного файла (прохибиция
+      плана 07-02, остаётся в силе)'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-06-PLAN.md#L265-L322
+    rationale: >-
+      Задача 1 подтверждает контракт деградации вычислителя на непригодном для полного чтения наборе. Пользователю
+      доставляется отдельное значение вместо хеша, маскирующего неполную версию.
+    class: product-invariant
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-06-PLAN.md
+    index: 1
+    statement_digest: 38bdba455649
+    quote: 'MUST NOT выводить ожидаемый состав охвата из самого проверяемого охвата: тест, выводящий ожидание
+      из проверяемого, узаконил бы четвёртый вендоренный рантайм собственным зелёным цветом (прохибиция плана
+      07-02, остаётся в силе)'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-06-PLAN.md#L289-L322
+    rationale: >-
+      Контракт дополнения к 07-02 сохраняет внешний эталон относительных путей. Охват расширяется на прописные
+      расширения без автоматического изменения ожидаемого набора в инвентарном тесте.
+    class: gate-integrity
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-06-PLAN.md
+    index: 2
+    statement_digest: '302412380874'
+    quote: 'MUST NOT допускать, чтобы расчёт версии выбросил исключение наружу: вызов стоит на импорте модуля,
+      который тянет за собой всё приложение, поэтому необработанное исключение обрушивает не сброс кеша, а запуск
+      сервиса целиком'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-06-PLAN.md#L270-L322
+    rationale: >-
+      Вычисление происходит при импорте приложения. Проброшенная ошибка делает сервис недоступным, поэтому задача
+      проверяет штатный результат при нестандартном имени и деградацию на исключении чтения.
+    class: product-invariant
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-06-PLAN.md
+    index: 3
+    statement_digest: f1cf2b1cccf6
+    quote: 'MUST NOT оставлять в докстринге или комментарии выгоду, которой развёртывание не производит: записанное
+      решение, чья польза не наступает, есть ложное основание, из которого будет рассуждать следующий сопровождающий'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-06-PLAN.md#L425-L441
+    rationale: >-
+      Задача 2 велит объявить снятым обещание снизить браузерный трафик, назвать невыставляемую политику кеширования
+      и сослаться на отсрочку. Взамен докстринг сохраняет подтверждённое свойство стабильности параметра.
+    class: superseded-text-kept
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-06-PLAN.md
+    index: 4
+    statement_digest: e0fac91540a3
+    quote: 'MUST NOT вводить build-шаг, менеджер пакетов узла и хеши в именах файлов: подстановка версии в адрес
+      остаётся единственным механизмом сброса кеша (D-02 Фазы 1, D-07 этой фазы)'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-06-PLAN.md#L425-L435
+    rationale: >-
+      Версия вычисляется при старте и подставляется в существующий URL. Запрет закрепляет способ сборки и публикации
+      статики без Node и хешированных имён.
+    class: vendored-runtime-and-dependencies
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-06-PLAN.md
+    index: 5
+    statement_digest: 708c07de7b2d
+    quote: 'MUST NOT трогать шаблоны, шеллы, включение конфигурации и файлы тестов, принадлежащие планам 07-04,
+      07-05 и 07-07: планы идут одной волной и делят ноль файлов — пересечение сделало бы параллельность ложной'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-06-PLAN.md#L387-L435
+    rationale: >-
+      План работает с вычислителем, тестом охвата и названными комментариями. Шеллы, разметка и соседние тесты
+      исключены из файловой области ради независимых задач той же волны.
+    class: plan-file-scope
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-07-PLAN.md
+    index: 0
+    statement_digest: bdfdb00897f0
+    quote: 'MUST NOT выводить ожидаемое число мест и разбивку по механизмам из проверяемых шаблонов: перечень
+      и числа выписываются в тесте, иначе гейт узаконит собственным зелёным цветом любое исчезновение места (прохибиция
+      плана 07-03, остаётся в силе)'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-07-PLAN.md#L194-L243
+    rationale: >-
+      Перечень из 22 мест и разбивка остаются независимыми от разбираемой разметки при переходе к подсчёту тегов
+      и атрибутов.
+    class: gate-integrity
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-07-PLAN.md
+    index: 1
+    statement_digest: ce2594bf121c
+    quote: 'MUST NOT сцеплять гейт разметки с текстом конкретного прозаического комментария: правка документации,
+      роняющая гейт сообщением об исчезнувшей разметке, обвиняет не то и приучает чинить гейт вместо кода'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-07-PLAN.md#L278-L304
+    rationale: >-
+      После удаления комментариев счёт перестаёт зависеть от фразы о переходах вида в основном шелле. Запрет устраняет
+      ложное падение проверочного инструмента на правке прозы.
+    class: gate-integrity
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-07-PLAN.md
+    index: 2
+    statement_digest: 321a4c8b93dd
+    quote: 'MUST NOT править ни один шаблон, ни один `hx-*` атрибут и ни одно из 22 мест: рамка фазы названа в
+      07-CONTEXT.md — меняется рантайм, не поведение; запасной план правки условия срабатывания (D-17) принадлежит
+      исходу ручного обхода, а не этому плану'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-07-PLAN.md#L227-L243
+    rationale: >-
+      Правка ограничена исходником гейта инвентаря и проверяется пустым diff шаблонов. Условное исправление D-17
+      осталось предметом будущего результата обхода.
+    class: plan-file-scope
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-07-PLAN.md
+    index: 3
+    statement_digest: 0145a149d4e7
+    quote: 'MUST NOT утверждать или подразумевать, что зелёный инвентарный гейт означает работоспособность 22
+      мест на новом рантайме: гейт утверждает, что разметка СУЩЕСТВУЕТ, и обязан говорить это о себе прямо — роадмап
+      называет поведенческую половину ручным обходом дословно'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-07-PLAN.md#L306-L312
+    rationale: >-
+      Зелёный результат относится к наличию и количеству размеченных мест. Задача требует прямо назвать в заголовке
+      границу счёта и дать адрес браузерного обхода поведения.
+    class: gate-integrity
+  - plan: .planning/phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-07-PLAN.md
+    index: 4
+    statement_digest: 40cc7f51f38f
+    quote: 'MUST NOT менять числа инвентаря (22 всего, 12 / 8 / 2 по механизмам) ради зелёного: расхождение счёта
+      с этими числами есть находка, а не повод править константу'
+    context: .planning/milestones/v2.1-phases/07-obnovlenie-htmx-do-2-0-10-i-blok-konfiguratsii/07-07-PLAN.md#L314-L344
+    rationale: >-
+      Расхождение с эталоном 22 и разбивкой по механизмам передаётся как находка. Подгонка констант лишила бы
+      проверку независимого ожидания.
+    class: gate-integrity
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-01-PLAN.md
+    index: 0
+    statement_digest: 40d5ac83dfd0
+    quote: 'MUST NOT сделать отказ доступа НЕВИДИМЫМ: смена транспорта отказа (302 → HX-Location) не имеет права
+      привести к ответу, после которого человек остаётся на прежнем экране без единого слова о том, что действие
+      отвергнуто'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-01-PLAN.md#L178-L304
+    rationale: >-
+      Для просроченного доступа и отвергнутой записи под имперсонацией переход должен довести человека до видимого
+      сообщения. Указание локального адреса в HX-Location является одной стадией доставки.
+    class: product-invariant
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-01-PLAN.md
+    index: 1
+    statement_digest: 132e3632178f
+    quote: 'MUST NOT ослабить решение об авторизации: слой ответа меняет ТРАНСПОРТ отказа и не имеет права изменить
+      предикат, по которому отказ принимается, ни на одном из двух путей'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-01-PLAN.md#L204-L294
+    rationale: >-
+      Задачи 1 и 2 сохраняют условия отказа для закрытого доступа и записи под имперсонацией. Один и тот же предикат
+      требуется независимо от заголовка запроса.
+    class: product-invariant
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-02-PLAN.md
+    index: 0
+    statement_digest: 2eccb3e94c1a
+    quote: 'MUST NOT потерять при консолидации ни одного исхода, о котором пользователю сообщали раньше: каждый
+      из пяти снимаемых микро-контрактов обязан получить свой код и свой текст, а не исчезнуть вместе со своим
+      написанием'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-02-PLAN.md#L124-L188
+    rationale: >-
+      За каждым прежним исходом из пяти микро-контрактов закрепляется код с утверждённым текстом. Граница строки
+      — отображение реестра, где исход мог потеряться при консолидации.
+    class: product-invariant
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-02-PLAN.md
+    index: 1
+    statement_digest: 158576d8b936
+    quote: 'MUST NOT позволить владельцу ссылки напечатать пользователю произвольный текст: значение параметра
+      сравнивается ЦЕЛИКОМ по закрытому множеству и само в разметку не уходит ни одним путём'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-02-PLAN.md#L124-L188
+    rationale: >-
+      Значение query-параметра допускается только как целый ключ словаря. Разметка должна брать утверждённый текст
+      и не отражать произвольное значение ссылки.
+    class: product-invariant
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-03-PLAN.md
+    index: 0
+    statement_digest: edb95ea7e3ab
+    quote: 'MUST NOT принять деньги, не выдав доступ: строка, переведённая зачисткой в expired, обязана остаться
+      оплачиваемой и зачисляемой — ревизия не имеет права создать намерение, которое обработчик уведомления откажется
+      принять'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-03-PLAN.md#L237-L329
+    rationale: >-
+      SQL-зачистка оставляет старую ссылку на платёж пригодной: запись, ставшая expired, должна пройти подтверждение
+      платежа и зачислить срок доступа.
+    class: product-invariant
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-03-PLAN.md
+    index: 1
+    statement_digest: 00437a6c9433
+    quote: 'MUST NOT отнять у пользователя оплаченный срок молча: правило выбора выжившей строки — продуктовое
+      решение, принимаемое миграцией, и оно обязано быть названо в докстринге прямо, а не выведено читателем из
+      SQL'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-03-PLAN.md#L237-L329
+    rationale: >-
+      Выбор новой строки по created_at с развязкой по id и перевод остальных в оплачиваемый статус — семантика
+      миграции, от которой зависит судьба намерений пользователя. Докстринг должен записать именно это правило
+      и его цену.
+    class: product-invariant
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-04-PLAN.md
+    index: 0
+    statement_digest: 4634047c9bf4
+    quote: 'MUST NOT поднимать плашку аварии на обычной ошибке заполнения формы: приученный игнорировать красное
+      глаз перестаёт видеть настоящую аварию, и канал теряет ровно ту ценность, ради которой заводится'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-04-PLAN.md#L285-L380
+    rationale: >-
+      Обычный 422 остаётся ошибкой заполнения и не показывает аварийный alert. Порог в обработчике должен сохранять
+      различие между отказом сервера, сетью и ответом формы.
+    class: product-invariant
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-04-PLAN.md
+    index: 1
+    statement_digest: a8c770236027
+    quote: 'MUST NOT рисовать пустую рамку или подставлять значение параметра адреса вместо текста: отсутствие
+      кода означает отсутствие плашки, а не плашку без слов'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-04-PLAN.md#L139-L205
+    rationale: >-
+      Пустой или неизвестный код оставляет постоянные aria-live-области пустыми, без alert-рамки и отражения сырого
+      значения адреса. Эта граница проверяема по тому, что рендерится в обоих шеллах.
+    class: product-invariant
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-05-PLAN.md
+    index: 0
+    statement_digest: 3db867c8cf04
+    quote: 'MUST NOT принять деньги, не выдав доступ: ни один путь отказа — ни потолка, ни SDK, ни уборки — не
+      имеет права оставить у ЮKassa живой платёж, которому в нашей базе не соответствует ПРИНИМАЕМАЯ обработчиком
+      уведомления строка'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-05-PLAN.md#L292-L572
+    rationale: >-
+      Денежный порядок требует резерв перед SDK, различение конфликта потолка, пригодность expired после ленивой
+      уборки и принимаемую webhook строку для всякого живого удалённого платежа.
+    class: product-invariant
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-05-PLAN.md
+    index: 1
+    statement_digest: df4046727ba2
+    quote: 'MUST NOT показать человеку внутренности СУБД: имя ограничения, текст драйвера и число незакрытых намерений
+      принадлежат журналу, а не экрану'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-05-PLAN.md#L340-L547
+    rationale: >-
+      При конфликте потолка и остальных отказах экран показывает понятный код и текст. Внутренности драйвера,
+      имя индекса и число намерений должны оставаться вне пользовательского ответа.
+    class: product-invariant
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-06-PLAN.md
+    index: 0
+    statement_digest: 37be3a21b2b5
+    quote: 'MUST NOT молча потерять исход: каждый из двенадцати сегодняшних редиректов обязан после правки сообщать
+      человеку то же самое, что сообщал до неё, — и там, где не сообщал ничего, начать сообщать'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-06-PLAN.md#L204-L259
+    rationale: >-
+      Таблица писателей фиксирует двенадцать исходов операций. Для каждого перехода требуется доставить тот же
+      смысл по коду, включая ранее невидимое подтверждение сохранения.
+    class: product-invariant
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-06-PLAN.md
+    index: 1
+    statement_digest: c4c4d144f990
+    quote: 'MUST NOT смешать два разных предмета в одном канале: ошибка ЗАПОЛНЕНИЯ формы остаётся у формы и в
+      общую область не уезжает, иначе поле и его ошибка расходятся по экрану'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-06-PLAN.md#L277-L335
+    rationale: >-
+      Ошибка конкретного поля остаётся рядом с полем. Сведение итоговых уведомлений в общую область меняло бы
+      обратную связь формы, если бы туда попали ошибки её заполнения.
+    class: product-invariant
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-07-PLAN.md
+    index: 0
+    statement_digest: fc940ad31c1f
+    quote: 'MUST NOT выпустить гейт, зелёный ПО ПОСТРОЕНИЮ: обход тридцати шести обработчиков, не доказавший,
+      что краснеет на нарушении, создаёт уверенность вместо проверки — и обнаруживается это в тот день, когда
+      он пропускает настоящий пропуск'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-07-PLAN.md#L150-L227
+    rationale: >-
+      Гейт G-1/G-2 обязан обнаружить пропущенный POST, а G-13 — небезопасную запись заголовка. Контроли на нарушениях
+      доказывают содержательность результатов обхода.
+    class: gate-integrity
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-08-PLAN.md
+    index: 0
+    statement_digest: 8e5a0b670776
+    quote: 'MUST NOT выпустить гейт разметки, зелёный ПО ПОСТРОЕНИЮ: опечатка в регулярке обхода даёт ровно тот
+      же зелёный, что и соблюдённое правило, поэтому каждый инвентарь обязан утверждаться собственным числом и
+      каждый гейт — иметь случай контроля'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-08-PLAN.md#L238-L298
+    rationale: >-
+      Гейты разметки фиксируют количество найденного независимо от парсера и упражняют отрицательные контроли.
+      Ошибка обхода поэтому не сможет выдать пустой результат за соблюдение контракта.
+    class: gate-integrity
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-08-PLAN.md
+    index: 1
+    statement_digest: bcf44400ef84
+    quote: 'MUST NOT распространить правило подмены СОДЕРЖИМОГО на все внеполосные блоки проекта: четыре блока
+      работающего редактора объявлений подменяют узел осознанно, и гейт, покрасневший на них, был бы отменён следующей
+      же правкой вместо того, чтобы что-то защитить'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-08-PLAN.md#L238-L298
+    rationale: >-
+      Как ограничение гейта G-10 строка задаёт его периметр: проверять режим подмены областей уведомлений. Продуктовое
+      чтение потребовало бы доказать, что все четыре внеполосных блока редактора продолжают заменять узлы в браузере.
+      Рекомендована граница гейта, поскольку задача вносит проверку разметки с контролем исключения редактора.
+    candidates:
+      - product-invariant
+      - gate-integrity
+    recommendation: gate-integrity
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-09-PLAN.md
+    index: 0
+    statement_digest: 9da6ddcbac91
+    quote: 'MUST NOT записать клаузу о снятии ручной сборки запроса так, чтобы она краснела до Фазы 13: правило,
+      красное по причинам, которых исполнитель не может устранить, обучает игнорировать красный цвет и обесценивает
+      весь пакет'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-09-PLAN.md#L195-L263
+    rationale: >-
+      Убывающий счётчик удерживает имеющийся долг сборки запроса до Фазы 13 и предотвращает его рост. Преждевременный
+      нулевой порог дал бы постоянно красную проверку вне зоны ответственности задачи.
+    class: gate-integrity
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-09-PLAN.md
+    index: 1
+    statement_digest: 04b118a6018d
+    quote: 'MUST NOT ослабить нулевой инвентарь до «предупреждения»: снятие экранирования в шаблоне расширяет
+      радиус межсайтового исполнения на ЛЮБУЮ область страницы, включая шапку и области уведомления, живущие теперь
+      на каждом экране'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-09-PLAN.md#L122-L182
+    rationale: >-
+      Строка устанавливает режим отказа инвентарной проверки при появлении конструкции снятия экранирования. Само
+      предупреждение дало бы изменению пройти принятую проверку.
+    class: gate-integrity
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-10-PLAN.md
+    index: 0
+    statement_digest: c9fa5b227f59
+    quote: 'MUST NOT выдавать клиентский атрибут блокировки за защиту: удержание обязано существовать на сервере
+      НЕЗАВИСИМО от разметки, иначе двойное нажатие на денежном пути и на пути рассылки защищено ровно ничем'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-10-PLAN.md#L128-L195
+    rationale: >-
+      Денежный запрос и запуск рассылки обязаны удерживаться сервером независимо от кнопки и её атрибутов. Повторный
+      POST без браузерного гарда остаётся существенной ветвью.
+    class: product-invariant
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-10-PLAN.md
+    index: 1
+    statement_digest: 1f2b1f8f58c5
+    quote: 'MUST NOT оставить условие, на котором держится удержание, незаписанным: удержание в памяти процесса
+      молча перестаёт работать в день, когда у сервиса появляется второй процесс, и человек об этом не узнает'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-10-PLAN.md#L207-L269
+    rationale: >-
+      По задаче требуется явно описать и проверить предпосылку процессного замка в артефакте развёртывания. Как
+      продуктовый инвариант эта строка потребовала бы доказать работающее удержание на фактически запущенном сервере,
+      включая границу между процессами. Рекомендован класс гейта конфигурации, которому посвящена задача.
+    candidates:
+      - product-invariant
+      - gate-integrity
+    recommendation: gate-integrity
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-11-PLAN.md
+    index: 0
+    statement_digest: 624779c69a1a
+    quote: 'MUST NOT отнять у человека оплаченный доступ ради видимости: правка признака инцидента не имеет права
+      коснуться `_claim_payment` и `handle_webhook` — просроченное намерение обязано остаться оплачиваемым и зачисляемым'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-11-PLAN.md#L297-L401
+    rationale: >-
+      Изменение сигнала администратору не должно менять способность зачислить оплаченный expired. Вызовы claim
+      и webhook отделены от фильтра видимости инцидента.
+    class: product-invariant
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-11-PLAN.md
+    index: 1
+    statement_digest: d4f77d1d5bff
+    quote: 'MUST NOT сузить видимость денежной аномалии молча: ни одна строка, за исходом которой администратор
+      действительно ждёт, не имеет права выпасть одновременно и из признака инцидента, и из чипса журнала'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-11-PLAN.md#L297-L401
+    rationale: >-
+      Администратор наблюдает ожидающие оплаты статусы в признаке инцидента и журнале. Положительные тесты должны
+      проверить, что реальное ожидание осталось видимым обоим читателям, включая давний pending.
+    class: product-invariant
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-11-PLAN.md
+    index: 2
+    statement_digest: 9647cdc0de30
+    quote: 'MUST NOT завести второе место, где решается вопрос «платёж не закрыт»: чипс журнала обязан продолжать
+      брать то же выражение объектом, копия рядом запрещена'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-11-PLAN.md#L335-L379
+    rationale: >-
+      Оба читателя обязаны использовать общее выражение фильтра, чтобы не разойтись в определении наблюдаемого
+      платежа. Цитата фиксирует повторное использование самого выражения, а не только совпадение значений сегодня.
+    class: product-invariant
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-11-PLAN.md
+    index: 3
+    statement_digest: 9b1bed681040
+    quote: 'MUST NOT переоткрывать D-01, править ревизию `0021`, заводить новую ревизию и трогать подписи статусов
+      в шаблонах: решение о четвёртом статусе остаётся в силе, доплачивается его неназванная часть'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-11-PLAN.md#L418-L560
+    rationale: >-
+      План сохраняет закрытое D-01 о статусе expired и перечисляет границы его исполнения — ревизию, словарь подписей
+      и недопустимое добавление ревизии. Ключ запрета — не пересматривать принятое продуктовое решение.
+    class: owner-decision-reserved
+  - plan: .planning/phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-11-PLAN.md
+    index: 4
+    statement_digest: 6f1b720c7150
+    quote: 'MUST NOT править КОД там, где разошлись ЗАПИСИ: механизм различения отказа ограничения (D-06) признан
+      верным, неисполнимой оказалась его формулировка — правятся четыре записи, а не `_is_open_intent_conflict`'
+    context: .planning/milestones/v2.1-phases/08-fundament-otveta-kanal-uvedomleniy-paket-geytov-i-denezhnyy/08-11-PLAN.md#L595-L699
+    rationale: >-
+      Задача 3 исправляет описания уже поставленного различения конфликта. Область изменения — записи, а существующий
+      механизм перечитывания состояния и прочий код выведены из этой правки.
+    class: plan-file-scope
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-01-PLAN.md
+    index: 0
+    statement_digest: 8b275209a625
+    quote: components/modal.html в этом плане не правится ни на символ — опциональные параметры D-01 приезжают
+      планом 09-02, а правка на все 16 мест остаётся предметом Фазы 10 (FORM-06)
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-01-PLAN.md#L488-L500
+    rationale: >-
+      Пилот тумблера прямо отдаёт правку modal() плану 09-02, а перевод 16 вызовов — Фазе 10. Указание на конкретный
+      файл разделяет задачи с названными владельцами.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-01-PLAN.md
+    index: 1
+    statement_digest: a8775768a7bd
+    quote: hx-push-url не появляется ни на форме тумблера, ни в макросе-обёртке — конвенция трёх случаев решается
+      в Фазе 15 (QUAL-04)
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-01-PLAN.md#L417-L454
+    rationale: >-
+      Контракт обёртки и тумблера не включает управление историей: владелец конвенции из трёх случаев hx-push-url
+      — Фаза 15 с QUAL-04.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-01-PLAN.md
+    index: 2
+    statement_digest: 08ae6171284c
+    quote: плашка ?notice= не выдаётся на успешный тумблер — respond() зовётся без notice (D-10, «плашка на каждый
+      успех» в Out of Scope вехи)
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-01-PLAN.md#L520-L635
+    rationale: >-
+      Успешное переключение обновляет строку и счётчик без общего уведомления. Отсутствие notice — конкретный
+      вид ответа тумблера по D-10.
+    class: product-invariant
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-01-PLAN.md
+    index: 3
+    statement_digest: d00a426fbe65
+    quote: новых зависимостей, build-шага и вендоренных файлов не заводится — ни npm, ни PyPI, ни нового файла
+      в app/static/js/
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-01-PLAN.md#L417-L445
+    rationale: >-
+      Обёртка Jinja и уже вендоренный htmx дают весь путь формы. Запрет перечисляет способы поставки дополнительных
+      зависимостей и файлов, которых задача не вводит.
+    class: vendored-runtime-and-dependencies
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-01-PLAN.md
+    index: 4
+    statement_digest: ea8334aac775
+    quote: 'седьмой ключ в блок конфигурации htmx не добавляется: includeIndicatorStyles не трогается, состав
+      ключей утверждён числом в test_shell.py:1420 (Фаза 7)'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-01-PLAN.md#L868-L887
+    rationale: >-
+      Рендер обоих шеллов должен сохранять ровно утверждённые шесть ключей. Пилот выбирает собственный CSS-класс
+      индикатора, чтобы не менять конфигурацию добавлением includeIndicatorStyles.
+    class: product-invariant
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-01-PLAN.md
+    index: 5
+    statement_digest: 1061b0c972b1
+    quote: правило G-11 не снимается и фильтр if "{{" in value в _swap_target_ids не добавляется — это сняло бы
+      правило со ВСЕХ построчных целей вехи разом
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-01-PLAN.md#L588-L635
+    rationale: >-
+      Параметрическая цель формы должна быть учтена поимённо. Общий фильтр по фигурным скобкам снял бы машинный
+      контроль пересечений сразу со всех построчных целей.
+    class: gate-integrity
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-01-PLAN.md
+    index: 6
+    statement_digest: 6381a50e4a72
+    quote: 'оптимистичного клиентского отката чекбокса не заводится: третьего встроенного обработчика htmx:responseError
+      в шаблонах не появляется (D-16)'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-01-PLAN.md#L475-L635
+    rationale: >-
+      Ограничение на встроенный JS читается как запрет третьего обработчика. В этом пилоте запрет также требует
+      доказать, что отказавший тумблер получает с сервера настоящее состояние, а при обрыве связи используется
+      общая плашка. Рекомендовано продуктовое чтение как более полное по D-16.
+    candidates:
+      - product-invariant
+      - vendored-runtime-and-dependencies
+    recommendation: product-invariant
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-02-PLAN.md
+    index: 0
+    statement_digest: c94339533aa2
+    quote: 'умолчание modal() не меняется ни на символ: 15 остальных мест подтверждения обязаны рендериться байт-в-байт
+      как до плана — правка на все 16 мест это предмет Фазы 10 (FORM-06)'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-02-PLAN.md#L224-L362
+    rationale: >-
+      Текст одновременно оставляет массовый переход Фазе 10 и требует побайтовой совместимости пятнадцати текущих
+      рендеров без новой опции. Эта совместимость — конкретное обязательство задачи 1, которое продуктовая трактовка
+      требует доказать.
+    candidates:
+      - product-invariant
+      - work-owned-elsewhere
+    recommendation: product-invariant
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-02-PLAN.md
+    index: 1
+    statement_digest: d6b241d639b8
+    quote: hx-confirm не вводится — он вызывает браузерный confirm(), выброшенный в v2.0 вместе с 14 местами
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-02-PLAN.md#L224-L332
+    rationale: >-
+      Удаление должно сохранять собственную панель подтверждения: hx-confirm вернул бы пользователю системный
+      диалог, от которого отказались в v2.0.
+    class: product-invariant
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-02-PLAN.md
+    index: 2
+    statement_digest: 0a8e00ee6e6a
+    quote: 'панель подтверждения не переезжает внутрь строки: она обязана остаться СНАРУЖИ любой цели подмены
+      (записанное решение v2.0, T-11-04)'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-02-PLAN.md#L245-L332
+    rationale: >-
+      Панель содержит собственное состояние и остаётся соседним узлом, чтобы замена строки тумблера не пересоздавала
+      её. Запрет задан по расположению относительно любой цели подмены.
+    class: product-invariant
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-02-PLAN.md
+    index: 3
+    statement_digest: 1940ebc9b70c
+    quote: второй экземпляр пустого состояния во фрагменте не заводится — опустевший список закрывается HX-Location
+      (D-09)
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-02-PLAN.md#L275-L362
+    rationale: >-
+      После удаления последней группы браузер получает адрес полного списка. Фрагмент удаления не содержит копии
+      сообщения о пустом списке — итоговое состояние рисуется полноценной страницей.
+    class: product-invariant
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-02-PLAN.md
+    index: 4
+    statement_digest: 4c1ebe17df9b
+    quote: 'требование к вызывающему modal() не ослабляется: id обязан оставаться величиной, выбранной сервером,
+      потому что подставляется в ИМЯ атрибута x-on:modal-open-{{ id }}.window'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-02-PLAN.md#L225-L270
+    rationale: >-
+      id используется в имени события панели, поэтому он обязан происходить от серверного выбора. Проверка должна
+      различать доверенный идентификатор и значение, попавшее в имя атрибута из запроса.
+    class: product-invariant
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-03-PLAN.md
+    index: 0
+    statement_digest: a8378b26d9b0
+    quote: действующий test_no_client_state_node_is_a_swap_target (GATE-06) не переименовывается и не заменяется
+      предметом — правило Фазы 15, критерий 4
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-03-PLAN.md#L297-L372
+    rationale: >-
+      Гейт Фазы 15 по совпадению узла состояния и цели остаётся самостоятельным утверждением. Новое правило внутри
+      объявляющих цель шаблонов добавляется параллельно.
+    class: gate-integrity
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-03-PLAN.md
+    index: 1
+    statement_digest: 2b3b7acd8f82
+    quote: 'полный запрет x-data внутри цели подмены не вводится: он потребовал бы перенести на сервер и снятие
+      кнопки, и открытие панели в этой же фазе (D-08, отвергнутая альтернатива)'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-03-PLAN.md#L297-L338
+    rationale: >-
+      D-08a оставляет допустимым голый x-data и запрещает выражение. Ужесточение теста до запрета любого x-data
+      забрало бы легитимные триггеры в нарушение согласованной границы гейта.
+    class: gate-integrity
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-03-PLAN.md
+    index: 2
+    statement_digest: bc4448b28986
+    quote: форма автосохранения редактора объявлений на общий макрос-обёртку в этой фазе не переводится — она
+      входит в перечень исключений и является предметом Фазы 12
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-03-PLAN.md#L151-L199
+    rationale: >-
+      В перечне исключений ads/form.html стоит с именем планового владельца — Фаза 12, FETCH-01. Правило пилота
+      сохраняет редактор до этой миграции.
+    class: work-owned-elsewhere
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-03-PLAN.md
+    index: 3
+    statement_digest: 2606ed686213
+    quote: 'jinja2 в гейт разметки не ввозится ради разбора AST шаблона: файл обходится re + ast, и шаблонизатор
+      был бы второй моделью мира (D-08c отвергнут)'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-03-PLAN.md#L297-L338
+    rationale: >-
+      Для гейта остались регулярные выражения и AST Python. Вариант D-08c с подключением Jinja2 как разборщика
+      исключён из способа построения проверки.
+    class: vendored-runtime-and-dependencies
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-04-PLAN.md
+    index: 0
+    statement_digest: 39d9a77c083a
+    quote: второй обработчик события в htmx_error_banner.html не добавляется и <script> :76-86 не правится — третий
+      встроенный обработчик покрасил бы инвентаризацию (test_only_known_non_dialog_submit_handlers_remain)
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-04-PLAN.md#L143-L173
+    rationale: >-
+      Дополнение текста плашки не включает редактирование блока скрипта. Задача отдельно сверяет действующий перечень
+      обработчиков, чтобы текстовый diff не стал изменением кода.
+    class: plan-file-scope
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-04-PLAN.md
+    index: 1
+    statement_digest: e9fb3fd5d5ba
+    quote: 'клиентский откат чекбокса при отказе не заводится: строка приезжает с сервера настоящим состоянием,
+      а не ожидаемым (D-16)'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-04-PLAN.md#L143-L192
+    rationale: >-
+      При ответе сервера строка берёт его состояние без локального отката. При обрыве связи общей плашке поручено
+      предупредить о возможном расхождении, так как восстановить значение по ответу невозможно.
+    class: product-invariant
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-04-PLAN.md
+    index: 2
+    statement_digest: 092a22fc4ae1
+    quote: Playwright и браузерный стенд не заводятся — отклонены на уровне вехи и отложены как E2E-01
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-04-PLAN.md#L219-L225
+    rationale: >-
+      Ручной обход выбран как способ проверки взаимодействий. Браузерный раннер и стенд остаются отложенными по
+      E2E-01, что задаёт область зависимостей проекта.
+    class: vendored-runtime-and-dependencies
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-04-PLAN.md
+    index: 3
+    statement_digest: fe6f70b0223e
+    quote: строка 73 (плашка отказа сервера) не трогается — предмет дополнения только обрыв связи
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-04-PLAN.md#L143-L173
+    rationale: >-
+      Текст меняется только в заготовке обрыва связи. Строка сообщения об отказе сервера явно исключена из конкретного
+      диффа.
+    class: plan-file-scope
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-05-PLAN.md
+    index: 0
+    statement_digest: c78a3974cda2
+    quote: 'keyset-пагинация (`after_id`) в этом прогоне НЕ заводится: она меняет контракт запроса списка и обе
+      копии сентинела, а откат потребовал бы миграции контракта — решение владельца записано и не пересматривается
+      исполнителем'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-05-PLAN.md#L75-L117
+    rationale: >-
+      План сохраняет выбор владельца оставить offset-пагинацию при ремонте курсора. Выбор другой схемы поменял
+      бы публичный параметр и потребовал отдельного решения по переходу.
+    class: owner-decision-reserved
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-05-PLAN.md
+    index: 1
+    statement_digest: 9ccf81e6cc42
+    quote: 'умолчание макроса `modal()` не двигается ни на символ: пятнадцать остальных мест подтверждения обязаны
+      рендериться байт-в-байт как до правки'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-05-PLAN.md#L456-L485
+    rationale: >-
+      Добавление поля в форму удаления пилота не должно менять результат рендера других пятнадцати вызовов modal()
+      без опций. Критерий совместимости сформулирован как побайтовый.
+    class: product-invariant
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-05-PLAN.md
+    index: 2
+    statement_digest: 159883574db0
+    quote: 'признак внеполосной подмены не собирается веткой шаблонизатора ВНУТРИ открывающего тега: условных
+      внеполосных блоков в дереве ровно один, и второй обесценил бы отдельное утверждение о нём'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-05-PLAN.md#L596-L606
+    rationale: >-
+      Условный OOB в открывающем теге — уже учтённое исключение инвентаря. Сборка второго случая таким же способом
+      обесценила бы самостоятельный тест, поэтому правится макрос, а число остаётся единицей.
+    class: gate-integrity
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-05-PLAN.md
+    index: 3
+    statement_digest: cfd12d2e802c
+    quote: '`group-list-sentinel` не вносится в перечень долгоживущих областей: сентинел обязан подменяться УЗЛОМ
+      — самоподмена и есть весь его контракт'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-05-PLAN.md#L602-L639
+    rationale: >-
+      По устройству проверки запрещено классифицировать сентинел как долгоживущую область. По контракту продукта
+      он должен заменить себя порцией либо новым сентинелом. Рекомендован продуктовый класс, поскольку одно лишь
+      отсутствие id в перечне не доказывает обновление курсора.
+    candidates:
+      - product-invariant
+      - gate-integrity
+    recommendation: product-invariant
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-05-PLAN.md
+    index: 4
+    statement_digest: c610a90b7b99
+    quote: правило G-11 не снимается и не ослабляется; пропуск шаблонизированных значений внутри сборщика целей
+      подмены не заводится
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-05-PLAN.md#L607-L639
+    rationale: >-
+      После добавления цели сентинела сохраняется действующий сбор и проверка G-11. Пропуск шаблонизированного
+      значения целиком сделал бы допустимыми необъявленные конфликты целей.
+    class: gate-integrity
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-05-PLAN.md
+    index: 5
+    statement_digest: 8e2ce55f34e6
+    quote: Playwright и браузерный стенд не заводятся; новых зависимостей, build-шага и вендоренных файлов не
+      появляется
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-05-PLAN.md#L426-L449
+    rationale: >-
+      Регрессия курсора проверяется на существующей HTTP-суите. Браузерная зависимость, новые файлы рантайма и
+      шаг сборки не входят в выбранный способ поставки.
+    class: vendored-runtime-and-dependencies
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-05-PLAN.md
+    index: 6
+    statement_digest: a36709c1cdf4
+    quote: форма-триггер удаления в строке признак htmx-отправки не получает и макросом-обёрткой не оборачивается
+      (D-03)
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-05-PLAN.md#L456-L493
+    rationale: >-
+      Триггер в строке по-прежнему только открывает панель. Приобретение hx-post у триггера обходило бы отправку
+      из формы подтверждения и меняло наблюдаемый порядок удаления.
+    class: product-invariant
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-05-PLAN.md
+    index: 7
+    statement_digest: abcfe765cc26
+    quote: '`hx-include` не навешивается на предка списка ради наследования: невидимый на месте вызова, он молча
+      прицепил бы поле ко ВСЕМ htmx-запросам внутри списка, включая тумблер, и Фазы 10-15 унаследовали бы наследование,
+      которого не объявляли'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-05-PLAN.md#L467-L493
+    rationale: >-
+      Поле search должно попасть в запрос удаления с собственной формы, а тумблер и соседние запросы не должны
+      наследовать это поле. Запрет на предка ограничивает отправляемые данные на уровне маршрутов.
+    class: product-invariant
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-06-PLAN.md
+    index: 0
+    statement_digest: cd3e8f0570fe
+    quote: 'второго экземпляра пустого состояния не заводится: три различимых пустых состояния живут в `account_groups/list.html`
+      в ОДНОМ экземпляре, и фрагментной их копии не появляется (D-09)'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-06-PLAN.md#L156-L195
+    rationale: >-
+      Пустой результат поиска, пустой аккаунт и остальные состояния списка принадлежат одной странице. После удаления
+      фрагментная ветвь не заводит локальную копию этой разметки.
+    class: product-invariant
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-06-PLAN.md
+    index: 1
+    statement_digest: ff86a7333de9
+    quote: 'различимость «чужая» и «несуществующая» не вводится: ветка обязана считаться по величинам, одинаковым
+      для обоих случаев'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-06-PLAN.md#L156-L212
+    rationale: >-
+      Действие над чужой группой и отсутствующим id должно давать одинаковые ответы с учётом фильтра и оставшихся
+      собственных групп. Значения для ветвления берутся из области вызывающего пользователя.
+    class: product-invariant
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-06-PLAN.md
+    index: 2
+    statement_digest: b716f7245692
+    quote: 'строка поиска не участвует в подсчёте линейки счётчика: линейка описывает аккаунт целиком, а не текущую
+      выдачу, и это записанное решение фазы 3 не пересматривается'
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-06-PLAN.md#L156-L195
+    rationale: >-
+      Поиск влияет на решение, пуста ли выдача после удаления. Линейка независимо показывает полные числа аккаунта,
+      включая группы за пределами поиска.
+    class: product-invariant
+  - plan: .planning/phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-06-PLAN.md
+    index: 3
+    statement_digest: 6c106855c7f9
+    quote: плашка `?notice=` на успешное удаление не выдаётся (D-10)
+    context: .planning/milestones/v2.1-phases/09-pilot-na-account-groups-skvoznoy-kontrakt-formy/09-06-PLAN.md#L168-L195
+    rationale: >-
+      Даже в ветке перехода после успешного удаления URL и фрагмент не должны выдавать общий notice по D-10. Достаточная
+      обратная связь — изменившийся список и счётчик.
+    class: product-invariant
