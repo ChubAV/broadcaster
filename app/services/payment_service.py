@@ -1,14 +1,18 @@
+import asyncio
 import re
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 
 import structlog
+from requests.adapters import HTTPAdapter
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import set_committed_value
 from yookassa import Configuration, Payment as YooPayment
+from yookassa.client import ApiClient
 from yookassa.domain.notification import WebhookNotificationEventType
 
 from app.application.analytics.send_analytics import normalize_utc
@@ -134,6 +138,30 @@ AWAITING_STATUSES = frozenset({STATUS_PENDING})
 # `test_a_stale_intent_does_not_block_a_new_one`.
 PENDING_INTENT_TTL_HOURS = 24
 
+# СКОЛЬКО ЧЕЛОВЕК ЖДЁТ ОТВЕТА ЮKASSA (Фаза 22, D-03, PAY-03). Ориентир CONTEXT
+# даёт порядка 15 секунд, и они укладываются внутрь серверного окна ЮKassa: сама
+# она отвечает ошибкой не позже чем через 30 секунд. Значение читается из МОДУЛЯ В
+# МОМЕНТ вызова и не связывается умолчанием аргумента: суита подменяет его на
+# доли секунды. Замером задержек боя оно НЕ выбрано (RESEARCH A8) и меняется
+# правкой этой строки, без миграции.
+# Свидетели: `test_tracer_health_answers_while_the_sdk_call_hangs`,
+# `test_a_timeout_leaves_an_expired_reserve_and_the_next_attempt_is_free`.
+YOOKASSA_CALL_TIMEOUT_SECONDS = 15.0
+# Сроки подключения и чтения на попытку. Configuration.timeout в SDK
+# задаёт задержку между повторами, а не HTTP-таймаут.
+YOOKASSA_HTTP_TIMEOUT = (5.0, 10.0)
+
+# ОТДЕЛЬНЫЙ ПУЛ ПОТОКОВ ДЛЯ ВЫЗОВА SDK, А НЕ ИСПОЛНИТЕЛЬ ЦИКЛА ПО УМОЛЧАНИЮ.
+# Подготовка изображений (`app/services/image_upload.py`) делит общий пул цикла:
+# зависшие потоки ЮKassa вытесняли бы её. Восемь потоков — потолок одновременно
+# зависших вызовов; девятый ждёт в очереди пула, и срок `asyncio.wait_for` снимает
+# его оттуда, не дав позвонить. Запущенный поток таймаут НЕ прерывает — его
+# освобождает HTTP-таймаут сессии SDK. Вся конструкция существует потому, что
+# процесс `web` один (`docker-compose.prod.yml`, команда uvicorn без
+# `--workers`): остановленный вызовом цикл останавливает всех.
+# Свидетели: `test_tracer_health_answers_while_the_sdk_call_hangs`.
+_YOOKASSA_EXECUTOR = ThreadPoolExecutor(max_workers=8, thread_name_prefix="yookassa")
+
 # ЗНАКОМЫЕ СОБЫТИЯ — КОНСТАНТАМИ SDK, НИКОГДА СТРОКОВЫМИ ЛИТЕРАЛАМИ (T-05-12).
 # Опечатка в литерале не поднимает ошибку: событие просто молча не
 # обрабатывается, платёж остаётся pending, а обнаруживается это на боевом
@@ -166,6 +194,20 @@ class PaymentCreationError(Exception):
     Исходное исключение остаётся доступным через `__cause__` для отладчика,
     который читает трассировку, а не страницу.
     Закреплено `test_the_third_party_exception_text_never_reaches_the_screen`.
+    """
+
+
+class PaymentCreationTimeout(PaymentCreationError):
+    """ЮKassa не ответила за `YOOKASSA_CALL_TIMEOUT_SECONDS` (Фаза 22, D-03, D-05).
+
+    ПОДКЛАСС `PaymentCreationError` НАМЕРЕННО. Человеку нужен тот же понятный
+    отказ «попробуйте ещё раз через минуту», что и при отказе SDK, и прежняя
+    ветка `except PaymentCreationError` в `app/pages/billing.py` рисует его без
+    правки обработчика. Различает таймаут от прочих отказов журнал — событие
+    `payment_create_timeout`, а не тип на экране. Сообщение ФИКСИРОВАНО: ничего
+    чужого на экран не уходит (T-05-47).
+    Закреплено `test_tracer_health_answers_while_the_sdk_call_hangs`: адрес
+    ответа — отказ оплаты.
     """
 
 
@@ -707,6 +749,14 @@ async def create_payment(
     поднимает `ImplausiblePriceError` ДО уборки, резерва и SDK; вебхук и старт
     приложения её не проверяют. Пакетную ветку это не затрагивает.
 
+    ФАЗА 22, D-03/D-04: вызов SDK идёт в выделенном пуле потоков
+    (`_YOOKASSA_EXECUTOR`) и ограничен сроком `YOOKASSA_CALL_TIMEOUT_SECONDS`, чтобы
+    зависшая ЮKassa не останавливала цикл событий единственного процесса. По
+    сроку резерв гаснет в `expired` без идентификатора платежа, журнал получает
+    `payment_create_timeout`, человек — прежний отказ оплаты. Свидетели:
+    `test_tracer_health_answers_while_the_sdk_call_hangs` и
+    `test_a_timeout_leaves_an_expired_reserve_and_the_next_attempt_is_free`.
+
     ПОРЯДОК ЗДЕСЬ ТЕПЕРЬ РАЗНЫЙ ДЛЯ ДВУХ ПРЕДМЕТОВ ПОКУПКИ, И ЭТО РЕШЕНИЕ:
     подписка идёт «уборка → резерв → сеть → дозапись» (D-05), пакет остаётся на
     «сеть → запись» (T-05-49). Довод см. у самого вызова SDK; закреплено
@@ -830,20 +880,60 @@ async def create_payment(
     # Закреплено
     # `test_a_failed_subscription_payment_returns_the_person_with_a_reason` и
     # `test_a_failed_package_payment_returns_the_person_with_a_reason`.
+    body = {
+        "amount": {"value": price, "currency": "RUB"},
+        "confirmation": {
+            "type": "redirect",
+            "return_url": settings.yookassa_return_url or f"{settings.app_name}/billing",
+        },
+        "capture": True,
+        "description": description,
+        "metadata": metadata,
+    }
+    loop = asyncio.get_running_loop()
     try:
-        payment = YooPayment.create(
-            {
-                "amount": {"value": price, "currency": "RUB"},
-                "confirmation": {
-                    "type": "redirect",
-                    "return_url": settings.yookassa_return_url or f"{settings.app_name}/billing",
-                },
-                "capture": True,
-                "description": description,
-                "metadata": metadata,
-            },
-            idempotency_key,
+        payment = await asyncio.wait_for(
+            loop.run_in_executor(_YOOKASSA_EXECUTOR, YooPayment.create, body, idempotency_key),
+            timeout=YOOKASSA_CALL_TIMEOUT_SECONDS,
         )
+    except TimeoutError as timeout:
+        # ТАЙМАУТ УЗНАЁТСЯ ТОЛЬКО ПО СВОЕМУ СРОКУ, А НЕ ПО ИСКЛЮЧЕНИЮ SDK. Сетевые
+        # отказы SDK приходят как `AttributeError` (RESEARCH, Pitfall 4), и по типу
+        # их не отличить. Исход тот же, что у отказа SDK: резерв гаснет в
+        # `expired`, потолок свободен (D-04).
+        # Ответ владельца 2026-11-25 (Open Question 1, вариант A): у резерва
+        # таймаута нет идентификатора платежа, запоздалое `payment.succeeded` по
+        # такому платежу не зачисляется, и это не потеря денег, пока ссылка оплаты
+        # не доставлена человеку. Ключ идемпотентности в журнале нужен для ручной
+        # сверки. Детерминированный ключ с повтором и второй сетевой вызов к ЮKassa
+        # ОТВЕРГНУТЫ ВЛАДЕЛЬЦЕМ.
+        # Свидетели: `test_a_timeout_leaves_an_expired_reserve_and_the_next_attempt_is_free`.
+        if reserved is not None:
+            reserved.status = STATUS_EXPIRED
+            await db.commit()
+        logger.error(
+            "payment_create_timeout",
+            user_id=user_id,
+            kind=kind,
+            amount=price,
+            timeout_seconds=YOOKASSA_CALL_TIMEOUT_SECONDS,
+            idempotency_key=idempotency_key,
+        )
+        raise PaymentCreationTimeout("ЮKassa не ответила вовремя") from timeout
+    except asyncio.CancelledError:
+        # Отмена во время ожидания SDK обходит except Exception. Освобождаем
+        # потолок намерений, прежде чем передать отмену вызывающему коду.
+        if reserved is not None:
+            reserved.status = STATUS_EXPIRED
+            await asyncio.shield(db.commit())
+        logger.error(
+            "payment_create_cancelled",
+            user_id=user_id,
+            kind=kind,
+            amount=price,
+            idempotency_key=idempotency_key,
+        )
+        raise
     except Exception as exc:
         # ОТКАЗ SDK ПОСЛЕ РЕЗЕРВА ГАСИТ СВОЮ ЖЕ СТРОКУ, А НЕ УДАЛЯЕТ ЕЁ.
         # `expired` выводит резерв из-под предиката индекса — значит следующая
@@ -880,6 +970,8 @@ async def create_payment(
             "ЮKassa не создала платёж"
         ) from exc
 
+    # Граница CR-01 Фазы 08, отложено владельцем (2026-11-25): таймаут срабатывает
+    # раньше строк ниже, а сами строки этой фазой не тронуты.
     if reserved is not None:
         # ДОЗАПИСЬ, А НЕ ВТОРАЯ СТРОКА. Резерв уже лежит в базе с `NULL` в
         # идентификаторе платежа; успех сети превращает его в полноценную строку
@@ -1338,3 +1430,31 @@ def _apply_extension(
         yookassa_id=db_payment.yookassa_payment_id,
         period_was_live=period_is_live,
     )
+
+
+class _TimeoutAdapter(HTTPAdapter):
+    def send(self, request, **kwargs):
+        if kwargs.get("timeout") is None:
+            kwargs["timeout"] = YOOKASSA_HTTP_TIMEOUT
+        return super().send(request, **kwargs)
+
+
+def _install_yookassa_http_timeout() -> None:
+    original_get_session = ApiClient.get_session
+    if getattr(original_get_session, "_broadcaster_http_timeout", False):
+        return
+
+    def get_session(self):
+        session = original_get_session(self)
+        adapter = session.get_adapter("https://")
+        session.mount("https://", _TimeoutAdapter(max_retries=adapter.max_retries))
+        adapter.close()
+        return session
+
+    get_session._broadcaster_http_timeout = True
+    ApiClient.get_session = get_session
+
+
+# У SDK остаётся его политика повторов и тот же Idempotence-Key. Изменения
+# в создании сессии проверяет tests/test_services/test_yookassa_http_timeout.py.
+_install_yookassa_http_timeout()
