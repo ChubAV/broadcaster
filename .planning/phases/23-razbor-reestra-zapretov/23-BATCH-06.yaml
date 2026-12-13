@@ -173,6 +173,25 @@ rows:
       - owner-decision-reserved
       - product-invariant
     recommendation: owner-decision-reserved
+    evidence:
+      behavior: Плашка сохраняет существующие регистрации обработчиков, а CSS не получает дополнительного блока
+        с объявлением --failure-banner-top.
+      search: Прямые ссылки задачи 15-07. Затем rg -n -e 'banner_top' -e 'failure-banner-top' -e 'handler_registration'
+        -e 'addEventListener' в tests/test_templates/test_banner_dismiss.py и tests/test_pages/test_shell.py.
+      finding: CSS-правило читает блоки app.css с объявлением переменной и сравнивает их количество с тремя.
+        Правило заготовок считает прямые addEventListener после удаления комментариев. Исполнение сценария со
+        стендом document.body сверяет число регистраций после одного и двух прогонов.
+      disposition: partially-enforced
+      rules:
+        - tests/test_templates/test_banner_dismiss.py::test_no_block_declaring_the_banner_top_is_added
+        - tests/test_templates/test_banner_dismiss.py::test_no_handler_registration_is_added_to_the_banner_file
+        - tests/test_pages/test_shell.py::test_the_failure_banner_registers_its_handlers_once_per_body
+      sites:
+        - tests/test_templates/test_banner_dismiss.py:732
+        - tests/test_templates/test_banner_dismiss.py:465
+        - tests/test_pages/test_shell.py:2700
+      coverage_note: Проверка количества пропустит замену одного блока другим при том же числе. Подсчёт регистраций
+        и стенд не охватывают произвольный способ установки слушателя, а браузер в этих тестах не запускается.
   - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-07-PLAN.md
     index: 2
     statement_digest: 094a27869e06
@@ -193,6 +212,29 @@ rows:
     rationale: Граница перехвата отличает пять видов ошибок испорченных значений от инфраструктурных и программных
       ошибок. Она влияет на то, какие отказы обработчик преобразует в предметный отказ.
     class: product-invariant
+    evidence:
+      behavior: next_run_or_none перехватывает только ошибки испорченных значений из закрытого набора пяти типов.
+        Инфраструктурные и программные ошибки проходят наверх.
+      search: Прямой файл tests/test_services/test_schedule_rules_gate.py из задачи 3. Затем rg -n -e 'UNRUNNABLE_STORED_VALUE_ERRORS'
+        -e 'next_run_or_none' -e 'OperationalError' -e 'ConnectionError' -e 'RuntimeError' tests/test_services
+        tests/test_schedules_out_of_domain_resume.py tests/test_worker.
+      finding: AST запрещает голый except и базовые Exception/BaseException в теле schedule_rules, требует у
+        помощника имя общего кортежа и пять небазовых элементов в нём. Параметризация испорченных значений проверяет
+        None у помощника. Она принимает оба способа отказа вычислителя и не сверяет фактические типы ошибок
+        поимённо.
+      disposition: partially-enforced
+      rules:
+        - tests/test_services/test_schedule_rules_gate.py::test_no_blanket_catch_in_the_schedule_rules_body
+        - tests/test_services/test_schedule_rules_gate.py::test_the_helper_catches_exactly_the_declared_list_by_name
+        - tests/test_services/test_schedule_rules_gate.py::test_the_declared_list_holds_exactly_the_measured_names
+        - tests/test_schedules_out_of_domain_resume.py::test_the_calculator_reports_unrunnability_two_ways_and_the_helper_one
+      sites:
+        - tests/test_services/test_schedule_rules_gate.py:174
+        - tests/test_services/test_schedule_rules_gate.py:184
+        - tests/test_services/test_schedule_rules_gate.py:197
+        - tests/test_schedules_out_of_domain_resume.py:486
+      coverage_note: Замена одного небазового исключения на другое при длине пять проходит статическую проверку
+        списка. Нет проверки распространения исключения СУБД, сети или произвольной ошибки помощника исполнением.
   - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-08-PLAN.md
     index: 1
     statement_digest: d88c286d6ce0
@@ -203,6 +245,29 @@ rows:
     rationale: Отдельная защита у вызывающей стороны сохраняет семантику вычислителя. Пустое расписание даёт
       None, а испорченное способно дать исключение, которое планировщик должен отличать от отсутствия моментов.
     class: product-invariant
+    evidence:
+      behavior: compute_next_run_at сохраняет отличие отсутствия момента от ошибки данных, без перехвата внутри
+        вычислителя или скрытия ошибки от планировщика.
+      search: Прямые ссылки задачи 2 на tests/test_services/test_schedule_service.py и tests/test_schedules_out_of_domain_resume.py.
+        Затем rg -n -e 'compute_next_run_at' -e 'test_empty_.*_returns_none' -e 'reports_unrunnability' -e 'calculator_source'
+        tests/test_services tests/test_pages/test_schedule_invariants.py tests/test_schedules_out_of_domain_resume.py
+        tests/test_application tests/test_worker.
+      finding: Вычислитель даёт None отдельно на пустом списке дней и пустом списке времени. Замер шести испорченных
+        форм принимает и RAISED, и None на каждой, проверяя единый None только у помощника. Собираемый characterisation
+        сверяет отпечаток тела compute_next_run_at и замечает вставку try при неизменном эталоне.
+      disposition: partially-enforced
+      rules:
+        - tests/test_services/test_schedule_service.py::test_empty_days_returns_none
+        - tests/test_services/test_schedule_service.py::test_empty_times_returns_none
+        - tests/test_schedules_out_of_domain_resume.py::test_the_calculator_reports_unrunnability_two_ways_and_the_helper_one
+        - tests/test_pages/test_schedule_invariants.py::test_the_next_run_calculator_source_is_unchanged
+      sites:
+        - tests/test_services/test_schedule_service.py:50
+        - tests/test_services/test_schedule_service.py:62
+        - tests/test_schedules_out_of_domain_resume.py:486
+        - tests/test_pages/test_schedule_invariants.py:174
+      coverage_note: Слепок можно обновить при ремонте. Исполняемая проверка не требует конкретной испорченной
+        форме сохранить исключение и не проверяет различение этих исходов внутри планировщика.
   - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-08-PLAN.md
     index: 2
     statement_digest: 6ae2c3a78fc4
@@ -242,6 +307,23 @@ rows:
       при смене числа. Дублирование в шаблоне, Python и умолчании Jinja относится к устройству действующего
       продукта.
     class: product-invariant
+    evidence:
+      behavior: Размер подгрузки объявлен одним PAGE_SIZE на раздел без второго литерала в разметке, второй
+        Python-константы или запасного значения в фильтре Jinja.
+      search: Прямой тестовый файл из задачи 1. Затем rg -n -e 'PAGE_SIZE' -e 'page_size' -e 'portion_url' -e
+        'infinite_scroll' в tests/test_templates/test_markup_literal_inventory.py и tests/test_pages/test_htmx_preserved.py.
+      finding: Правило 1 запрещает пять форм литерала в исходниках шаблонов. Действующий преемник правила 6
+        проверяет по трём разделам шесть сентинелов, отсутствие limit и мёртвого ключа контекста, умолчание
+        параметра limit по сигнатуре и число карточек ответа без limit.
+      disposition: partially-enforced
+      rules:
+        - tests/test_templates/test_markup_literal_inventory.py::test_no_page_size_literal_is_left_in_the_template_sources
+        - tests/test_templates/test_markup_literal_inventory.py::test_the_six_sentinels_carry_no_page_size_and_the_server_default_is_the_module_constant
+      sites:
+        - tests/test_templates/test_markup_literal_inventory.py:279
+        - tests/test_templates/test_markup_literal_inventory.py:488
+      coverage_note: Отсутствие других независимых объявлений размера в Python и общего Jinja-умолчания вне
+        шести адресов не проверено. Обход шаблонов ограничен пятью формами записи литерала.
   - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-09-PLAN.md
     index: 2
     statement_digest: bd4120bb6de5
@@ -492,6 +574,30 @@ rows:
     rationale: HTML-редактор и создание отказывают на второй линии с тем же известным кодом, что принят для
       неисполнимых расписаний. Смена кода изменила бы наблюдаемый путь восстановления.
     class: product-invariant
+    evidence:
+      behavior: При неисполнимом полном расписании создание и редактор используют существующий код SCHEDULE_VALUES_OUT_OF_DOMAIN
+        для пути восстановления.
+      search: Селекторы second_line и malformed_stored из 15-16. Затем rg -n -e 'SCHEDULE_VALUES_OUT_OF_DOMAIN'
+        -e 'schedule_values_out_of_domain' -e 'registered_notice_code' -e 'notice_writers' tests/test_pages/test_editor_schedules.py
+        tests/test_pages/test_notices_channel.py tests/test_pages/test_htmx_post_pairs.py tests/test_schedules_out_of_domain_resume.py.
+      finding: Тесты шести форм сверяют адрес отказа с кодом из notices на 302 создания и правки. HTMX-редактор
+        сверяет тот же HX-Location и пустое тело на days-str-1. Гейт notice требует, чтобы замеченные записи
+        ссылались на реестр, и отвергает неиспользуемые коды.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_editor_schedules.py::test_malformed_stored_form_on_the_second_line_lands_one_outcome
+        - tests/test_pages/test_editor_schedules.py::test_malformed_stored_days_str_refusal_over_htmx_is_a_location_with_the_notice
+        - tests/test_pages/test_editor_schedules.py::test_create_on_the_second_line_never_answers_500
+        - tests/test_pages/test_notices_channel.py::test_every_written_notice_code_is_registered
+        - tests/test_pages/test_notices_channel.py::test_no_registered_notice_code_is_orphaned
+      sites:
+        - tests/test_pages/test_editor_schedules.py:4607
+        - tests/test_pages/test_editor_schedules.py:4726
+        - tests/test_pages/test_editor_schedules.py:4886
+        - tests/test_pages/test_notices_channel.py:401
+        - tests/test_pages/test_notices_channel.py:419
+      coverage_note: Проверки ответа используют значение текущей константы. Они не фиксируют историческое значение
+        кода независимо и не проверяют отсутствие дополнительного кода именно у ветки создания или обновления.
   - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-16-PLAN.md
     index: 1
     statement_digest: b5e9c61ca830
@@ -505,6 +611,27 @@ rows:
       - product-invariant
       - plan-file-scope
     recommendation: product-invariant
+    evidence:
+      behavior: Создание и обновление вызывают next_run_or_none вместо прямого вызова, вычислитель не меняется
+        и отказ не достигается общим перехватом Exception.
+      search: Прямые ссылки задач на tests/test_pages/test_editor_schedules.py и tests/test_services. Затем
+        rg -n -e 'asked_through_the_helper' -e 'calculator_source' -e 'compute_next_run_at' -e 'blanket_catch'
+        -e 'except Exception' tests/test_pages/test_editor_schedules.py tests/test_pages/test_schedule_invariants.py
+        tests/test_services/test_schedule_rules_gate.py.
+      finding: AST проверяет вызов помощника в каждом из двух обработчиков и ноль прямых вызовов вычислителя
+        в schedules.py. Слепок с маркером characterisation сверяет исходник функции. Правило schedule_rules
+        запрещает голый и базовый перехват именно в модуле помощника.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_editor_schedules.py::test_malformed_stored_values_are_asked_through_the_helper_in_the_editor_save
+        - tests/test_pages/test_schedule_invariants.py::test_the_next_run_calculator_source_is_unchanged
+        - tests/test_services/test_schedule_rules_gate.py::test_no_blanket_catch_in_the_schedule_rules_body
+      sites:
+        - tests/test_pages/test_editor_schedules.py:4925
+        - tests/test_pages/test_schedule_invariants.py:174
+        - tests/test_services/test_schedule_rules_gate.py:174
+      coverage_note: Слепок фиксирует текущее тело и обновляется при починке. Проверка перехвата не распространяется
+        на новые except Exception внутри обработчиков schedules.py, даже если вызов помощника остаётся на месте.
   - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-16-PLAN.md
     index: 2
     statement_digest: c7d748755909
@@ -514,6 +641,28 @@ rows:
     rationale: При отказе второй линии форма обновления оставляет строку как была, а форма создания не добавляет
       строку. Это наблюдаемая политика отказа, которую надо отличать от сохранения выключенного расписания.
     class: product-invariant
+    evidence:
+      behavior: Ветвь отказа второй линии сохраняет существующую активную строку без изменений либо отказывается
+        создавать новую, сообщая об исходе.
+      search: Прямые проверки second_line из обеих задач. Затем rg -n -e 'rows_before' -e '_snapshot' -e 'second_line'
+        -e 'refusal_over_htmx' tests/test_pages/test_editor_schedules.py и поиск SCHEDULE_VALUES_OUT_OF_DOMAIN
+        в tests/test_schedules_out_of_domain_resume.py.
+      finding: Параметризация на шести формах после открытия первой линии сравнивает снимок перечитанной строки
+        и адрес 302 отказа при правке, а при создании сверяет адрес отказа и число строк. Исправимая откатом
+        зоны форма проходит только с next_run_at и активным состоянием. Для days-str-1 в HTMX отдельно проверяются
+        204, HX-Location, пустое тело и прежний снимок. JSON-API и тумблер проверяются отдельными правилами
+        и нужны лишь как контекст общей политики.
+      disposition: enforced
+      rules:
+        - tests/test_pages/test_editor_schedules.py::test_malformed_stored_form_on_the_second_line_lands_one_outcome
+        - tests/test_pages/test_editor_schedules.py::test_malformed_stored_days_str_form_goes_the_same_way
+        - tests/test_pages/test_editor_schedules.py::test_malformed_stored_days_str_refusal_over_htmx_is_a_location_with_the_notice
+        - tests/test_pages/test_editor_schedules.py::test_create_on_the_second_line_never_answers_500
+      sites:
+        - tests/test_pages/test_editor_schedules.py:4607
+        - tests/test_pages/test_editor_schedules.py:4682
+        - tests/test_pages/test_editor_schedules.py:4726
+        - tests/test_pages/test_editor_schedules.py:4886
   - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-17-PLAN.md
     index: 0
     statement_digest: 30d66ee92974
@@ -563,6 +712,26 @@ rows:
       - owner-decision-reserved
       - product-invariant
     recommendation: owner-decision-reserved
+    evidence:
+      behavior: Оба органа снятия плашек остаются CSS-флажками. В шаблоне не прибавляются регистрации, hx-on,
+        узлы x-data или замена флажка кнопкой.
+      search: Прямой файл tests/test_templates/test_banner_dismiss.py задачи 1. Затем rg -n -e 'checkbox_role'
+        -e 'handler_registration' -e 'INLINE_HANDLER_ATTR' -e 'client_state_nodes' -e 'criterion_three' tests/test_templates/test_banner_dismiss.py
+        tests/test_templates/test_components.py tests/test_templates/test_htmx_markup_gates.py.
+      finding: Сторож на живом исходнике требует флажки, CSS-скрытие через :checked и прежнее число регистраций.
+        Контроль с заменой на button краснеет. Критерий 3 запрещает видимые сети hx-on во всех шаблонах, сверяет
+        регистрации по файлам и общее число узлов состояния.
+      disposition: partially-enforced
+      rules:
+        - tests/test_templates/test_banner_dismiss.py::test_boundary_the_keyboard_focus_and_the_checkbox_role_consequences_are_guarded_not_fixed
+        - tests/test_templates/test_banner_dismiss.py::test_each_dismiss_control_is_a_checkbox_without_a_text_node
+        - tests/test_templates/test_components.py::test_criterion_three_holds_by_the_numbers
+      sites:
+        - tests/test_templates/test_banner_dismiss.py:998
+        - tests/test_templates/test_banner_dismiss.py:381
+        - tests/test_templates/test_components.py:5176
+      coverage_note: Общее число x-data допускает перенос узла между шаблонами при том же итоге. Счёт известных
+        форм регистрации не наблюдает альтернативную установку слушателя и работу клавиатуры в браузере.
   - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-19-PLAN.md
     index: 1
     statement_digest: 0e11b4db9f5b
@@ -577,6 +746,26 @@ rows:
       - plan-file-scope
       - product-invariant
     recommendation: plan-file-scope
+    evidence:
+      behavior: При изменении доступных имён сохраняются тексты обеих плашек, сценарий заготовок, положение
+        и тело третьего обработчика и целая строка узла обрыва связи.
+      search: Проверки banner и dismiss из задачи 2. Затем rg -n -e 'banner_texts_are_unchanged' -e 'third_failure_handler'
+        -e 'network_banner_node' -e '_network_banner_line' -e 'failure_banner_registers' tests/test_pages/test_failure_banner_invariants.py
+        tests/test_pages/test_shell.py tests/test_templates/test_banner_dismiss.py.
+      finding: Тесты сличают аргументы alert с двумя литералами и отсутствие постороннего текста, требуют целого
+        вызова макроса в строке сетевой плашки и третьей регистрации после двух других в блоке однократности
+        с точным параметром и телом.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_failure_banner_invariants.py::test_both_failure_banner_texts_are_unchanged
+        - tests/test_pages/test_failure_banner_invariants.py::test_the_network_banner_node_stays_one_line_with_its_macro_call
+        - tests/test_pages/test_failure_banner_invariants.py::test_the_third_failure_handler_body_is_unchanged
+      sites:
+        - tests/test_pages/test_failure_banner_invariants.py:556
+        - tests/test_pages/test_failure_banner_invariants.py:571
+        - tests/test_pages/test_failure_banner_invariants.py:586
+      coverage_note: Целая строка может переехать в другое место файла. Тела первых двух обработчиков и код
+        сценария вне третьего обработчика этими правилами посимвольно не сличаются.
   - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-19-PLAN.md
     index: 2
     statement_digest: aa3dceadc2cd
@@ -619,6 +808,29 @@ rows:
       - plan-file-scope
       - product-invariant
     recommendation: plan-file-scope
+    evidence:
+      behavior: Изменение шести сентинелов оставляет прочую пагинацию без побочного изменения и сохраняет действующие
+        числовые границы limit и offset независимо от границ идентификатора.
+      search: Прямые tests/test_templates/test_markup_literal_inventory.py и tests/test_pages/test_htmx_preserved.py.
+        Затем rg -n -e 'identifier_bound' -e 'pagination' -e 'le=100' -e 'offset.*ge=0' -e 'test_partial_rejects_bad_pagination_params'
+        tests/test_pages/test_write_path_invariants.py tests/test_pages/test_account_groups.py tests/test_pages/test_identifier_bounds.py.
+      finding: Анализ объявлений и тела маршрутов отвергает привязку limit/offset к диапазону идентификатора.
+        Синтетический контроль требует точные исходные якоря сигнатуры в ads и admin. Отдельный HTTP-тест даёт
+        422 в account groups для limit=101 и вырожденного after_id. Правило шести сентинелов проверяет отсутствие
+        limit и размер ответа на действующей порции.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_write_path_invariants.py::test_no_pagination_value_is_limited_by_the_identifier_bound
+        - tests/test_pages/test_write_path_invariants.py::test_control_the_identifier_bound_on_an_offset_is_named_in_both_halves
+        - tests/test_pages/test_account_groups.py::test_partial_rejects_bad_pagination_params
+        - tests/test_templates/test_markup_literal_inventory.py::test_the_six_sentinels_carry_no_page_size_and_the_server_default_is_the_module_constant
+      sites:
+        - tests/test_pages/test_write_path_invariants.py:688
+        - tests/test_pages/test_write_path_invariants.py:709
+        - tests/test_pages/test_account_groups.py:900
+        - tests/test_templates/test_markup_literal_inventory.py:488
+      coverage_note: Нет общей сверки прежних числовых границ всех затронутых обработчиков. Проверки отдельных
+        маршрутов и шести названных сентинелов не фиксируют неизменность всех сентинелов за пределами списка.
   - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-21-PLAN.md
     index: 1
     statement_digest: fd442019ea98
@@ -655,6 +867,34 @@ rows:
     rationale: Подсказка появляется на карточке до действия и описывает предстоящую смену зоны. Запрет на новый
       код и сигнал успеха фиксирует пользовательский канал и время показа.
     class: product-invariant
+    evidence:
+      behavior: Предупреждение о замене зоны видно до сохранения на карточке редактора и во фрагменте. Исправление
+        зоны не показывает плашку успеха и не вводит код уведомления.
+      search: Прямые hint, unrecognised и tests/test_pages/test_notices_channel.py из 15-23. Затем rg -n -e
+        'no_notice_is_shown' -e 'zone_hint' -e 'notice_writers' -e 'registered_notice_code' -e 'success' tests/test_pages/test_editor_schedules.py
+        tests/test_pages/test_notices_channel.py tests/test_pages/test_htmx_post_pairs.py.
+      finding: GET развёрнутого редактора и фрагмент тумблера с испорченной зоной содержат подсказку, а на распознанной
+        зоне оба пути её исключают. После обычного POST проверяются 302 без notice в Location, обновлённая зона
+        и отсутствие прежней подсказки. Проверки notice сверяют записываемые коды с реестром и число обнаруженных
+        мест записи по слоям.
+      disposition: partially-enforced
+      rules:
+        - tests/test_pages/test_editor_schedules.py::test_unrecognised_zone_hint_on_the_editor_page_names_the_fallback_zone
+        - tests/test_pages/test_editor_schedules.py::test_unrecognised_zone_hint_on_the_card_fragment
+        - tests/test_pages/test_editor_schedules.py::test_recognised_zone_card_carries_no_hint_on_either_path
+        - tests/test_pages/test_editor_schedules.py::test_unrecognised_zone_hint_is_gone_after_the_save_and_no_notice_is_shown
+        - tests/test_pages/test_notices_channel.py::test_every_written_notice_code_is_registered
+        - tests/test_pages/test_notices_channel.py::test_the_number_of_notice_writers_is_the_declared_one
+      sites:
+        - tests/test_pages/test_editor_schedules.py:5148
+        - tests/test_pages/test_editor_schedules.py:5174
+        - tests/test_pages/test_editor_schedules.py:5209
+        - tests/test_pages/test_editor_schedules.py:5240
+        - tests/test_pages/test_notices_channel.py:401
+        - tests/test_pages/test_notices_channel.py:438
+      coverage_note: Тест после сохранения не проверяет в отрисованном ответе произвольную отдельную плашку
+        успеха и не смотрит HTMX-сохранение под тем же углом. Тесты notice не закрепляют набор кодов именно
+        для 15-23.
   - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-23-PLAN.md
     index: 1
     statement_digest: f145cad5e8c9
@@ -668,6 +908,29 @@ rows:
       - product-invariant
       - plan-file-scope
     recommendation: product-invariant
+    evidence:
+      behavior: Правка расписания с повреждённой сохранённой зоной выбирает распознанное значение формы либо
+        откатывается на зону профиля, а при непригодном профиле на UTC.
+      search: Прямые проверки malformed_stored и profile_timezone в 15-23 и исходной задаче 15-08. Затем rg
+        -n -e 'checked_zone' -e 'invalid_form_zone' -e 'valid_form_zone' -e 'profile_timezone_or_utc' -e 'no_notice_is_shown'
+        tests/test_pages/test_editor_schedules.py tests/test_services.
+      finding: Через POST редактора и повторное чтение строки покрыты отсутствующее поле с валидным и невалидным
+        профилем, валидная явная зона и неверная явная зона. Проверка 15-23 сохраняет тот же исход на повторной
+        подаче испорченной зоны. Чистый параметризованный тест помощника дополнительно утверждает UTC для отсутствующего
+        профиля. Эти проверки относятся к сохранению строки редактором, исход которого защищает цитата.
+      disposition: enforced
+      rules:
+        - tests/test_pages/test_editor_schedules.py::test_malformed_stored_zone_without_the_field_falls_back_to_the_checked_zone
+        - tests/test_pages/test_editor_schedules.py::test_malformed_stored_zone_valid_form_zone_is_written_as_is
+        - tests/test_pages/test_editor_schedules.py::test_malformed_stored_zone_invalid_form_zone_never_lands
+        - tests/test_pages/test_editor_schedules.py::test_unrecognised_zone_hint_is_gone_after_the_save_and_no_notice_is_shown
+        - tests/test_pages/test_editor_schedules.py::test_profile_timezone_or_utc_answers_the_profile_zone_or_utc
+      sites:
+        - tests/test_pages/test_editor_schedules.py:4234
+        - tests/test_pages/test_editor_schedules.py:4267
+        - tests/test_pages/test_editor_schedules.py:4292
+        - tests/test_pages/test_editor_schedules.py:5240
+        - tests/test_pages/test_editor_schedules.py:5011
   - plan: .planning/phases/15-uprochnenie-i-svodnyy-obhod-47-form/15-24-PLAN.md
     index: 0
     statement_digest: 38af81e647e0
