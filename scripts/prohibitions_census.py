@@ -320,6 +320,22 @@ class CensusError(ValueError):
     """Отказ разбора: шапка не YAML, блок не список, элемент не словарь с формулировкой."""
 
 
+class _ReviewLoader(yaml.SafeLoader):
+    """Запрещает повтор ключа в карточке, в том числе внутри доказательства."""
+
+    def construct_mapping(self, node, deep=False):
+        self.flatten_mapping(node)
+        seen = set()
+        for key_node, _ in node.value:
+            key = self.construct_object(key_node)
+            if not isinstance(key, str):
+                raise CensusError(f"{key_node.start_mark}: ключ карточки должен быть строкой")
+            if key in seen:
+                raise CensusError(f"{key_node.start_mark}: ключ `{key}` записан дважды")
+            seen.add(key)
+        return super().construct_mapping(node, deep=deep)
+
+
 @dataclass(frozen=True, order=True)
 class ProhibitionIdentity:
     """Тождество запрета: путь файла плана плюс порядковый индекс элемента в блоке."""
@@ -1397,6 +1413,21 @@ def reconcile_lines(sources: Mapping[str, str]) -> list[str]:
 
 DECISION_SCOPE_PHASE = "10"
 
+PRODUCT_INVARIANT = "product-invariant"
+PROHIBITION_CLASSES = frozenset({
+    PRODUCT_INVARIANT,
+    "vendored-runtime-and-dependencies",
+    "plan-file-scope",
+    "work-owned-elsewhere",
+    "record-immutability",
+    "superseded-text-kept",
+    "self-certification",
+    "requirement-flag",
+    "owner-decision-reserved",
+    "gate-integrity",
+    "live-environment-safety",
+})
+
 DRAFT_CLASS_PATTERNS: dict[str, re.Pattern] = {
     "gate-integrity": re.compile(
         r"правил|контрол|вакуум|литерал|объявленн\w* числ|подгон|pytest\.skip|синтетик|"
@@ -1460,6 +1491,149 @@ def _draft_class_candidates(record: ProhibitionRecord) -> tuple[str, ...]:
 
 def _decision_scope(records: Iterable[ProhibitionRecord]) -> list[ProhibitionRecord]:
     return [record for record in records if record.phase == DECISION_SCOPE_PHASE]
+
+
+# --- карточки ручного разбора Фазы 23 ------------------------------------------------
+
+REVIEW_PHASE_DIR = f"{LIVE_PHASES_DIR}/23-razbor-reestra-zapretov"
+# Включительные границы. None означает полный остаток фазы.
+REVIEW_BATCH_ENDS = (
+    ("02", 9, 6), ("03", 9, 15), ("04", 11, 12), ("05", 14, None),
+    ("06", 15, None), ("07", 16, 28), ("08", 16, 48), ("09", 18, None),
+    ("10", 20, None), ("11", 23, None),
+)
+REVIEW_BATCH_IDS = ("01", *(batch_id for batch_id, _, _ in REVIEW_BATCH_ENDS))
+
+
+def _batch_id(record: ProhibitionRecord) -> str | None:
+    path = record.identity.plan_path
+    phase = _phase_number_of(path)
+    if phase == int(DECISION_SCOPE_PHASE):
+        return None
+    plan = plan_number_of(path)
+    if (phase, plan) == (23, 1):
+        return "01"
+    for batch_id, last_phase, last_plan in REVIEW_BATCH_ENDS:
+        if phase < last_phase or (phase == last_phase and (last_plan is None or plan <= last_plan)):
+            return batch_id
+    raise CensusError(f"{record.identity}: за пределами партий Фазы 23")
+
+
+def _read_review_yaml(path: Path) -> dict:
+    try:
+        with path.open(encoding="utf-8") as source:
+            document = yaml.load(source, Loader=_ReviewLoader)  # noqa: S506 — безопасный загрузчик
+    except (OSError, UnicodeError, yaml.YAMLError) as error:
+        raise CensusError(f"{path.name}: {error}") from error
+    if not isinstance(document, dict):
+        raise CensusError(f"{path.name}: верхний уровень должен быть отображением YAML")
+    return document
+
+
+def _review_text(fields: Mapping, field: str) -> str:
+    value = fields.get(field)
+    if not isinstance(value, str) or not value.strip():
+        raise CensusError(f"`{field}` должно быть непустой строкой")
+    return value
+
+
+def _review_context(root: Path, logical_path: str, context: str) -> None:
+    path, _, section = context.partition("#")
+    suffix = Path(logical_path).relative_to(LIVE_PHASES_DIR).as_posix()
+    if path not in {f"{directory}/{suffix}" for directory in (LIVE_PHASES_DIR, *ARCHIVED_PHASES_DIRS)}:
+        raise CensusError(f"`context`: нужен физический путь исходного плана, получено {path!r}")
+    physical_plan = root / path
+    if not physical_plan.is_file() or not section.strip():
+        raise CensusError(f"`context`: не найден файл или раздел `{context}`")
+    lines = physical_plan.read_text(encoding="utf-8").splitlines()
+    line_range = re.fullmatch(r"L([1-9][0-9]*)(?:-L([1-9][0-9]*))?", section)
+    if line_range:
+        first, last = line_range.groups()
+        if 1 <= int(first) <= int(last or first) <= len(lines):
+            return
+    elif any(
+        line.strip().lstrip("#").strip() == section and line.lstrip().startswith("#")
+        or line.strip() in (f"<{section}>", f"<name>{section}</name>")
+        for line in lines
+    ):
+        return
+    raise CensusError(f"`context`: раздел `{section}` не найден в `{path}`")
+
+
+def _review_card(
+    root: Path, row: Mapping, record: ProhibitionRecord, registry_row: Mapping,
+) -> None:
+    allowed = {
+        "plan", "index", "statement_digest", "quote", "context", "rationale",
+        "class", "candidates", "recommendation", "evidence",
+    }
+    if unknown := sorted(row.keys() - allowed):
+        raise CensusError(f"недопустимые поля карточки: {unknown}")
+    if row.get("statement_digest") != record.digest or (
+        row.get("statement_digest") != registry_row.get("statement_digest")
+    ):
+        raise CensusError("`statement_digest` не совпадает с переписью и реестром")
+    if row.get("quote") != record.statement:
+        raise CensusError("`quote` не совпадает с полным текстом запрета")
+    _review_text(row, "rationale")
+    _review_context(root, record.identity.plan_path, _review_text(row, "context"))
+    if "class" in row:
+        if _review_text(row, "class") not in PROHIBITION_CLASSES:
+            raise CensusError(f"неизвестный `class`: {row['class']!r}")
+        if "candidates" in row or "recommendation" in row:
+            raise CensusError("`class` нельзя совмещать с `candidates` или `recommendation`")
+        return
+    candidates = row.get("candidates")
+    if not (
+        isinstance(candidates, list)
+        and len(candidates) == 2
+        and all(isinstance(item, str) and item in PROHIBITION_CLASSES for item in candidates)
+        and candidates[0] != candidates[1]
+        and PRODUCT_INVARIANT in candidates
+    ):
+        raise CensusError("`candidates`: нужны два разных класса, включая product-invariant")
+    if row.get("recommendation") not in candidates:
+        raise CensusError("`recommendation` должна называть один из `candidates`")
+
+
+def _review_batch(
+    root: Path,
+    batch_id: str,
+    records: Iterable[ProhibitionRecord],
+    registry: Mapping[ProhibitionIdentity, dict],
+) -> dict[ProhibitionIdentity, dict]:
+    """Прочитать одну карточку на каждое тождество партии и сверить её с источниками."""
+    if batch_id not in REVIEW_BATCH_IDS:
+        raise CensusError(f"неизвестная партия `{batch_id}`, допустимы 01…11")
+    path = root / REVIEW_PHASE_DIR / f"23-BATCH-{batch_id}.yaml"
+    document = _read_review_yaml(path)
+    if document.keys() != {"rows"} or not isinstance(document["rows"], list):
+        raise CensusError(f"{path.name}: ожидается только поле `rows` со списком карточек")
+    expected = {record.identity: record for record in records if _batch_id(record) == batch_id}
+    cards: dict[ProhibitionIdentity, dict] = {}
+    for position, row in enumerate(document["rows"]):
+        if problem := _registry_row_problem(row):
+            raise CensusError(f"{path.name}, позиция {position}: {problem}")
+        identity = ProhibitionIdentity(row["plan"], row["index"])
+        if identity.index < 0:
+            raise CensusError(f"{path.name}: {identity}: `index` должен быть неотрицательным")
+        if identity in cards:
+            raise CensusError(f"{path.name}: {identity} записано дважды")
+        if identity not in expected or identity not in registry:
+            raise CensusError(f"{path.name}: {identity} вне партии {batch_id} или реестра")
+        try:
+            _review_card(root, row, expected[identity], registry[identity])
+        except CensusError as error:
+            raise CensusError(f"{path.name}: {identity}: {error}") from error
+        cards[identity] = row
+    if missing := sorted(expected.keys() - cards.keys()):
+        raise CensusError(
+            f"{path.name}: отсутствуют карточки:\n"
+            + "\n".join(f"  {identity}" for identity in missing)
+        )
+    if not cards:
+        raise CensusError(f"{path.name}: партия пуста")
+    return cards
 
 
 # --- режимы ------------------------------------------------------------------------
@@ -1547,6 +1721,21 @@ def _check(root: Path) -> int:
             print(f"  {problem}")
         return 1
     print(f"реестр: {len(registry)} строк, биекция с переписью — согласие")
+    return 0
+
+
+def _review(root: Path, batch_id: str) -> int:
+    records = census(_plan_sources(root))
+    document = load_registry(root / REGISTRY_RELATIVE_PATH)
+    registry = _registry_rows(document)
+    if problems := _agreement_problems(records, document, registry):
+        raise CensusError("расхождение переписи с реестром:\n" + "\n".join(problems))
+    cards = _review_batch(root, batch_id, records, registry)
+    counts = Counter(card["class"] for card in cards.values() if "class" in card)
+    disputed = len(cards) - sum(counts.values())
+    print(f"СВЕРЕНО --review {batch_id}: записей {len(cards)}, спорных {disputed}")
+    for name, count in sorted(counts.items()):
+        print(f"  {name}: {count}")
     return 0
 
 
@@ -1825,6 +2014,7 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--breakdown", action="store_true", help="разбивка по фазам и полям")
     mode.add_argument("--reconcile", action="store_true", help="сличение с сетями по строке")
     mode.add_argument("--seed-registry", action="store_true", help="засев скелета реестра")
+    mode.add_argument("--review", metavar="NN", help="сверка карточек партии 01…11")
     mode.add_argument(
         "--draft-classes", action="store_true", help="черновая разбивка: ВСЕ кандидаты"
     )
@@ -1884,6 +2074,8 @@ def main(argv: list[str] | None = None) -> int:
             return _record(TREE_ROOT, arguments)
         if arguments.check:
             return _check(TREE_ROOT)
+        if arguments.review is not None:
+            return _review(TREE_ROOT, arguments.review)
         if arguments.list:
             return _list(TREE_ROOT, arguments.phase, arguments.klass)
         if arguments.breakdown:

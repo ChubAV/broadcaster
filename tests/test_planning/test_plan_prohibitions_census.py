@@ -4254,3 +4254,33 @@ def test_cens_batch(cens_review, capsys):
     )
     assert tool.main(["--review", "01"]) == 1
     assert "ключ `class` записан дважды" in capsys.readouterr().err
+
+
+def test_cens_batch_partition(live_census, tmp_path):
+    assert tool.PROHIBITION_CLASSES == PROHIBITION_CLASSES
+    by_batch = {
+        batch_id: [record.identity for record in live_census if tool._batch_id(record) == batch_id]
+        for batch_id in tool.REVIEW_BATCH_IDS
+    }
+    assert all(by_batch.values())
+    assert Counter(identity for ids in by_batch.values() for identity in ids) == Counter(
+        record.identity for record in live_census if record.phase != "10"
+    )
+    assert all(identity.plan_path.endswith("/23-01-PLAN.md") for identity in by_batch["01"])
+    boundaries = {
+        "09-06": "02", "09-07": "03", "09-15": "03", "09-16": "04",
+        "10-99": None, "11-12": "04", "11-13": "05", "14-105": "05",
+        "15-105": "06", "16-01": "07", "16-28": "07", "16-29": "08",
+        "16-48": "08", "16-49": "09", "18-105": "09", "19-01": "10",
+        "20-105": "10", "21-01": "11", "23-01": "01", "23-105": "11",
+    }
+    for number in [*boundaries, "24-01"]:
+        _write_cens_plan(tmp_path, number, "Граница партии.")
+    records = tool.census(tool._plan_sources(tmp_path))
+    for record in records:
+        number = Path(record.identity.plan_path).name.removesuffix("-PLAN.md")
+        if number == "24-01":
+            with pytest.raises(tool.CensusError, match=r"24-01-PLAN\.md#0"):
+                tool._batch_id(record)
+        else:
+            assert tool._batch_id(record) == boundaries[number]
