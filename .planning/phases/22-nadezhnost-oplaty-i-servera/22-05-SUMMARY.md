@@ -11,6 +11,7 @@ key-files:
     - justfile
     - scripts/backfill_account_phones.py
     - tests/test_infra/test_web_has_no_docker_access.py
+    - tests/test_pages/test_https_asset_scheme.py
     - tests/test_scripts/test_backfill_account_phones.py
 completed: 2026-12-13
 ---
@@ -22,7 +23,7 @@ Both Compose configurations remove the Docker socket mount from `web`. The defau
 ## Task Commits
 
 1. **Task 1: Remove the socket from web** - `be1f668c` (test), `330a179b` (feat)
-2. **Task 2: Verify inherited Compose settings** - `99ce725b` (test), `404eef41` (feat), `6c022211` (test)
+2. **Task 2: Verify inherited Compose settings** - `99ce725b` (test), `404eef41` (feat), `6c022211` (test), `618342ba` (fix)
 3. **Task 3: Move the backfill recipe and help** - `3ce1d99d` (test), `59164b88` (feat)
 
 ## Verification
@@ -32,3 +33,5 @@ Both Compose configurations remove the Docker socket mount from `web`. The defau
 Targeted deployment and webhook checks passed 35 tests. The expanded Compose checks passed 44 tests and the backfill suite passed 156 tests. Additional controls detected skipped volume inheritance, incorrect capability prefix matching, an unintended check of the default worker as web, and removal of the default worker's socket.
 
 Both Compose files rendered successfully with local settings. The rendered web services had neither a volume mount nor `DOCKER_HOST`. Live rollout and worker checks are the phase's owner acceptance gate.
+
+The first full Wave 3 suite found two failures in the PyYAML importer census. The Compose tests now use the parser from the existing HTTPS tests. This keeps the direct-import allowlist and dependency manifest intact. The census, Compose, billing and HTTPS regression rerun passed 56 tests.
