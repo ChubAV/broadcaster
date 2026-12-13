@@ -5,16 +5,16 @@ milestone_name: Долги записей и безопасности
 current_phase: 23
 current_phase_name: Разбор реестра запретов
 status: executing
-stopped_at: Phase 23 plan 23-14 awaits owner decisions for all 11 classes in version 23-14-v1 (proposal commit 274a08d4)
-last_updated: "2026-12-13T19:58:13.395Z"
+stopped_at: "Phase 23 wave 5 passed, 23-14 complete, 6611 passed, 2 skipped, 1301 warnings in 640.23s (0:10:40)"
+last_updated: "2026-12-13T20:53:26.958Z"
 last_activity: 2026-12-13
 last_activity_desc: Phase 23 execution started
-state_head: 463add593ba4bea1d75d11622cd83e8161306229
+state_head: e3cb35dd10ce1381bd185547da93e4052ad4c911
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 27
-  completed_plans: 23
+  completed_plans: 24
   percent: 67
 ---
 
@@ -43,7 +43,7 @@ See: .planning/PROJECT.md (updated 2026-12-13)
 ## Current Position
 
 Phase: 23 (Разбор реестра запретов) — EXECUTING
-Plan: 14 of 17
+Plan: 15 of 17
 Status: Ready to execute
 Last activity: 2026-12-13 — Phase 23 execution started
 (предыдущая запись) 2026-12-13 — Phase 22 complete, transitioned to Phase 23
@@ -872,9 +872,9 @@ GRP-04…GRP-06, то есть тройной повторный счёт одн
 
 ## Session Continuity
 
-Last session: 2026-12-13T19:58:13.101Z
-Stopped at: Phase 23 plan 23-14 awaits owner decisions for all 11 classes in version 23-14-v1 (proposal commit 274a08d4)
-Resume file: .claude/worktrees/agent-p14-1797191544/.planning/phases/23-razbor-reestra-zapretov/23-OWNER.yaml
+Last session: 2026-12-13T20:53:26.674Z
+Stopped at: Phase 23 wave 5 passed, 23-14 complete, 6611 passed, 2 skipped, 1301 warnings in 640.23s (0:10:40)
+Resume file: .planning/phases/23-razbor-reestra-zapretov/23-15-PLAN.md
 
 **Поправка к handoff, установленная проверкой на входе 2026-09-02:** субагент `a217c9b7b59eb5230` НЕ жив — он умер вместе с прошлой сессией. Его worktree цел: 2 коммита (`2f9875f` = RED_SHA, `c237d00` = сводка-останов) и НЕЗАКОММИЧЕННАЯ правка `modal.html` (+68) по ветви `destroy-guard`. `app/static/css/app.css` пункта 2 задачи 3 НЕ тронут. Устаревший `.planning/milestone.lock` (pid 941133 мёртв) снят.
 
