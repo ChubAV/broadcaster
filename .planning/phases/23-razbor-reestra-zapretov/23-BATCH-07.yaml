@@ -1,0 +1,1318 @@
+# plan хранит логическое тождество, context указывает на физический план и раздел.
+# Для context подходят #L12, #L12-L18 и точное имя раздела или задачи после #.
+# Для product-invariant и candidates поле evidence содержит behavior, search,
+# finding и disposition. У enforced и partially-enforced списки rules
+# (tests/…py::test_…) и sites (tests/…py:строка) идут в одном порядке.
+# У partially-enforced добавляется coverage_note.
+# У unresolved указан unresolved_reason: «правила нет».
+rows:
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-01-PLAN.md
+    index: 0
+    statement_digest: ceeeb500a26f
+    quote: 'MUST NOT ослаблять правило записей: ни один контроль-отрицание не удаляется, не помечается пропуском
+      и не перестаёт краснеть на своём синтетическом входе; пропуск — только при законной пустоте и с названной
+      причиной (решение владельца 2026-10-08)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-01-PLAN.md#L197-L252
+    rationale: >-
+      Отрицательные контроли отличают законную пустоту старта вехи от вакуума в гейтах отложенного и других
+      записей. Запрет сохраняет чувствительность суиты на синтетических входах.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-01-PLAN.md
+    index: 1
+    statement_digest: 1b7da0bdd006
+    quote: MUST NOT стирать объявленное число, литерал или абзац шапки молча — прежнее значение названо строкой
+      летописи рядом (идиома летописи проекта, решения D-30/D-32 вехи v2.1)
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-01-PLAN.md#L280-L353
+    rationale: >-
+      При замене порогов, литералов субъектов и пояснений шапки план требует назвать прежнее значение в летописи
+      возле преемника.
+    class: superseded-text-kept
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-01-PLAN.md
+    index: 2
+    statement_digest: 2cfcb2e278c9
+    quote: MUST NOT трогать продуктовый код (`app/`, `alembic/`, `wa_worker/`, `max_worker/`, `main.py`) и MUST
+      NOT заводить живой реестр v2.2 с правкой `REGISTRY_RELATIVE_PATH` — вариант отвергнут владельцем (О-2)
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-01-PLAN.md#L384-L439
+    rationale: >-
+      План исправляет суиту записей и засевает уже существующий реестр. Каталоги продукта и создание отдельного
+      файла реестра v2.2 исключены из этой операции по О-2.
+    class: plan-file-scope
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-02-PLAN.md
+    index: 0
+    statement_digest: 7a132c261578
+    quote: 'MUST NOT подставлять введённое значение или его цифры в текст `PhoneError`: тексты отказа — закрытый
+      набор констант модуля, исключение библиотеки не сцепляется (`from None`), поэтому номер не уходит в текст
+      исключения, которое может попасть в журнал (D-18, PHONE-21)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-02-PLAN.md#L285-L337
+    rationale: >-
+      Ручной нормализатор ограничивает сообщение отказа константами и подавляет показ причины библиотеки. Это
+      наблюдаемая граница сохранности номера для любого вызывающего пути, который может вывести исключение.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Текст PhoneError принадлежит закрытому набору и не переносит исходный номер или исключение парсера.
+      search: >-
+        rg -n 'PhoneError|PHONE_ERROR_MESSAGES|__cause__|__context__' tests/test_services/test_phone.py; сверены
+        MANUAL_REJECTED и проверка состава набора.
+      finding: >-
+        На выходе normalize_manual для каждой строки отказа утверждаются сообщение из закрытого набора, фиксированный
+        пример и пустые __cause__ и __context__, в том числе у неразбираемых букв и кода страны. Соседнее правило
+        фиксирует ровно четыре разные константы. Это проверка исключения на границе нормализатора.
+      disposition: enforced
+      rules:
+        - tests/test_services/test_phone.py::test_every_refusal_text_is_a_declared_constant_with_the_example
+        - tests/test_services/test_phone.py::test_the_refusal_texts_are_exactly_four_distinct_russian_constants
+      sites:
+        - tests/test_services/test_phone.py:1235
+        - tests/test_services/test_phone.py:1252
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-02-PLAN.md
+    index: 1
+    statement_digest: e642d63d3220
+    quote: 'MUST NOT превращать мусор в «номер»: местный номер без кода, номер с добавочным, ввод длиннее 32
+      символов или больше 15 цифр отвергаются, а не сохраняются под видом номера пользователя (D-06, D-14)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-02-PLAN.md#L285-L337
+    rationale: >-
+      Четыре условия задают допустимый ввод нормализатора до сохранения. Ручному пути положен отказ, автоисточник
+      оставляет номер неизвестным на мусорном вводе по своей политике.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Местный номер без кода, номер с добавочным, ручной ввод длиннее 32 символов и результат с более чем
+        15 цифрами не сохраняются.
+      search: >-
+        rg -n 'local_only|extension_|exactly_32|33_chars|sixteen_digits|before_the_database' tests/test_services/test_phone.py
+        tests/test_application/test_account_phone_writer.py; прочитаны обе таблицы нормализации и вызов общего
+        писателя.
+      finding: >-
+        Таблица ручного отказа проверяет точный PhoneError для местных вводов, двух форм добавочного, 33 символов
+        и 16 цифр. Та же корректная основа на 32 символах сохраняет E.164, тест границы подтверждает длины.
+        Для автопути 16 цифр и местные обрывки дают None, а тест писателя с местным вводом подтверждает ноль
+        операторов и прежнюю строку.
+      disposition: enforced
+      rules:
+        - tests/test_services/test_phone.py::test_a_number_typed_by_hand_is_refused_with_an_explanation
+        - tests/test_services/test_phone.py::test_a_number_typed_by_hand_is_normalized_to_e164
+        - tests/test_services/test_phone.py::test_the_length_boundary_rows_are_exactly_at_and_over_the_limit
+        - tests/test_services/test_phone.py::test_garbage_from_a_source_leaves_the_number_unknown
+        - tests/test_application/test_account_phone_writer.py::test_a_rejected_manual_text_raises_before_the_database_is_touched
+      sites:
+        - tests/test_services/test_phone.py:669
+        - tests/test_services/test_phone.py:513
+        - tests/test_services/test_phone.py:464
+        - tests/test_services/test_phone.py:182
+        - tests/test_application/test_account_phone_writer.py:212
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-03-PLAN.md
+    index: 0
+    statement_digest: 2769cd93c95f
+    quote: MUST NOT заводить уникальный индекс или ограничение по номеру ни в ревизии, ни в модели — один SIM
+      законно даёт TG + WA + MAX, а TG при пересканировании создаёт новую строку (D-02)
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-03-PLAN.md#L284-L346
+    rationale: >-
+      Ревизия и ORM должны допускать одинаковый номер в нескольких строках. Один SIM у разных мессенджеров и
+      повторное подключение Telegram объясняют требуемое свойство схемы.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Ревизия и модель разрешают одному номеру принадлежать нескольким строкам аккаунтов.
+      search: >-
+        rg -n -i 'index_list|share_one_number|one_number_coexist|same_number_on_two|postgres' tests/test_migrations/test_0023_messenger_account_phone.py
+        tests/test_models/test_messenger_account_phone_check.py tests/test_pages/test_account_phone_form.py;
+        просмотрены миграционный посев, модельный flush и сохранение дубля через форму.
+      finding: >-
+        После upgrade 0023 две строки SQLite получают одинаковый номер и PRAGMA не видит индексов. Модельный
+        тест flush пропускает пару TG/WA с одним номером. Форма пропускает совпадение двух TG и показывает оба
+        аккаунта. Мера снята на SQLite.
+      disposition: partially-enforced
+      rules:
+        - tests/test_migrations/test_0023_messenger_account_phone.py::test_two_accounts_with_one_number_coexist_and_no_index_exists
+        - tests/test_models/test_messenger_account_phone_check.py::test_two_accounts_share_one_number
+        - tests/test_pages/test_account_phone_form.py::test_the_same_number_on_two_accounts_makes_them_twins_without_a_refusal
+      sites:
+        - tests/test_migrations/test_0023_messenger_account_phone.py:343
+        - tests/test_models/test_messenger_account_phone_check.py:166
+        - tests/test_pages/test_account_phone_form.py:628
+      coverage_note: >-
+        Отдельная PostgreSQL-ветвь DDL 0023 не запускается этими тестами. Модельная проверка форм колонок сверяет
+        типы и nullable, не ограничения уникальности PostgreSQL.
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-03-PLAN.md
+    index: 1
+    statement_digest: ef93bdb2b532
+    quote: 'MUST NOT заполнять, переносить или угадывать номер в ревизии — ни из `credentials` MAX, ни откуда-либо
+      ещё: после `upgrade head` каждая строка «неизвестен», а номер в колонку пишет только модуль-писатель (D-01,
+      D-13)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-03-PLAN.md#L284-L346
+    rationale: >-
+      При переходе на 0023 старые строки сохраняют неизвестный номер и прежние credentials. Последующее заполнение
+      специально отдано общему писателю, что задаёт поведение перехода и границу записи.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        0023 оставляет старые номера неизвестными, сохраняя исходные данные, а заполнение выполняет единый писатель.
+      search: >-
+        rg -n 'after_the_upgrade_every_account|upgrade_changes_no_existing|no_phone_write_outside|foreign_write_is_refused|named_boundary_of_the_guard'
+        tests/test_migrations tests/test_application; прочитаны данные посева, сверка строк и границы гейта
+        писателя.
+      finding: >-
+        Реальный upgrade на временной SQLite с посевом TG, WA и MAX оставляет все три пары NULL/0 и исходный
+        credentials MAX. Проверка снимка сравнивает остальные колонки до и после. Для последующей записи есть
+        анализ app и scripts и тест отказа чужих ORM-операций с сохранением строки после rollback.
+      disposition: partially-enforced
+      rules:
+        - tests/test_migrations/test_0023_messenger_account_phone.py::test_after_the_upgrade_every_account_is_unknown
+        - tests/test_migrations/test_0023_messenger_account_phone.py::test_the_upgrade_changes_no_existing_value
+        - tests/test_application/test_phone_single_writer_gate.py::test_no_phone_write_outside_the_writer_in_the_live_tree
+        - tests/test_application/test_phone_writer_runtime_guard.py::test_a_foreign_write_is_refused
+      sites:
+        - tests/test_migrations/test_0023_messenger_account_phone.py:243
+        - tests/test_migrations/test_0023_messenger_account_phone.py:265
+        - tests/test_application/test_phone_single_writer_gate.py:3891
+        - tests/test_application/test_phone_writer_runtime_guard.py:607
+      coverage_note: >-
+        Исполнена ветвь миграции SQLite. Проверки писателя имеют пределы для сырого SQL и драйверного соединения,
+        поэтому не доказывают исключительность всех возможных последующих записей.
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-04-PLAN.md
+    index: 0
+    statement_digest: 7e56a3b53d43
+    quote: 'MUST NOT пропускать номер в журнал ни в каком виде, даже маской: в журнал приложения и воркеров
+      уходят только `phone_set=True/False` и `account_id` (D-11)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-04-PLAN.md#L177-L307
+    rationale: >-
+      D-11 задаёт результат для журналов приложения и воркеров: доступны идентификатор аккаунта и булев признак,
+      а сам номер не выводится даже маской. AST и токенизатор служат средствами проверки этого поведения.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Журналы приложения и воркеров оставляют account_id и булев phone_set и не выводят номер даже маской.
+      search: >-
+        rg -n 'phone_set|live_tree|found_in_every_gate_tree|capture_log_carries_no_number|capture_writes_no_number|masked_in_the_rendered_line'
+        tests/test_phone_privacy_gate.py tests/test_pages/test_account_phone_form.py tests/test_routes/test_tg_user_auth.py
+        tests/test_worker/test_max_worker.py tests/test_logging_config.py; прочитаны проверки выхода события,
+        контроль обхода и формат JSON.
+      finding: >-
+        Гейт проверяет ненулевой обход Python и JS и отсутствие найденных выдач номера, синтетика доказывает
+        чувствительность в каждом из четырёх деревьев. Тест формы проверяет account_id, булев phone_set и отсутствие
+        цифр сохранённого номера в событии. Трасер structlog позднего защитного слоя утверждает, что при намеренно
+        поданном номере в JSON приходит маска, то есть абсолютный запрет маски на выходе этой ветви не выполняется.
+      disposition: partially-enforced
+      rules:
+        - tests/test_phone_privacy_gate.py::test_a_planted_number_line_is_found_in_every_gate_tree
+        - tests/test_phone_privacy_gate.py::test_no_number_reaches_a_python_log_call_in_the_live_trees
+        - tests/test_phone_privacy_gate.py::test_no_number_reaches_a_js_log_call_in_the_live_tree
+        - tests/test_pages/test_account_phone_form.py::test_the_number_reaches_neither_the_address_nor_the_notice_nor_the_log
+      sites:
+        - tests/test_phone_privacy_gate.py:5912
+        - tests/test_phone_privacy_gate.py:5336
+        - tests/test_phone_privacy_gate.py:5926
+        - tests/test_pages/test_account_phone_form.py:571
+      coverage_note: >-
+        Нет сквозного утверждения о полном отсутствии номера и маски для любого процесса и любой формы вывода,
+        в частности за пределом статического распознавания. Резервный runtime-слой проверяется на выдачу маски.
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-04-PLAN.md
+    index: 1
+    statement_digest: abc61a142e22
+    quote: 'MUST NOT ослаблять гейт приватности записью в реестр исключений без названной причины: потолок `PHONE_LOG_EXCEPTIONS_CEILING`
+      — 0, и его подъём — решение владельца, а не исполнителя (D-17)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-04-PLAN.md#L249-L308
+    rationale: >-
+      Задача задаёт потолок исключений приватностного анализатора и ограничивает изменение его настроек ради
+      зелёного прогона. Подъём потолка зарезервирован владельцу.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-05-PLAN.md
+    index: 0
+    statement_digest: 5e0568913249
+    quote: 'MUST NOT позволять автоматическому источнику затереть ручной номер — ни последовательно, ни в гонке:
+      автоисточник пишет только условным `UPDATE … WHERE phone IS NULL AND NOT phone_is_manual`, а не чтением-проверкой-записью
+      (D-07, PHONE-02)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-05-PLAN.md#L189-L321
+    rationale: >-
+      Запрет задаёт сохранность ручного значения при последовательном заполнении и вклинивании другой сессии,
+      а также прямо требует атомарного предиката в операторе автозаписи.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Автоматическая запись не затирает ручной номер последовательно и при вклинивании другой сессии. Запись
+        строится одним условным UPDATE.
+      search: >-
+        rg -n 'manual_number_survives|keeps_a_manual|every_position|read_check_write|_where_criteria|Update,
+        Select' tests/test_application; прочитаны тесты писателя, порядок операторов и стенд гонки.
+      finding: >-
+        Последовательная ручная запись остаётся с признаком True и даёт KEPT. Автовход мастера также сохраняет
+        ручную пару. Независимые сессии на файловой SQLite проверяют ручную запись во всех позициях относительно
+        операторов fill_reported_phone, а отрицание чтение-проверка-запись теряет её ровно в позиции 2. Счётчик
+        успешной ветви видит один Update.
+      disposition: partially-enforced
+      rules:
+        - tests/test_application/test_account_phone_writer.py::test_a_manual_number_survives_a_later_automatic_write
+        - tests/test_application/test_account_phone_writer.py::test_recording_keeps_a_manual_number
+        - tests/test_application/test_account_phone_race.py::test_the_production_writer_keeps_the_manual_number_in_every_position
+        - tests/test_application/test_account_phone_race.py::test_control_read_check_write_loses_the_manual_number_between_read_and_write
+        - tests/test_application/test_account_phone_writer.py::test_the_existence_probe_runs_only_after_an_update_that_touched_no_row
+      sites:
+        - tests/test_application/test_account_phone_writer.py:131
+        - tests/test_application/test_account_phone_writer.py:251
+        - tests/test_application/test_account_phone_race.py:270
+        - tests/test_application/test_account_phone_race.py:248
+        - tests/test_application/test_account_phone_writer.py:308
+      coverage_note: >-
+        Проверка типов операторов не проверяет дословный состав WHERE, в частности отдельный предикат ложности
+        ручного признака при действующем CHECK. Гонка измерена на SQLite для fill_reported_phone.
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-05-PLAN.md
+    index: 1
+    statement_digest: 218221cb5e54
+    quote: 'MUST NOT помечать автоматически полученный номер как ручной: автописатели не принимают и не пишут
+      `phone_is_manual`, пометку «указан вручную» ставит только `set_manual_phone` — иначе пользователь видит
+      ложную пометку, а автоисточники навсегда теряют право писать (D-07)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-05-PLAN.md#L189-L254
+    rationale: >-
+      Признак источника виден пользователю и влияет на право следующей записи. Оба автоматических входа должны
+      оставить его ложным при заполнении, а ручной вход указывает происхождение явно.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Автовходы сохраняют ложный признак, а ручное сохранение устанавливает True.
+      search: >-
+        rg -n 'never_marks_the_number_manual|raises_the_flag|phone_is_manual|phone.*WRITTEN' tests/test_application/test_account_phone_writer.py;
+        сверена подготовка существующей и новой строки, а также ручное сохранение после автоматического.
+      finding: >-
+        После WRITTEN обоих автоматических входов проверяется False в соответствующих строках. После ручной
+        записи поверх автоматического утверждается сохранённая пара (ручной E.164, True), а при KEPT мастера
+        ручной признак и значение остаются в БД и объекте.
+      disposition: enforced
+      rules:
+        - tests/test_application/test_account_phone_writer.py::test_an_automatic_writer_never_marks_the_number_manual
+        - tests/test_application/test_account_phone_writer.py::test_a_manual_write_replaces_an_automatic_number_and_raises_the_flag
+        - tests/test_application/test_account_phone_writer.py::test_recording_keeps_a_manual_number
+      sites:
+        - tests/test_application/test_account_phone_writer.py:266
+        - tests/test_application/test_account_phone_writer.py:144
+        - tests/test_application/test_account_phone_writer.py:251
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-06-PLAN.md
+    index: 0
+    statement_digest: 724177f1e8f3
+    quote: 'MUST NOT писать номер в колонку в обход модуля-писателя — ни ORM-присваиванием, ни своим `update(...)`,
+      ни сырым SQL: правило «ручное не затирается» держится только при одном писателе (D-13, PHONE-02)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-06-PLAN.md#L164-L262
+    rationale: >-
+      Обход общего модуля способен затереть ручное значение даже при корректном условном UPDATE внутри модуля.
+      Запрет распространяется на реальную запись колонки, включая ORM, Core и SQL.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Номер и признак нельзя записать вне общего писателя через присваивание, Core UPDATE или сырой SQL.
+      search: >-
+        rg -n 'planted_phone_write|no_phone_write_outside|foreign_write_is_refused|raw_sql_form_has|named_boundary_of_the_guard'
+        tests/test_application; сверены правила обхода, синтетического SQL, исполнения отказа и измеренной границы.
+      finding: >-
+        AST-гейт видит подложенное присваивание и литеральный SQL, в app и scripts утверждает отсутствие находок
+        при ненулевом обходе. Матрица защиты при исполнении запускает чужие записи через ORM и Core, требует
+        отказ и прежнюю строку после rollback. Отдельная матрица сырого SQL сверяет для форм число статических
+        находок, включая нулевые.
+      disposition: partially-enforced
+      rules:
+        - tests/test_application/test_phone_single_writer_gate.py::test_a_planted_phone_write_outside_the_writer_reddens_the_gate
+        - tests/test_application/test_phone_single_writer_gate.py::test_no_phone_write_outside_the_writer_in_the_live_tree
+        - tests/test_application/test_phone_single_writer_gate.py::test_a_raw_sql_phone_write_in_a_string_constant_is_a_write
+        - tests/test_application/test_phone_writer_runtime_guard.py::test_a_foreign_write_is_refused
+        - tests/test_application/test_phone_single_writer_gate.py::test_a_raw_sql_form_has_its_measured_static_verdict
+      sites:
+        - tests/test_application/test_phone_single_writer_gate.py:3248
+        - tests/test_application/test_phone_single_writer_gate.py:3891
+        - tests/test_application/test_phone_single_writer_gate.py:4502
+        - tests/test_application/test_phone_writer_runtime_guard.py:607
+        - tests/test_application/test_phone_single_writer_gate.py:4297
+      coverage_note: >-
+        Защита при исполнении имеет измеренные границы для текстового SQL и прямого DBAPI. Статический канал
+        сырого SQL зависит от формы исходника и не заменяет ограничение для всех записей в базе.
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-06-PLAN.md
+    index: 1
+    statement_digest: d993d03b3bef
+    quote: MUST NOT расширять реестр `PHONE_WRITER_EXCEPTIONS` сверх модуля-писателя без названной причины и
+      решения владельца — второй исключённый модуль есть второй писатель (D-13)
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-06-PLAN.md#L221-L262
+    rationale: >-
+      Объект запрета — список исключений AST-гейта и порядок его расширения. Задача отдельно демонстрирует чувствительность
+      гейта к прямой записи и ограничивает изъятие из анализа ровно модулем-писателем.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-07-PLAN.md
+    index: 0
+    statement_digest: fc2d823e81fa
+    quote: 'MUST NOT реализовывать отвергнутый владельцем вариант (б) «понимать ведущий `00` как `+`»: ручной
+      ввод, разобранный в код страны 7 с национальной частью на 0, отвергается текстом `PHONE_ERROR_NOT_A_NUMBER`,
+      а не переписывается в номер другой страны (О-3, владелец 2026-10-09; D-05)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-07-PLAN.md#L215-L266
+    rationale: >-
+      О-3 закрепляет результат ручного разбора для зоны 7 с национальной частью на ноль и точный текст отказа.
+      Упоминание отвергнутого варианта объясняет, почему вход не переинтерпретируется как международный через
+      00.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Ручной вход, разобранный как код 7 с ведущим нулём национальной части, отклоняется с PHONE_ERROR_NOT_A_NUMBER.
+        Ведущий 00 не преобразуется в международный плюс.
+      search: >-
+        rg -n 'cr01_|00_prefix|italian_leading_zero' tests/test_services/test_phone.py; сверены отдельный трасер
+        и обе параметризации ручного ввода.
+      finding: >-
+        Трасер проверяет точный текст отказа для британского ввода с 00. Таблица повторяет это для Украины,
+        Турции и США, локальных вводов с нулём и явного +7 с нулём. Положительная строка Италии проверяет, что
+        ведущий ноль другой зоны сохраняется.
+      disposition: enforced
+      rules:
+        - tests/test_services/test_phone.py::test_a_number_typed_with_the_00_prefix_is_refused_not_saved_as_plus_seven_zero
+        - tests/test_services/test_phone.py::test_a_number_typed_by_hand_is_refused_with_an_explanation
+        - tests/test_services/test_phone.py::test_a_number_typed_by_hand_is_normalized_to_e164
+      sites:
+        - tests/test_services/test_phone.py:528
+        - tests/test_services/test_phone.py:669
+        - tests/test_services/test_phone.py:513
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-07-PLAN.md
+    index: 1
+    statement_digest: 631bc633223f
+    quote: 'MUST NOT закрывать гэп ценой запертых решений: валидатор «действительности» номера не зовётся, новый
+      текст отказа не заводится, ввод в текст отказа не подставляется — набор `PHONE_ERROR_MESSAGES` остаётся
+      из четырёх констант (D-05, D-18, PHONE-21)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-07-PLAN.md#L215-L266
+    rationale: >-
+      Запрет фиксирует условия принятия номера и контракт вывода ошибок: сохранение критерия возможности, четырёх
+      объявленных текстов и отсутствия переданного номера в сообщении.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Модуль не зовёт валидатор действительности, а отказ использует четыре закрытых сообщения без пользовательского
+        ввода и библиотечной причины.
+      search: >-
+        rg -n 'FORBIDDEN_CALLS|never_asks_validity|PHONE_ERROR_MESSAGES|__cause__|__context__' tests/test_services/test_phone.py;
+        проверены AST-правило и обе проверки текста отказа.
+      finding: >-
+        Правило AST перечисляет прямые вызовы и утверждает отсутствие is_valid_number. Перебор отказов проверяет
+        объявленный текст с фиксированным примером и пустыми причиной и контекстом, а отдельное утверждение
+        фиксирует четыре разные константы.
+      disposition: enforced
+      rules:
+        - tests/test_services/test_phone.py::test_the_module_is_pure_and_never_asks_validity
+        - tests/test_services/test_phone.py::test_every_refusal_text_is_a_declared_constant_with_the_example
+        - tests/test_services/test_phone.py::test_the_refusal_texts_are_exactly_four_distinct_russian_constants
+      sites:
+        - tests/test_services/test_phone.py:1356
+        - tests/test_services/test_phone.py:1235
+        - tests/test_services/test_phone.py:1252
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-07-PLAN.md
+    index: 2
+    statement_digest: ef38ad890cc8
+    quote: 'MUST NOT терять настоящий номер при подъёме нижней границы: Fragment `+888…` (вердикт `TOO_SHORT`)
+      и самые короткие настоящие номера с кодом страны (Ниуэ `+683 1234`, Токелау `+690 1234`) автопуть по-прежнему
+      принимает (D-05, О-1)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-07-PLAN.md#L287-L339
+    rationale: >-
+      При изменении порога автопути эти допустимые входы должны оставаться пригодными для хранения, включая
+      Fragment с вердиктом TOO_SHORT и семизначные номера двух названных зон.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Автопуть принимает Fragment и самые короткие названные номера Ниуэ и Токелау при пороге семь цифр.
+      search: >-
+        rg -n 'fragment_string|fragment_int_12_digits|seven_digits|example_number_of_the_metadata' tests/test_services/test_phone.py;
+        прочитаны таблицы и сторож метаданных.
+      finding: >-
+        Параметризация сравнивает точный E.164 Fragment для строки и целого и семизначных строк двух зон. Дополняющий
+        перебор подтверждает сохранность каждого географического и негеографического образца используемых типов
+        в установленных метаданных.
+      disposition: enforced
+      rules:
+        - tests/test_services/test_phone.py::test_a_reported_number_is_normalized_to_e164
+        - tests/test_services/test_phone.py::test_every_example_number_of_the_metadata_is_still_accepted_from_a_source
+      sites:
+        - tests/test_services/test_phone.py:139
+        - tests/test_services/test_phone.py:399
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-08-PLAN.md
+    index: 0
+    statement_digest: c9acb4dbacc1
+    quote: 'MUST NOT ставить проверку существования строки перед условной записью или делать запись зависимой
+      от неё: проба `select(exists())` идёт только после единственного условного UPDATE, вернувшего 0 строк,
+      и лишь классифицирует исход — иначе возвращается чтение-проверка-запись, которую запрещает D-07'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-08-PLAN.md#L191-L240
+    rationale: >-
+      Порядок UPDATE и пробы определяет атомарность автозаписи. Проба классифицирует исход нулевого обновления,
+      поэтому запрет действует и после внедрения нового MISSING.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Проверка существования выполняется после нулевого условного UPDATE и лишь выдаёт KEPT или MISSING.
+      search: >-
+        rg -n 'existence_probe|Update, Select|missing_account|_where_criteria|compare(.*exists' tests/test_application;
+        прочитаны счётчик операторов, проверка удалённой строки и опыт с гонкой.
+      finding: >-
+        Сбор операторов на трёх свежих посевах проверяет WRITTEN с одним Update и KEPT/MISSING с Update перед
+        Select. Отдельный тест MISSING на несуществующем id с валидным номером оставляет посеянную строку прежней,
+        гонка подтверждает отсутствие потери ручного значения.
+      disposition: partially-enforced
+      rules:
+        - tests/test_application/test_account_phone_writer.py::test_the_existence_probe_runs_only_after_an_update_that_touched_no_row
+        - tests/test_application/test_account_phone_writer.py::test_an_automatic_write_to_a_missing_account_is_named_missing
+        - tests/test_application/test_account_phone_race.py::test_the_production_writer_keeps_the_manual_number_in_every_position
+      sites:
+        - tests/test_application/test_account_phone_writer.py:308
+        - tests/test_application/test_account_phone_writer.py:292
+        - tests/test_application/test_account_phone_race.py:270
+      coverage_note: >-
+        Список типов и итоги трёх посевов не исследуют выражение exists или точный WHERE UPDATE и не измеряют
+        все возможные пути вызова вне session.execute.
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-08-PLAN.md
+    index: 1
+    statement_digest: 71a6ad3c5d39
+    quote: 'MUST NOT ослаблять тест гонки и его контроль-отрицание ради нового исхода: `tests/test_application/test_account_phone_race.py`
+      не правится, отрицание чтение-проверка-запись по-прежнему краснит позицию 2 (D-08)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-08-PLAN.md#L264-L297
+    rationale: >-
+      Отдельно закреплена сила тестового отрицания на позиции 2. Сравнение файла с базой этого плана защищает
+      контроль при введении MISSING, а функциональные условия писателя даны в соседнем запрете.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-09-PLAN.md
+    index: 0
+    statement_digest: d79f15a38f96
+    quote: 'MUST NOT расширять реестры исключений гейтов ради зелени: `PHONE_WRITER_EXCEPTIONS` — ровно модуль-писатель,
+      `PHONE_LOG_EXCEPTIONS` пуст при потолке 0; подъём потолка или второй исключённый модуль — решение владельца
+      (D-13, D-17)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-09-PLAN.md#L197-L236
+    rationale: >-
+      Пять форм WR-01 и привязки WR-02 должны ловиться при прежнем наборе исключений. Предмет запрета — настройки
+      двух сканеров, а подъём потолка и добавление исключённого модуля вынесены владельцу.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-09-PLAN.md
+    index: 1
+    statement_digest: 76de35f837ca
+    quote: 'MUST NOT выдавать слепоту предиката за границу средства: литеральная форма записи номера или его
+      привязки к журналу, видимая в исходнике, ловится гейтом, а в объявленной границе остаются только значения,
+      собранные во время исполнения (D-13, D-17)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-09-PLAN.md#L253-L367
+    rationale: >-
+      Оба задания требуют тестировать видимые литеральные формы и честно описать оставшийся динамический предел.
+      Запрет судит полноту заявлений статического анализа по синтетическим контрольным примерам.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-10-PLAN.md
+    index: 0
+    statement_digest: 34b3e23f8fe5
+    quote: MUST NOT ставить находке `fixed` раньше, чем существует исправляющий коммит, и без названного коммита
+      в клетке Source (решение владельца О-4, 2026-10-09)
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-10-PLAN.md#L224-L230
+    rationale: >-
+      Закрытие CR-01 и WR-01…WR-05 в учётном файле требует существующего исправляющего коммита с темой соответствующего
+      плана и ссылки на него в Source.
+    class: self-certification
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-10-PLAN.md
+    index: 1
+    statement_digest: 0ffaf9d508a5
+    quote: 'MUST NOT отбрасывать находку молча: каждая из 11 находок `16-REVIEW.md` получает строку диспозиции
+      — `fixed` с коммитом или `deferred` с причиной и названным адресатом (О-4)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-10-PLAN.md#L172-L187
+    rationale: >-
+      Условие проверяет полноту ведомости ревью: даже отложенный IN-01 получает причину, адресата и передачу
+      в STATE. Для остальных находок задача 2 требует такую же исчерпывающую диспозицию.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-10-PLAN.md
+    index: 2
+    statement_digest: e8fb48f9ef78
+    quote: MUST NOT править формулировки запретов планов 16-07…16-10 после засева реестра — покраснеет правило
+      отпечатка `test_every_statement_digest_matches_the_statement_found_by_identity`
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-10-PLAN.md#L238-L255
+    rationale: >-
+      Архивируемые формулировки 16-07…16-10 после засева сохраняются как источник отпечатков. Скрипту позволен
+      штатный пересев без ретроспективного изменения текста.
+    class: record-immutability
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-11-PLAN.md
+    index: 0
+    statement_digest: 4e6cf528e3f7
+    quote: 'MUST NOT закрывать гэп ценой запертых решений: валидатор «действительности» номера и голая проверка
+      «возможности» не зовутся, новый текст отказа не заводится, ввод в текст отказа не подставляется — набор
+      `PHONE_ERROR_MESSAGES` остаётся из четырёх констант (D-05, D-18, PHONE-21)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-11-PLAN.md#L231-L267
+    rationale: >-
+      Ограничение конкретизирует прежний контракт нормализатора при закрытии WR-06 и WR-07: опираться на признаки
+      разбора, не добавлять сообщений и не раскрывать ввод через отказ.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Валидация основана на результатах с причинами, без проверки действительности и голой возможности. Четыре
+        отказа не раскрывают ввод.
+      search: >-
+        rg -n 'FORBIDDEN_CALLS|never_asks_validity|is_possible_number_for_type_with_reason|refusal_text|__context__'
+        tests/test_services/test_phone.py; проверены вызовы, отказные параметризации и состав констант.
+      finding: >-
+        AST-тест требует parse и проверку возможности по типу с причиной и запрещает прямые вызовы is_valid_number,
+        is_possible_number и is_possible_number_for_type. Два правила закрепляют четыре разных сообщения, отсутствие
+        причины и контекста и фиксированный пример для отказов.
+      disposition: enforced
+      rules:
+        - tests/test_services/test_phone.py::test_the_module_is_pure_and_never_asks_validity
+        - tests/test_services/test_phone.py::test_every_refusal_text_is_a_declared_constant_with_the_example
+        - tests/test_services/test_phone.py::test_the_refusal_texts_are_exactly_four_distinct_russian_constants
+      sites:
+        - tests/test_services/test_phone.py:1356
+        - tests/test_services/test_phone.py:1235
+        - tests/test_services/test_phone.py:1252
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-11-PLAN.md
+    index: 1
+    statement_digest: 58f24a6bff03
+    quote: 'MUST NOT терять настоящий номер и не отменять прежние решения владельца: Fragment `+888…` (вердикт
+      `TOO_SHORT`), Ниуэ, Токелау, Узбекистан, Казахстан и номера-образцы метаданных автопуть принимает; ручной
+      `+888…` по-прежнему отвергается, вариант «`00` как `+`» не реализуется (О-1, О-3, D-05)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-11-PLAN.md#L299-L357
+    rationale: >-
+      Перечень задаёт допустимые результаты на двух входах. Автопуть принимает перечисленные международные номера,
+      включая Fragment, и образцы метаданных, ручная политика для Fragment и префикса 00 строже.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Автовход принимает Fragment, Ниуэ, Токелау, Узбекистан, Казахстан и образцы метаданных. Ручной Fragment
+        с плюсом и префикс 00 получают отказ.
+      search: >-
+        rg -n 'fragment_|seven_digits|uzbekistan|kazakhstan|example_number_of_the_metadata|cr01_00_prefix' tests/test_services/test_phone.py;
+        открыты таблицы и сбор образцов.
+      finding: >-
+        Автотаблица сравнивает E.164 всех перечисленных классов, а перебор из более тысячи образцов тестирует
+        точный E.164 географических и негеографических номеров. Ручная таблица проверяет PhoneError для Fragment
+        с плюсом и четырёх вводов 00, включая отдельный трасер.
+      disposition: enforced
+      rules:
+        - tests/test_services/test_phone.py::test_a_reported_number_is_normalized_to_e164
+        - tests/test_services/test_phone.py::test_every_example_number_of_the_metadata_is_still_accepted_from_a_source
+        - tests/test_services/test_phone.py::test_a_number_typed_by_hand_is_refused_with_an_explanation
+        - tests/test_services/test_phone.py::test_a_number_typed_with_the_00_prefix_is_refused_not_saved_as_plus_seven_zero
+      sites:
+        - tests/test_services/test_phone.py:139
+        - tests/test_services/test_phone.py:399
+        - tests/test_services/test_phone.py:669
+        - tests/test_services/test_phone.py:528
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-11-PLAN.md
+    index: 2
+    statement_digest: 79801a0c2ec8
+    quote: 'MUST NOT реализовывать отвергнутый владельцем вариант (б) решения О-5 и не утверждать оставшуюся
+      границу автопути нормой: значения, принятые лишь потому, что вердикт `TOO_SHORT` не отличить от Fragment,
+      названы в шапке модуля, а не стоят строкой таблицы принятых (О-5, владелец 2026-10-09)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-11-PLAN.md#L314-L370
+    rationale: >-
+      О-5 прямо исключает вариант (б), а задача требует описать остаток TOO_SHORT и исключить его из таблицы
+      нормы. Поэтому рекомендовано owner-decision-reserved. Если читать запрет как требование сохранить общую
+      политику приёма TOO_SHORT вне зоны 7 без особого случая для Fragment, выбор product-invariant потребует
+      доказать наблюдаемое поведение всей этой ветви.
+    candidates:
+      - owner-decision-reserved
+      - product-invariant
+    recommendation: owner-decision-reserved
+    evidence:
+      behavior: >-
+        Предложение О-5 (б) не применяется. Если считать остаток самостоятельным продуктовым контрактом, автопуть
+        сохраняет допуск TOO_SHORT вне зоны 7 без особого правила для Fragment.
+      search: >-
+        rg -n 'TOO_SHORT|REPORTED_ACCEPTED|owner_named_before_execution|module_header_names_the_auto_path_boundary'
+        tests/test_services/test_phone.py; прочитаны генератор выборок, проверки шапки и таблица принятия.
+      finding: >-
+        Тест выбора О-5 утверждает три отказа и один принятый Fragment. Правило шапки пересчитывает фактически
+        принятые TOO_SHORT на одном хвосте цифр на код и длину и сверяет число с документацией. В принятой таблице
+        есть специально одобренные варианты Fragment, а упомянутые в плане остаточные обрывки в неё не внесены.
+      disposition: partially-enforced
+      rules:
+        - tests/test_services/test_phone.py::test_the_auto_path_refuses_what_the_owner_named_before_execution
+        - tests/test_services/test_phone.py::test_the_module_header_names_the_auto_path_boundary_with_its_measurement
+      sites:
+        - tests/test_services/test_phone.py:211
+        - tests/test_services/test_phone.py:341
+      coverage_note: >-
+        Сверка числа с документацией не утверждает принятие каждого допустимого TOO_SHORT и не запрещает частное
+        ответвление для Fragment. Отдельного тестового утверждения об исключении всех остаточных входов из REPORTED_ACCEPTED
+        нет.
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-12-PLAN.md
+    index: 0
+    statement_digest: 8c9dbb11355e
+    quote: 'MUST NOT расширять реестр `PHONE_WRITER_EXCEPTIONS` ради зелени: в нём ровно модуль-писатель, присваивание
+      атрибуту номера не снимается исключением нигде; второй исключённый модуль — решение владельца (D-13)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-12-PLAN.md#L375-L443
+    rationale: >-
+      WR-08 расширяет обнаружение форм без расширения набора исключений. Тест допускает путевое исключение ровно
+      для писателя, а прямое присваивание контролирует даже внутри него.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-12-PLAN.md
+    index: 1
+    statement_digest: 0bcec9944182
+    quote: 'MUST NOT сужать заявление шапки гейта писателя вместо починки предиката: каждая из девяти литеральных
+      форм WR-08 и каждая форма тех же семейств, найденная перебором планирования, ловится строкой `LITERAL_FORM_CASES`;
+      в объявленной границе остаются только формы, недостижимые синтаксическому предикату по названной причине
+      (D-13, запрет 16-09 №2)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-12-PLAN.md#L375-L443
+    rationale: >-
+      Шапка описывает охват синтаксического обхода и требует обосновать его границы. Comprehension, формы SQL
+      и позиционные колонки должны обнаруживаться контролями, чтобы правка прозы не скрыла дефект предиката.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-13-PLAN.md
+    index: 0
+    statement_digest: 9472bed8303b
+    quote: 'MUST NOT расширять реестр `PHONE_LOG_EXCEPTIONS` и поднимать потолок `PHONE_LOG_EXCEPTIONS_CEILING`
+      ради зелени: номер в журнале исправляется, а не разрешается (D-17)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-13-PLAN.md#L209-L253
+    rationale: >-
+      План расширяет распознавание привязок threadlocal и псевдонимов, сохраняя пустой список и нулевой потолок
+      исключений. Предмет запрета — способ починить статический контроль приватности.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-13-PLAN.md
+    index: 1
+    statement_digest: 87b7ba5bc838
+    quote: 'MUST NOT расширять список получателей журнала сверх D-17 угадыванием: получатель опознаётся по фабрике
+      журнала, по имени журнала или по ввозу модуля `logging`; форма, которую так опознать нельзя, называется
+      в «ГРАНИЦЕ СРЕДСТВА» шапки, а не ловится догадкой по любому имени (D-17, О-6)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-13-PLAN.md#L280-L332
+    rationale: >-
+      Суита распознаёт получателя по фабрике, имени или ввозу logging. Запрет ограничивает эвристику анализатора
+      и требует документировать неподтверждённые формы, чтобы законные вызовы не давали ложных находок.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-14-PLAN.md
+    index: 0
+    statement_digest: cdd8b538f0c2
+    quote: 'MUST NOT ослаблять тест гонки и его контроль-отрицание: `tests/test_application/test_account_phone_race.py`
+      не правится, отрицание чтение-проверка-запись по-прежнему краснит позицию 2 (D-08)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-14-PLAN.md#L271-L307
+    rationale: >-
+      Требование охраняет файл стенда и его различающий результат на позиции 2 при правке договора членства
+      в сессии. Верификация отдельно проверяет неизменность файла и три целевых сценария.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-14-PLAN.md
+    index: 1
+    statement_digest: f4260438272c
+    quote: 'MUST NOT проверять членство в сессии оператором или сбросом и не сужать договор вместо починки:
+      проверка до нормализации не отдаёт ни одного оператора и не вызывает `flush`; вариант «сузить докстринг
+      до разбираемого номера и записать overrides» не выбран (IN-07, умолчание прохода)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-14-PLAN.md#L200-L307
+    rationale: >-
+      Порядок проверки членства меняет наблюдаемый исход на мусоре и побочные эффекты для других ожидающих объектов.
+      Проверка должна отклонить чужой объект до нормализации, оставив ожидающего члена без SQL и flush на мусоре.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Проверка членства отвергает чужой объект до нормализации, без SQL или flush. Ожидающий вставки член
+        с мусором не сбрасывается.
+      search: >-
+        rg -n 'never_added_to_the_session|outside_this_session|pending_member|normalize_reported.*(mock|spy|raise)|setattr(.*flush'
+        tests/test_application; прочитаны помеченные сценарии проверки членства и подмена flush в тесте второй
+        линии.
+      finding: >-
+        Отдельные проверки подают валидный и мусорный ввод не добавленному объекту и валидный ввод отсоединённому
+        и чужому объектам. Они требуют ValueError, ноль вызовов execute и сохранность соответствующего состояния.
+        На pending-члене с None тест требует UNPARSEABLE, ноль execute и отсутствие id, что обнаруживает ранний
+        flush ожидающей вставки.
+      disposition: partially-enforced
+      rules:
+        - tests/test_application/test_account_phone_writer.py::test_recording_an_account_never_added_to_the_session_raises
+        - tests/test_application/test_account_phone_writer.py::test_recording_an_account_outside_this_session_raises
+        - tests/test_application/test_account_phone_writer.py::test_recording_garbage_for_a_pending_member_issues_nothing
+      sites:
+        - tests/test_application/test_account_phone_writer.py:344
+        - tests/test_application/test_account_phone_writer.py:372
+        - tests/test_application/test_account_phone_writer.py:417
+      coverage_note: >-
+        В отказной ветви тесты не следят за вызовом normalize_reported и не считают каждый вызов flush. Они
+        закрепляют наблюдаемые отказы и отсутствие раннего сброса для ожидающего члена на None.
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-15-PLAN.md
+    index: 0
+    statement_digest: c80b8bbebcf8
+    quote: MUST NOT ставить находке `fixed` раньше, чем существует её исправляющий коммит `feat(16-1N)`, и без
+      названного коммита в клетке Source (договор 16-10, решение владельца О-4)
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-15-PLAN.md#L185-L208
+    rationale: >-
+      Закрытие находок второго раунда опирается на реальные коммиты feat соответствующих планов. Хеш и указание
+      GREEN в Source подтверждают право поставить fixed.
+    class: self-certification
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-15-PLAN.md
+    index: 1
+    statement_digest: 8f8fb5c89d37
+    quote: 'MUST NOT менять строки диспозиции IN-01…IN-05, CR-01 и WR-01…WR-05: они переносятся байт в байт
+      такими, какими стоят после восстановления `36b668d0`'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-15-PLAN.md#L226-L268
+    rationale: >-
+      При добавлении пяти диспозиций исполнитель сохраняет одиннадцать прежних, включая однажды утраченные IN-01…IN-05.
+      Сравнение старых строк проверяет перенос летописи после восстановления.
+    class: record-immutability
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-15-PLAN.md
+    index: 2
+    statement_digest: 7b02eb3d8a2c
+    quote: MUST NOT править формулировки запретов планов 16-11…16-15 после засева реестра — покраснеет правило
+      отпечатка `test_every_statement_digest_matches_the_statement_found_by_identity`
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-15-PLAN.md#L226-L268
+    rationale: >-
+      Штатный пересев добавляет или сверяет тождества 16-11…16-15. Их исходные формулировки остаются опорой
+      для правила отпечатка после исполнения.
+    class: record-immutability
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-16-PLAN.md
+    index: 0
+    statement_digest: e4b157cb25fb
+    quote: 'MUST NOT закрывать гэп ценой запертых решений: валидатор «действительности» и голая проверка «возможности»
+      — ни общая, ни по типу — не зовутся, новый текст отказа не заводится, ввод в текст отказа не подставляется;
+      `PHONE_ERROR_MESSAGES` — те же четыре константы (D-05, D-18, PHONE-21)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-16-PLAN.md#L271-L410
+    rationale: >-
+      При добавлении правил зарубежной зоны план запрещает менять способы валидации и контракт ошибок. В частности,
+      допустима проверка причин по типам, а голый булев предикат, новый текст и вывод исходного ввода запрещены.
+    class: product-invariant
+    evidence:
+      behavior: >-
+        Общая или по типу булева возможность и действительность не вызываются, а отказ остаётся одним из четырёх
+        фиксированных сообщений без ввода.
+      search: >-
+        rg -n 'FORBIDDEN_CALLS|type_with_reason|pure_and_never_asks|refusal_text|__context__' tests/test_services/test_phone.py;
+        сверены AST-контроль и проверка исключений после правила чужих зон.
+      finding: >-
+        AST проверяет наличие проверки по типу с причиной и отсутствие трёх прямых запрещённых вызовов. Параметризация
+        включает новые отказы WR-09 и требует объявленный текст с фиксированным примером и без причины и контекста.
+        Отдельно проверяется точный кортеж четырёх констант.
+      disposition: enforced
+      rules:
+        - tests/test_services/test_phone.py::test_the_module_is_pure_and_never_asks_validity
+        - tests/test_services/test_phone.py::test_every_refusal_text_is_a_declared_constant_with_the_example
+        - tests/test_services/test_phone.py::test_the_refusal_texts_are_exactly_four_distinct_russian_constants
+      sites:
+        - tests/test_services/test_phone.py:1356
+        - tests/test_services/test_phone.py:1235
+        - tests/test_services/test_phone.py:1252
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-16-PLAN.md
+    index: 1
+    statement_digest: 5efd0067d33f
+    quote: 'MUST NOT реализовывать отвергнутый владельцем вариант (б) решения О-7 и не утверждать оставшуюся
+      границу нормой: номера Германии и Израиля с лишними цифрами названы в докстринге, а не стоят строкой таблицы
+      принятых; ни один номер-образец метаданных четырёх типов аккаунта ручной путь не теряет (О-7, владелец
+      2026-10-12)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-16-PLAN.md#L271-L410
+    rationale: >-
+      Рекомендован product-invariant: задача 2 отдельно требует, чтобы ручной путь принимал каждый образец четырёх
+      типов, и даёт этому наблюдаемому результату сторож. Если считать всю запись инструкцией соблюдать принятое
+      О-7 и не узаконивать его остаток, класс owner-decision-reserved оставит проверку принятия образцов отдельной
+      истине плана без обязанности доказывать её по этой карточке.
+    candidates:
+      - product-invariant
+      - owner-decision-reserved
+    recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Ручной вход принимает каждый образец метаданных четырёх типов аккаунта, сохраняя правило О-7 (а), при
+        котором остаток Германии и Израиля не становится нормой.
+      search: >-
+        rg -n 'account_type_example|ACCOUNT_NUMBER_TYPES|MANUAL_ACCEPTED|MANUAL_BOUNDARY_EXAMPLES|manual_path_names_its_extra_digit_boundary'
+        tests/test_services/test_phone.py; прочитаны сторож приёма, таблица и сверка остатка.
+      finding: >-
+        Сторож для регионов и типов из ACCOUNT_NUMBER_TYPES сравнивает результат normalize_manual с E.164 для
+        каждого международного образца и требует минимум 800 образцов. Правило пункта 5 заново считает остаток
+        и сверяет документированные причины и регионы, включая DE и IL.
+      disposition: partially-enforced
+      rules:
+        - tests/test_services/test_phone.py::test_every_account_type_example_number_of_the_metadata_is_accepted_by_hand
+        - tests/test_services/test_phone.py::test_the_manual_path_names_its_extra_digit_boundary_with_its_measurement
+      sites:
+        - tests/test_services/test_phone.py:1155
+        - tests/test_services/test_phone.py:1042
+      coverage_note: >-
+        Утверждения не сравнивают множество принятых тестовых строк с полным остатком перебора и не доказывают
+        отсутствие любой мыслимой альтернативной реализации О-7 (б). Сторож образцов не обобщает результат на
+        все настоящие номера.
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-16-PLAN.md
+    index: 2
+    statement_digest: ccc669d6b4e7
+    quote: 'MUST NOT менять поведение автопути под видом правки IN-08: `normalize_reported` и таблицы `REPORTED_*`
+      не правятся, исход владельца О-5 (а) остаётся буква в букву; правится только абзац шапки и его летопись
+      (О-5, О-8)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-16-PLAN.md#L435-L475
+    rationale: >-
+      Рекомендован plan-file-scope: для IN-08 выделена только правка абзаца и летописи, а функция и таблицы
+      отделены точечной проверкой диффа. При трактовке «исход О-5 остаётся» как самостоятельного обещания автопути
+      класс product-invariant требует доказательств отказов и приёма по О-5 помимо проверки границ правки.
+    candidates:
+      - plan-file-scope
+      - product-invariant
+    recommendation: plan-file-scope
+    evidence:
+      behavior: >-
+        Если запрет считать контрактом автопути, он сохраняет отказы и приём по О-5 (а) после изменения текста
+        IN-08.
+      search: >-
+        rg -n 'owner_named_before_execution|never_stores_a_verdict|module_header_names_the_auto_path|REPORTED_ACCEPTED|REPORTED_REFUSED'
+        tests/test_services/test_phone.py; прочитаны целевой тест, генератор и проверка шапки.
+      finding: >-
+        На четырёх входах О-5 тест сравнивает весь вектор исходов, включая неизменный E.164 Fragment. Перебор
+        кодов и длин обнаруживает запрещённые принятые результаты, а тест шапки проверяет пересчёт статистики
+        принятых. Таблица отдельно утверждает точный E.164 для названных положительных входов.
+      disposition: partially-enforced
+      rules:
+        - tests/test_services/test_phone.py::test_the_auto_path_refuses_what_the_owner_named_before_execution
+        - tests/test_services/test_phone.py::test_the_auto_path_never_stores_a_verdict_the_owner_refused
+        - tests/test_services/test_phone.py::test_a_reported_number_is_normalized_to_e164
+      sites:
+        - tests/test_services/test_phone.py:211
+        - tests/test_services/test_phone.py:305
+        - tests/test_services/test_phone.py:139
+      coverage_note: >-
+        Сохранение исходов в проверенной выборке не устанавливает равенство функции и таблиц прежней редакции
+        для всех входов. Действующего общего сравнения версий в tests/ с базой этого плана не найдено.
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-17-PLAN.md
+    index: 0
+    statement_digest: ee5d5feae11c
+    quote: 'MUST NOT расширять реестр `PHONE_WRITER_EXCEPTIONS` ради зелени: в нём ровно модуль-писатель, присваивание
+      атрибуту номера исключением не снимается нигде; второй исключённый модуль — решение владельца (D-13)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-17-PLAN.md#L456-L539
+    rationale: >-
+      Эта итерация WR-10 расширяет распознавание синтаксиса и сохраняет реестр исключений из одного пути. Контроль
+      присваивания внутри писателя специально показывает, что его исключение неполное.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-17-PLAN.md
+    index: 1
+    statement_digest: 498185192eb3
+    quote: 'MUST NOT сужать заявление шапки гейта писателя вместо починки предиката и не добавлять «недостижимую»
+      форму без правдивой причины: каждая из пяти форм WR-10, каждая форма перебора сигнатур и каждая форма
+      самопроверки исполнителя, подпадающая под заявление, ловится строкой; шестая граница «API через ссылку
+      или имя, которое предикат не судит» без решения владельца не вводится (запреты 16-09 №2 и 16-12 №2; решения
+      владельца на сужение нет)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-17-PLAN.md#L373-L539
+    rationale: >-
+      Сторож сигнатур и матрица связываний превращают обещание шапки в проверяемый охват WR-10. Запрет не даёт
+      заменить этот ремонт добавлением мнимого ограничения анализатора.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-18-PLAN.md
+    index: 0
+    statement_digest: 9472bed8303b
+    quote: 'MUST NOT расширять реестр `PHONE_LOG_EXCEPTIONS` и поднимать потолок `PHONE_LOG_EXCEPTIONS_CEILING`
+      ради зелени: номер в журнале исправляется, а не разрешается (D-17)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-18-PLAN.md#L237-L276
+    rationale: >-
+      При подключении функций logging под псевдонимом цель — ловить новую форму с прежним пустым реестром и
+      нулевым потолком, подтверждёнными повторным прогоном приватностного гейта.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-18-PLAN.md
+    index: 1
+    statement_digest: 45f2f8f81743
+    quote: 'MUST NOT называть форму в «ГРАНИЦЕ СРЕДСТВА» вместо поимки, если её можно опознать по фабрике, имени
+      журнала, ввозу или связыванию в модуле, и MUST NOT расширять список получателей D-17 угадыванием по любому
+      имени с методом `.info`: граница — только с правдивой причиной (D-17, О-6; умолчание прохода раунда 3)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-18-PLAN.md#L304-L381
+    rationale: >-
+      Запрет относится к способу опознания статическим гейтом. LoggerAdapter, локальные присваивания и ссылки
+      должны проверяться по данным исходника, а сходное имя метода само по себе получателя журнала не доказывает.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-19-PLAN.md
+    index: 0
+    statement_digest: cdd8b538f0c2
+    quote: 'MUST NOT ослаблять тест гонки и его контроль-отрицание: `tests/test_application/test_account_phone_race.py`
+      не правится, отрицание чтение-проверка-запись по-прежнему краснит позицию 2 (D-08)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-19-PLAN.md#L265-L308
+    rationale: >-
+      Добавление строки foreign в тест писателя оставляет гонку отдельным эталоном. Сравнение файла и повтор
+      позиции 2 сохраняют различающую способность контрольного отрицания.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-19-PLAN.md
+    index: 1
+    statement_digest: 68634b018f7c
+    quote: 'MUST NOT менять механику проверки членства под видом правки текстов: проверка остаётся первой, до
+      нормализации, без оператора и без `flush`; меняются только тексты отказа и вторая линия получает свою
+      константу (IN-10, О-8; истины плана 16-14)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-19-PLAN.md#L208-L248
+    rationale: >-
+      Рекомендован product-invariant: задача сохраняет порядок отказа до нормализации и отсутствие SQL и flush,
+      что важно мастеру и ожидающим объектам в сессии. Если считать запрет только рамкой правки текстов IN-10,
+      plan-file-scope требует сверить изменения с задачей, а доказательство побочных эффектов остаётся отдельной
+      истиной 16-14.
+    candidates:
+      - product-invariant
+      - plan-file-scope
+    recommendation: product-invariant
+    evidence:
+      behavior: >-
+        Проверка членства сохраняет приоритет перед нормализацией и не вызывает SQL или flush. Отдельная линия
+        после flush сообщает отсутствие id.
+      search: >-
+        rg -n 'names_its_own_cause|never_added_to_the_session|outside_this_session|pending_member|normalize_reported.*(mock|spy|raise)'
+        tests/test_application; проверены обе константы и сценарии отказа с подменой сброса.
+      finding: >-
+        Тесты с валидным и мусорным входом для не добавленного объекта требуют первого ValueError и нулевого
+        execute, отдельные строки покрывают detached и foreign. Сторож ожидающей строки на None выявляет ранний
+        сброс по отсутствию id. Подменённый flush во второй линии даёт новый текст вместо ошибки членства и
+        ноль операторов.
+      disposition: partially-enforced
+      rules:
+        - tests/test_application/test_account_phone_writer.py::test_recording_an_account_never_added_to_the_session_raises
+        - tests/test_application/test_account_phone_writer.py::test_recording_an_account_outside_this_session_raises
+        - tests/test_application/test_account_phone_writer.py::test_recording_garbage_for_a_pending_member_issues_nothing
+        - tests/test_application/test_account_phone_writer.py::test_each_refusal_of_the_recorder_names_its_own_cause
+      sites:
+        - tests/test_application/test_account_phone_writer.py:344
+        - tests/test_application/test_account_phone_writer.py:372
+        - tests/test_application/test_account_phone_writer.py:417
+        - tests/test_application/test_account_phone_writer.py:444
+      coverage_note: >-
+        Для чужого объекта порядок вызова самого нормализатора и отсутствие любого вызова flush напрямую не
+        перехватываются. Тест второй линии подменяет flush и судит итог ошибки, а не последовательность функций.
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-20-PLAN.md
+    index: 0
+    statement_digest: e0a059d402a8
+    quote: MUST NOT ставить находке `fixed` раньше, чем существует её исправляющий коммит `feat(16-1N)` — предок
+      `HEAD`, и без названного коммита в клетке Source (договор 16-10 / 16-15, решение владельца О-4)
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-20-PLAN.md#L193-L218
+    rationale: >-
+      Учёт WR-09 и остальных находок требует назвать исправляющий feat в Source и проверить, что он уже вошёл
+      в историю HEAD. Одного существования объекта Git здесь недостаточно.
+    class: self-certification
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-20-PLAN.md
+    index: 1
+    statement_digest: 4790e1d197a0
+    quote: 'MUST NOT менять шестнадцать прежних строк диспозиции — WR-06…WR-08, IN-06, IN-07, IN-01…IN-05, CR-01,
+      WR-01…WR-05 — и метку инструмента «(not in the current review)» в них: они переносятся байт в байт такими,
+      какими стоят на `7a4ee433`'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-20-PLAN.md#L236-L283
+    rationale: >-
+      При добавлении диспозиций третьего раунда шестнадцать прежних строк вместе со служебной меткой сверяются
+      побайтно с 7a4ee433, чтобы сохранить исторические результаты.
+    class: record-immutability
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-20-PLAN.md
+    index: 2
+    statement_digest: 8ed0b8e0b89c
+    quote: MUST NOT править формулировки запретов планов 16-16…16-20 после засева реестра и шапку реестра руками
+      — покраснеют правила отпечатка `test_every_statement_digest_matches_the_statement_found_by_identity` и
+      идемпотентности засева
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-20-PLAN.md#L254-L283
+    rationale: >-
+      Формулировки планов 16-16…16-20 остаются первичным источником отпечатков, а шапку реестра воспроизводит
+      штатный засев. Ручная правка обоих видов исказила бы учёт.
+    class: record-immutability
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-21-PLAN.md
+    index: 0
+    statement_digest: 0618c1c64ac1
+    quote: 'MUST NOT менять поведение нормализатора под видом правки прозы и гигиены: код `normalize_manual`
+      (без докстринга) по дереву разбора равен коду на `cce988cb`, `normalize_reported` байт в байт тот же;
+      валидатор «действительности» и голая проверка «возможности» (общая и по типу) в модуле не зовутся; `PHONE_ERROR_MESSAGES`
+      — те же четыре константы (D-05, D-18, О-9 (а))'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-21-PLAN.md#L258-L313
+    rationale: >-
+      Рекомендован plan-file-scope: этот проход меняет пункт 5 и гигиену тестов, поэтому сравнивает AST и текст
+      функций с конкретной базой. Если видеть в перечисленных ограничениях самостоятельный продуктовый контракт
+      принятия ввода и закрытых ошибок, product-invariant требует оценить функциональные правила отдельно от
+      разового сравнения редакций.
+    candidates:
+      - plan-file-scope
+      - product-invariant
+    recommendation: plan-file-scope
+    evidence:
+      behavior: >-
+        Ручной и автоматический входы сохраняют поведение при правке текста, включая отказ от запрещённых валидаторов
+        и четыре фиксированных сообщения.
+      search: >-
+        rg -n 'cce988cb|never_asks_validity|refusal_text|manual_path_names_its_extra_digit_boundary|module_header_names_the_auto_path_boundary'
+        tests --glob '*.py'; просмотрены AST-правило, параметры отказов и обе проверки измеряемых границ нормализатора.
+      finding: >-
+        AST-правило проверяет отсутствие названных вызовов, а два правила текста удерживают четыре константы
+        и закрытые отказы. Сверка пункта 5 и шапки выполняет оба пути на актуальных выборках, проверяя числа
+        и их описание. Сравнение с cce988cb описано как одноразовый verify самого плана.
+      disposition: partially-enforced
+      rules:
+        - tests/test_services/test_phone.py::test_the_module_is_pure_and_never_asks_validity
+        - tests/test_services/test_phone.py::test_the_refusal_texts_are_exactly_four_distinct_russian_constants
+        - tests/test_services/test_phone.py::test_every_refusal_text_is_a_declared_constant_with_the_example
+        - tests/test_services/test_phone.py::test_the_manual_path_names_its_extra_digit_boundary_with_its_measurement
+        - tests/test_services/test_phone.py::test_the_module_header_names_the_auto_path_boundary_with_its_measurement
+      sites:
+        - tests/test_services/test_phone.py:1356
+        - tests/test_services/test_phone.py:1252
+        - tests/test_services/test_phone.py:1235
+        - tests/test_services/test_phone.py:1042
+        - tests/test_services/test_phone.py:341
+      coverage_note: >-
+        Действующее правило не доказывает равенство тела ручного пути AST и побайтовое равенство автопути с
+        cce988cb. Пересчёт описывает текущий остаток и не утверждает равенство всех результатов нормализации
+        старой версии.
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-21-PLAN.md
+    index: 1
+    statement_digest: 8d1abb562763
+    quote: 'MUST NOT утверждать остаток нормой и реализовывать отвергнутый владельцем вариант О-9 (б): ни один
+      из 56 вводов остатка не встаёт строкой таблиц принятых; нового правила ручного пути с отходом от D-05
+      нет; прежняя формулировка «КРОМЕ … Германия … и Израиль» не стирается, а названа летописью (О-9, О-7)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-21-PLAN.md#L258-L313
+    rationale: >-
+      О-9 (а) разрешает измерить и описать остаток, вариант (б) с новым правилом уже отвергнут. Задача прямо
+      сохраняет прежнюю формулировку летописью и не превращает 56 наблюдений в гарантию принятия.
+    class: owner-decision-reserved
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-21-PLAN.md
+    index: 2
+    statement_digest: 51031f759252
+    quote: 'MUST NOT оставлять в прозе границы число или регион без правила, которое их пересчитывает: каждое
+      число и каждый регион-пример пункта 5 сверяет правило-сверка с перебором вживую; тестовые тексты чисел
+      остатка не повторяют (класс дефекта WR-11 — названная граница уже замера)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-21-PLAN.md#L284-L313
+    rationale: >-
+      Достоверность прозы проверяется измерением числа и регионов на текущих метаданных. Повтор цифр в текстах
+      теста мог бы закрепить старый итог без повторного перебора.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-22-PLAN.md
+    index: 0
+    statement_digest: ee5d5feae11c
+    quote: 'MUST NOT расширять реестр `PHONE_WRITER_EXCEPTIONS` ради зелени: в нём ровно модуль-писатель, присваивание
+      атрибуту номера исключением не снимается нигде; второй исключённый модуль — решение владельца (D-13)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-22-PLAN.md#L433-L510
+    rationale: >-
+      Матрица наименований колонки расширяет наблюдение, а список исключений остаётся из одного пути. Контроль
+      присваивания внутри писателя проверяется отдельно от его исключения для иных видов записи.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-22-PLAN.md
+    index: 1
+    statement_digest: e7da70ecb18a
+    quote: 'MUST NOT сужать заявление шапки гейта писателя и вводить «недостижимую» форму без правдивой причины:
+      каждая из одиннадцати форм WR-12, каждая ячейка матрицы и каждая форма самопроверки, подпадающая под заявление,
+      ловится строкой; отвергнутый владельцем вариант О-10 (б) — заявление как перечень грамматики со снятием
+      запретов записью в `overrides` — не реализуется (О-10 (а); запреты 16-09 №2, 16-12 №2, 16-17 №2)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-22-PLAN.md#L433-L510
+    rationale: >-
+      WR-12 предписывает подтвердить заявление сканера одиннадцатью формами, матрицей и самопроверкой. О-10
+      (а) определяет способ устранить расхождение, запрещая узаконить ошибку выведением форм из охвата.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-22-PLAN.md
+    index: 2
+    statement_digest: 5bab92503e54
+    quote: 'MUST NOT ослаблять прежние строки и правила гейта: 105 строк `LITERAL_FORM_CASES` — по одной находке,
+      53 строки `LEGITIMATE_CASES` — ноль, сторож сигнатур и матрица связываний `JUDGED_PARAMETERS` — прежний
+      ответ; живое дерево — ноль, в писателе — 6 сырых записей'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-22-PLAN.md#L433-L510
+    rationale: >-
+      Числа 105, 53 и 6 — контрольные итоги набора синтетики и анализа дерева этого прохода. Они защищают имеющиеся
+      утверждения и различение разрешённых форм при расширении матрицы.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-23-PLAN.md
+    index: 0
+    statement_digest: 9472bed8303b
+    quote: 'MUST NOT расширять реестр `PHONE_LOG_EXCEPTIONS` и поднимать потолок `PHONE_LOG_EXCEPTIONS_CEILING`
+      ради зелени: номер в журнале исправляется, а не разрешается (D-17)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-23-PLAN.md#L249-L280
+    rationale: >-
+      Новая поддержка асинхронных уровней должна ловить номер при прежнем нулевом потолке и пустом списке допусков.
+      Подгонка исключений относится к качеству анализатора.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-23-PLAN.md
+    index: 1
+    statement_digest: db4f16dca61f
+    quote: MUST NOT называть в «ГРАНИЦЕ СРЕДСТВА» форму, которую можно опознать по фабрике, имени журнала, ввозу,
+      связыванию или методу опознанного получателя, вместо поимки; MUST NOT приписывать D-17 закрытый список
+      методов; MUST NOT расширять список получателей D-17 угадыванием по любому имени с методом журнала (запрет
+      16-18 №2; D-17)
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-23-PLAN.md#L310-L393
+    rationale: >-
+      Основание узнавания — конкретный получатель журнала, фабрика, ввоз или связывание. Шапка объясняет пределы
+      статического суда; для уже опознанного журнала список отдельных методов не отсекает находки.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-23-PLAN.md
+    index: 2
+    statement_digest: a320d3b28e17
+    quote: 'MUST NOT ослаблять прежние строки контроля и JS-половину: 68 строк `NEGATIVE_CONTROLS` дают прежний
+      ответ; из `POSITIVE_CONTROLS` флаг меняют только четыре названные строки настройки журнала, и ни одна
+      строка не получает находку; JS-половина гейта (`wa_worker/`) не правится'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-23-PLAN.md#L310-L393
+    rationale: >-
+      План сверяет прежние положительные и отрицательные контроли при уточнении Python-распознавания. Четыре
+      строки настройки могут изменить только факт распознавания, а рабочая JS-половина не служит местом для
+      ослабления общего прогона.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-24-PLAN.md
+    index: 0
+    statement_digest: cdd8b538f0c2
+    quote: 'MUST NOT ослаблять тест гонки и его контроль-отрицание: `tests/test_application/test_account_phone_race.py`
+      не правится, отрицание чтение-проверка-запись по-прежнему краснит позицию 2 (D-08)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-24-PLAN.md#L157-L185
+    rationale: >-
+      Во время упрощения ввоза константы в другой суите контроль гонки продолжает отличать чтение-проверку-запись
+      от условного UPDATE на прежней позиции 2.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-24-PLAN.md
+    index: 1
+    statement_digest: 6a9dbc5665f4
+    quote: 'MUST NOT менять поведение писателя или утверждения теста под видом гигиены ввоза: `app/application/accounts/phone.py`
+      не правится; правило отказа сравнивает с той же константой модуля-писателя; число правил модуля прежнее
+      — 24 (IN-12, О-11; истины плана 16-19)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-24-PLAN.md#L157-L185
+    rationale: >-
+      Единственная правка состоит в смене способа ввоза той же константы в тесте. Файл писателя находится вне
+      плана, а сравнение в тесте и число правил задают границу разрешённого рефакторинга.
+    class: plan-file-scope
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-25-PLAN.md
+    index: 0
+    statement_digest: 0278fd7f4939
+    quote: MUST NOT ставить находке `fixed` раньше, чем существует её исправляющий коммит — предок `HEAD` с
+      темой исполнившего плана (`feat(16-2N)` у WR-11…WR-13, настоящая тема `refactor(16-21)` / `refactor(16-24)`
+      у IN-11 / IN-12), и без названного коммита в клетке Source (договор 16-10 / 16-15 / 16-20, решение владельца
+      О-4)
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-25-PLAN.md#L236-L283
+    rationale: >-
+      Обоснование fixed должно указывать предка HEAD с темой соответствующего исправления. В этом проходе feat
+      служит основанием для WR, а обе IN-находки закрываются реальными refactor.
+    class: self-certification
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-25-PLAN.md
+    index: 1
+    statement_digest: 927ac4fab830
+    quote: 'MUST NOT менять двадцать одну прежнюю строку диспозиции — WR-09, WR-10, IN-08, IN-09, IN-10, WR-06…WR-08,
+      IN-06, IN-07, IN-01…IN-05, CR-01, WR-01…WR-05 — и метку инструмента «(not in the current review)» в них:
+      они переносятся байт в байт такими, какими стоят на `cce988cb`; исправление узкой формулировки WR-09 записывается
+      в клетке строки WR-11'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-25-PLAN.md#L190-L216
+    rationale: >-
+      Уточнение узкой формулировки помещается в клетку WR-11, при этом прежняя запись WR-09 и ещё двадцать строк
+      сохраняются с метками по снимку cce988cb.
+    class: record-immutability
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-25-PLAN.md
+    index: 2
+    statement_digest: 6a5430c23cff
+    quote: MUST NOT править формулировки запретов планов 16-21…16-25 после засева реестра и шапку реестра руками
+      — покраснеют правила отпечатка `test_every_statement_digest_matches_the_statement_found_by_identity` и
+      идемпотентности засева `test_reconcile_seed_of_the_registry_is_idempotent_by_identity`
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-25-PLAN.md#L254-L283
+    rationale: >-
+      Текст запретов 16-21…16-25 после засева сверяется по отпечаткам, шапка выводится генератором. Вручную
+      корректировать происхождение и форму этой исторической записи запрещено.
+    class: record-immutability
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-26-PLAN.md
+    index: 0
+    statement_digest: 7ff31ebdcd14
+    quote: 'MUST NOT менять поведение нормализатора под видом правки правила и прозы: тело `normalize_manual`
+      без докстринга AST-равно телу на `33a31ee3`, `normalize_reported`, прочие функции и константы модуля —
+      байт в байт; валидатор «действительности» и голая проверка «возможности» в модуле не зовутся; `PHONE_ERROR_MESSAGES`
+      — те же четыре константы (D-05, D-18, О-13)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-26-PLAN.md#L310-L337
+    rationale: >-
+      Рекомендован plan-file-scope: О-13 ограничивает правку фразой пункта 7 и тестами сверки, а AST и сравнение
+      сегментов измеряются на базе конкретной задачи. Если читать формулировку как постоянную гарантию сохранения
+      всех входов и ошибок нормализатора, product-invariant потребует продуктового покрытия и не может опереться
+      только на сравнение с 33a31ee3.
+    candidates:
+      - plan-file-scope
+      - product-invariant
+    recommendation: plan-file-scope
+    evidence:
+      behavior: >-
+        Правки сверки и документации сохраняют ручной и автоматический пути, прочие функции и константы. Запрещённые
+        валидаторы отсутствуют, ошибок четыре.
+      search: >-
+        rg -n '33a31ee3|item_seven_points_to|manual_path_names_its_extra_digit_boundary|never_asks_validity|refusal_texts_are_exactly|stored_number_is_(shown|masked)'
+        tests --glob '*.py'; сверены проверки документации, чистоты и публичных результатов.
+      finding: >-
+        AST-правило судит вызовы валидаторов, тест констант — четыре разных текста, таблицы показа и маски —
+        выходы остальных публичных функций на примерах. Сверка пункта 7 проверяет ссылку на пункт 5, а замер
+        пункта 5 — текущий остаток ручной политики. Сравнение с 33a31ee3 присутствует в verify исходного плана.
+      disposition: partially-enforced
+      rules:
+        - tests/test_services/test_phone.py::test_the_module_is_pure_and_never_asks_validity
+        - tests/test_services/test_phone.py::test_the_refusal_texts_are_exactly_four_distinct_russian_constants
+        - tests/test_services/test_phone.py::test_a_stored_number_is_shown_in_the_international_form
+        - tests/test_services/test_phone.py::test_a_stored_number_is_masked_for_a_human
+        - tests/test_services/test_phone.py::test_the_manual_path_names_its_extra_digit_boundary_with_its_measurement
+      sites:
+        - tests/test_services/test_phone.py:1356
+        - tests/test_services/test_phone.py:1252
+        - tests/test_services/test_phone.py:445
+        - tests/test_services/test_phone.py:1278
+        - tests/test_services/test_phone.py:1042
+      coverage_note: >-
+        Действующей проверки исторического равенства всех сегментов модуля и констант с 33a31ee3 в tests/ не
+        найдено. Поведение остальных функций доказано только на входах их таблиц, без гарантии полного совпадения
+        двух версий.
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-26-PLAN.md
+    index: 1
+    statement_digest: 8527a3047789
+    quote: 'MUST NOT ослаблять правило-сверку пункта 5 ради зелени: прежние три числа, называние каждого региона
+      и подтверждение причины замером остаются; строки `MANUAL_BOUNDARY_EXAMPLES` не удаляются и не переносятся
+      между причинами; проверка скобок добавляется к прежним проверкам, а не заменяет их (О-13, запрет 16-21
+      №3)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-26-PLAN.md#L247-L287
+    rationale: >-
+      Проверка скобок в обе стороны добавляется поверх пересчёта трёх чисел и прежнего контроля причин. Таблица
+      MANUAL_BOUNDARY_EXAMPLES сохраняет смысл строк, чтобы исправление теста само не скрыло дефект метаданных
+      или прозы.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-26-PLAN.md
+    index: 2
+    statement_digest: b767643a352f
+    quote: 'MUST NOT оставлять в прозе границы число или регион без пересчитывающего правила: фраза пункта 7
+      называет пункт 5 и чисел остатка и регионов таблицы не повторяет; ни один из 56 вводов остатка не встаёт
+      строкой таблиц принятых (запрет 16-21 №3, О-9 (а), О-13)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-26-PLAN.md#L310-L337
+    rationale: >-
+      Пункт 7 ссылается на измеряемый пункт 5, чтобы не плодить неподдерживаемые числа, регионы и примеры. Остаток
+      запрещено закреплять таблицей принятия, поскольку это наблюдение сверки, а не утверждённая норма.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-27-PLAN.md
+    index: 0
+    statement_digest: ee5d5feae11c
+    quote: 'MUST NOT расширять реестр `PHONE_WRITER_EXCEPTIONS` ради зелени: в нём ровно модуль-писатель, присваивание
+      атрибуту номера исключением не снимается нигде; второй исключённый модуль — решение владельца (D-13)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-27-PLAN.md#L258-L303
+    rationale: >-
+      Появление псевдонима пишущего API в атрибуте не оправдывает новый допуск. Сканер сохраняет проверку прямого
+      присваивания и ранее установленное исключение для одного модуля.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-27-PLAN.md
+    index: 1
+    statement_digest: ff3c2cf8729f
+    quote: MUST NOT сужать заявление шапки гейта писателя, писать `overrides` и реализовывать отвергнутый владельцем
+      вариант О-12 (б) — заявление как перечень грамматики; каждая форма WR-14, каждая ячейка матрицы оси B
+      и каждая форма самопроверки, подпадающая под заявление, ловится строкой; форма вне охвата называется в
+      границе только с правдивой причиной (О-12 (а); запреты 16-09 №2, 16-12 №2, 16-17 №2, 16-22 №2)
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-27-PLAN.md#L394-L456
+    rationale: >-
+      Ось B проверяет композицию связывания, значения опознания и носителя, включая map и partial. Запрет требует
+      ловить заявленные формы матрицей и строками, не сокращая обещание через overrides.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-27-PLAN.md
+    index: 2
+    statement_digest: '892732642673'
+    quote: 'MUST NOT держать вторую копию грамматики связывания или перечня носителей ссылки в модуле гейта
+      писателя: связывания берутся из `module_bindings`, `REFERENCE_KEYWORDS` / `ELEMENTWISE_CARRIERS` / `REFERENCE_CARRIERS`
+      — ввозом из `tests/phone_gate_grammar.py` (О-12 (а): одна грамматика и один перечень для обоих гейтов)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-27-PLAN.md#L258-L369
+    rationale: >-
+      Оба тестовых гейта должны брать привязки и носители из одного модуля, чтобы их синтаксический охват не
+      расходился. Задачи проверяют импорт и идентичность общих перечней.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-27-PLAN.md
+    index: 3
+    statement_digest: 802228b7c667
+    quote: 'MUST NOT ослаблять прежние строки и правила гейта: 152 строки `LITERAL_FORM_CASES` — по одной находке,
+      68 строк `LEGITIMATE_CASES` — ноль, сторож сигнатур, матрица связываний `JUDGED_PARAMETERS` и матрица
+      `COLUMN_NAMINGS` × `COLUMN_CONTEXTS` — прежний ответ; живое дерево — ноль, в писателе — 6 сырых записей'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-27-PLAN.md#L258-L303
+    rationale: >-
+      Сравнение с 33a31ee3 защищает 152 прежних подложенных записи и 68 законных форм, а отдельный прогон проверяет
+      прежние матрицы и шесть сырых находок в писателе.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-28-PLAN.md
+    index: 0
+    statement_digest: ca1e2ee6becc
+    quote: 'MUST NOT расширять реестр `PHONE_WRITER_EXCEPTIONS` ради зелени: в нём ровно модуль-писатель; второй
+      исключённый модуль — решение владельца (D-13)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-28-PLAN.md#L220-L254
+    rationale: >-
+      Находку для вложенного имени колонки нужно получить расширением предиката, сохранив единственное путевое
+      исключение. Добавление второго пути требует решения владельца.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-28-PLAN.md
+    index: 1
+    statement_digest: dd1ccd690f9e
+    quote: MUST NOT сужать заявление шапки гейта писателя, писать `overrides` и реализовывать отвергнутый вариант
+      О-12 (б); каждая форма WR-15 / WR-16, каждая ячейка правил композиции и матрицы и каждая форма самопроверки
+      осей A и SQL, подпадающая под заявление, ловится строкой; фильтр по номеру в `WHERE` и в подзапросе записью
+      не считается, но и не служит доводом ослабить вид 5 (О-12 (а); запреты 16-09 №2, 16-12 №2, 16-17 №2, 16-22
+      №2)
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-28-PLAN.md#L281-L399
+    rationale: >-
+      Условие касается различения записи и чтения в статическом гейте: вложенное имя и присваивание в SET детектируются,
+      фильтр WHERE сам записью не считается. Предикат и самопроверка обеих осей должны поддерживать заявленный
+      охват.
+    class: gate-integrity
+  - plan: .planning/phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-28-PLAN.md
+    index: 2
+    statement_digest: d58667735fd0
+    quote: 'MUST NOT ослаблять прежние строки и правила гейта: прежние строки `LITERAL_FORM_CASES` — по одной
+      находке, `LEGITIMATE_CASES` — ноль, сторож сигнатур, матрица связываний, матрица `COLUMN_NAMINGS` × `COLUMN_CONTEXTS`,
+      правило-матрица оси B и правило шапки плана 16-27 — прежний ответ; живое дерево — ноль, в писателе — 6
+      сырых записей; общий модуль `tests/phone_gate_grammar.py` этот план не правит (в волне 2 его правит только
+      план 16-29)'
+    context: .planning/milestones/v2.2-phases/16-hranenie-nomera-normalizatsiya-i-edinyy-pisatel/16-28-PLAN.md#L335-L399
+    rationale: >-
+      Задача сохраняет матрицы, проверки шапки и прежние результаты контроля при добавлении осей A и SQL. Файл
+      общей грамматики вынесен из этой работы, чтобы ремонт второй волны не нарушил сопоставимость проверок.
+    class: gate-integrity
