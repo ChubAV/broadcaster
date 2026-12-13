@@ -1,4 +1,4 @@
-"""Гейт процесса `web`: библиотека Docker в нём не загружена (Фаза 22, OPS-01; D-07).
+"""Границы доступа web к Docker (Фаза 22, OPS-01, D-07).
 
 ЭТОТ ФАЙЛ ЗАЩИЩАЕТ НЕ КОД, А ГРАНИЦУ ДОВЕРИЯ, поэтому рассуждение выписано целиком.
 
@@ -40,6 +40,10 @@
 видящая SDK, дала бы зелёный гейт на любом дереве. Окружение пробы не достаёт до
 живых служб (`REDIS_URL` указывает на закрытый порт, секреты — заглушки): ввоз
 приложения не открывает соединений, а брокер владельца из `.env` в пробу не попадает.
+
+Правило по Compose читает YAML с раскрытием якорей, чтобы увидеть унаследованные
+тома. Сокет нужен celery-worker-default для управления воркерами. Гейт проверяет
+ограничения web и использует celery-worker-default как положительный контроль.
 """
 
 import json
@@ -47,6 +51,9 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -119,3 +126,57 @@ def test_control_the_probe_sees_the_docker_sdk_when_a_manager_is_imported():
     assert "docker" in loaded, (
         f"проба не видит SDK Docker даже при заведомом ввозе менеджера: {loaded}"
     )
+
+
+COMPOSE_FILES = ("docker-compose.prod.yml", "docker-compose.yml")
+SOCKET_NAMES = (
+    "docker.sock",
+    "containerd.sock",
+    "podman.sock",
+    "crio.sock",
+    "cri-dockerd.sock",
+)
+
+
+def _load(name: str) -> dict:
+    return yaml.safe_load((REPO_ROOT / name).read_text(encoding="utf-8"))
+
+
+def _service(compose: dict, name: str) -> dict:
+    services = compose.get("services", {})
+    assert name in services, f"сервис {name} не найден"
+    return services[name]
+
+
+def offences(compose: dict, service: str = "web") -> list[str]:
+    violations = []
+    for volume in _service(compose, service).get("volumes", []):
+        if isinstance(volume, str):
+            source, separator, _ = volume.partition(":")
+            if not separator:
+                continue
+        elif volume.get("type") == "bind":
+            source = volume.get("source", "")
+        else:
+            continue
+        if source.endswith(SOCKET_NAMES):
+            violations.append(f"volume {volume!r}")
+    return violations
+
+
+@pytest.mark.parametrize("name", COMPOSE_FILES)
+def test_web_has_no_root_equivalent_docker_access(name):
+    violations = offences(_load(name))
+    assert violations == [], f"web держит root-эквивалентный доступ к Docker: {violations}"
+
+
+@pytest.mark.parametrize("name", COMPOSE_FILES)
+def test_control_the_socket_owner_keeps_its_socket(name):
+    assert offences(_load(name), "celery-worker-default")
+
+
+def test_control_a_lost_web_service_is_named_not_green():
+    compose = _load("docker-compose.prod.yml")
+    del compose["services"]["web"]
+    with pytest.raises(AssertionError, match="сервис web не найден"):
+        offences(compose)
