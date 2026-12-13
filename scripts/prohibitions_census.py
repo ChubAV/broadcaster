@@ -1512,6 +1512,8 @@ REVIEW_BATCH_ENDS = (
 REVIEW_BATCH_IDS = ("01", *(batch_id for batch_id, _, _ in REVIEW_BATCH_ENDS))
 DISPUTES_FILENAME = "23-DISPUTES.yaml"
 OWNER_FILENAME = "23-OWNER.yaml"
+ADDITIONS_FILENAME = "23-ADDITIONS.yaml"
+REVIEW_SCOPE_ID = "23"
 RULE_MISSING_REASON = "правила нет"
 NO_CURRENT_EXAMPLE = "нет текущего примера"
 REQUIRE_ENFORCEMENT_BRANCH = "require-enforcement"
@@ -1789,13 +1791,6 @@ def _review_cases(
             _review_evidence(root, evidence)
             if evidence["behavior"] != behavior:
                 raise CensusError("`behavior` должно совпадать с поведением в `evidence`")
-            choice = None
-            if resolved:
-                answer = _review_answer(group.get("answer"), "answer")
-                choice = _review_text(answer, "choice")
-                if choice not in pair:
-                    raise CensusError("`choice` должно называть один из `candidates`")
-
             for member_value in members:
                 member = _review_mapping(member_value, "members")
                 key = _review_text(member, "key")
@@ -1816,8 +1811,16 @@ def _review_cases(
                     if evidence.get(field) != card["evidence"].get(field):
                         raise CensusError(f"{key}: `evidence.{field}` не совпадает с карточкой")
                 seen.add(key)
-                if choice is not None:
-                    classes[identity] = choice
+            if resolved:
+                keys = ", ".join(member["key"] for member in members)
+                try:
+                    answer = _review_answer(group.get("answer"), "answer")
+                    choice = _review_text(answer, "choice")
+                    if choice not in pair:
+                        raise CensusError("`choice` должно называть один из `candidates`")
+                except CensusError as error:
+                    raise CensusError(f"{keys}: {error}") from error
+                classes.update({candidates[member["key"]]: choice for member in members})
         except CensusError as error:
             raise CensusError(f"группа {group_id!r}: {error}") from error
     if missing := sorted(candidates.keys() - seen):
@@ -1973,6 +1976,94 @@ def _review_owner(
     return offers
 
 
+def _review_snapshot(
+    records: list[ProhibitionRecord], owner: Mapping,
+) -> list[ProhibitionRecord]:
+    """Выбрать исходные ключи, проверяя, что ни одна согласованная строка не изменилась."""
+    snapshot = _review_mapping(owner.get("snapshot"), "snapshot")
+    current = {str(record.identity): record for record in records if record.phase != HISTORIC_PHASE}
+    for key, entry in snapshot.items():
+        record = current.get(key)
+        if record is None:
+            raise CensusError(f"`snapshot`: {key}: согласованный ключ исчез или вне области")
+        if not isinstance(entry, dict) or entry.get("digest") != record.digest:
+            raise CensusError(f"`snapshot`: {key}: изменён или отсутствует согласованный digest")
+    return [record for key, record in current.items() if key in snapshot]
+
+
+def _review_approved(
+    root: Path,
+    records: list[ProhibitionRecord],
+    registry: Mapping[ProhibitionIdentity, dict],
+    owner: Mapping,
+) -> tuple[dict[ProhibitionIdentity, dict], dict[ProhibitionIdentity, str], dict[str, dict]]:
+    cards = _review_union(root, _review_snapshot(records, owner), registry)
+    disputes = _read_review_yaml(root / REVIEW_PHASE_DIR / DISPUTES_FILENAME)
+    classes = _review_cases(root, cards, disputes, resolved=True)
+    return cards, classes, _review_owner(root, cards, classes, owner, approved=True)
+
+
+def _review_additions(
+    root: Path,
+    records: list[ProhibitionRecord],
+    registry: Mapping[ProhibitionIdentity, dict],
+    owner: Mapping,
+    original_cards: Mapping[ProhibitionIdentity, dict],
+    decisions: Mapping[str, dict],
+) -> tuple[dict[ProhibitionIdentity, dict], dict[ProhibitionIdentity, str]]:
+    """Сверить точную разность и применимость первого ответа к новым ключам."""
+    path = root / REVIEW_PHASE_DIR / ADDITIONS_FILENAME
+    document = _read_review_yaml(path)
+    if document.keys() != {"owner_version", "reviewed_on", "rows", "groups"}:
+        raise CensusError(f"{path.name}: нужны поля owner_version, reviewed_on, rows и groups")
+    if _review_text(document, "owner_version") != _review_text(owner, "version"):
+        raise CensusError(f"{path.name}: `owner_version` расходится с версией ответа")
+    reviewed_on = _review_text(document, "reviewed_on")
+    try:
+        if date.fromisoformat(reviewed_on).isoformat() != reviewed_on:
+            raise ValueError(reviewed_on)
+    except ValueError as error:
+        raise CensusError(f"{path.name}: `reviewed_on`: нужна дата YYYY-MM-DD") from error
+    expected = {
+        record.identity: record for record in records
+        if record.phase != HISTORIC_PHASE and record.identity not in original_cards
+    }
+    for identity, record in sorted(expected.items()):
+        if record.phase != REVIEW_SCOPE_ID:
+            raise CensusError(f"{identity}: новый ключ вне Фазы 23 требует согласования по 23-14")
+
+    cards = {}
+    for position, row in enumerate(_review_list(document, "rows")):
+        if problem := _registry_row_problem(row):
+            raise CensusError(f"{path.name}, позиция {position}: {problem}")
+        identity = ProhibitionIdentity(row["plan"], row["index"])
+        if identity in cards or identity not in expected:
+            raise CensusError(f"{path.name}: {identity}: повтор или ключ вне дополнений")
+        try:
+            _review_card(root, row, expected[identity], registry[identity])
+            if "evidence" in row or "candidates" in row or row.get("class") == PRODUCT_INVARIANT:
+                _review_evidence(root, row.get("evidence"))
+        except CensusError as error:
+            raise CensusError(f"{path.name}: {identity}: {error}") from error
+        cards[identity] = row
+    if missing := sorted(expected.keys() - cards.keys()):
+        raise CensusError(f"{path.name}: отсутствуют карточки:\n" + "\n".join(map(str, missing)))
+
+    classes = _review_cases(root, cards, document, resolved=True)
+    for identity, name in sorted(classes.items()):
+        decision = decisions[name]
+        branch = decision["branch"]
+        if branch == PERMIT_CLASS_BRANCH or (
+            name == PRODUCT_INVARIANT and branch == REQUIRE_ENFORCEMENT_BRANCH
+            and "rows" not in decision
+        ):
+            continue
+        raise CensusError(
+            f"{identity}: {name} ({branch}) требует уточнения области или исключения по 23-14"
+        )
+    return cards, classes
+
+
 # --- режимы ------------------------------------------------------------------------
 
 
@@ -2067,6 +2158,20 @@ def _review(root: Path, batch_id: str, *, require_evidence: bool = False) -> int
     registry = _registry_rows(document)
     if problems := _agreement_problems(records, document, registry):
         raise CensusError("расхождение переписи с реестром:\n" + "\n".join(problems))
+    owner_path = root / REVIEW_PHASE_DIR / OWNER_FILENAME
+    owner = _read_review_yaml(owner_path) if owner_path.is_file() else None
+    if batch_id == "additions":
+        if owner is None:
+            raise CensusError(f"{OWNER_FILENAME}: отсутствует исходный ответ")
+        original, _, decisions = _review_approved(root, records, registry, owner)
+        additions, _ = _review_additions(root, records, registry, owner, original, decisions)
+        print(
+            f"СВЕРЕНО --review additions: снимок {owner['version']} — {len(original)}, "
+            f"вне Фазы 10 сейчас {len(original) + len(additions)}, дополнений {len(additions)}"
+        )
+        return 0
+    if owner is not None:
+        records = _review_snapshot(records, owner)
     if batch_id in {"all", "cases", "resolved", "offer", "approved"}:
         cards = _review_union(root, records, registry)
         disputed = sum("candidates" in card for card in cards.values())
@@ -2076,7 +2181,8 @@ def _review(root: Path, batch_id: str, *, require_evidence: bool = False) -> int
             disputes = _read_review_yaml(root / REVIEW_PHASE_DIR / DISPUTES_FILENAME)
             classes = _review_cases(root, cards, disputes, resolved=batch_id != "cases")
         if batch_id in {"offer", "approved"}:
-            owner = _read_review_yaml(root / REVIEW_PHASE_DIR / OWNER_FILENAME)
+            if owner is None:
+                owner = _read_review_yaml(owner_path)
             table = _review_owner(root, cards, classes, owner, approved=batch_id == "approved")
             print(f"СВЕРЕНО --review {batch_id}: записей {len(cards)}, классов {len(table)}")
             return 0
@@ -2386,7 +2492,7 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--seed-registry", action="store_true", help="засев скелета реестра")
     mode.add_argument(
         "--review", metavar="РЕЖИМ",
-        help="сверка партии 01…11, all, cases, resolved, offer или approved",
+        help="сверка партии 01…11, all, cases, resolved, offer, approved или additions",
     )
     mode.add_argument(
         "--draft-classes", action="store_true", help="черновая разбивка: ВСЕ кандидаты"
