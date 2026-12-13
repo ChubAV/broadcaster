@@ -5100,3 +5100,82 @@ def test_cens_preview(cens_review_union, tmp_path, capsys):
         tool._review_preview(tmp_path, records, document)
     assert document == original_document
     assert registry_path.read_bytes() == file_bytes
+
+
+def test_cens_decision_matrix(live_census, registry_document):
+    root = tool.TREE_ROOT
+    candidate = tool._review_preview(root, live_census, registry_document)
+    historic = next(row for row in candidate["rows"] if (
+        row["phase"] == "10" and row["class"] == "product-invariant"
+    ))
+    damaged = copy.deepcopy(candidate)
+    old_row = tool._registry_rows(damaged)[tool.ProhibitionIdentity(historic["plan"], historic["index"])]
+    for field in ("rule_name", "rule_site", "coverage_note", "permit_scope_uncovered", "superseded_by"):
+        old_row.pop(field, None)
+    old_row.update(disposition="unresolved", unresolved_reason="правила нет")
+    # The historical gate must reject the same finding that can close review outside Phase 10.
+    with pytest.raises(tool.CensusError, match=rf"{re.escape(_row_name(historic))}.*disposition"):
+        tool._review_preview(root, live_census, damaged)
+
+    def problems(document):
+        registry = tool._registry_rows(document)
+        assert not tool._agreement_problems(live_census, document, registry)
+        return tool._decision_problems(root, live_census, document, registry)
+
+    assert not problems(candidate)
+    rows = {
+        disposition: next(row for row in candidate["rows"] if (
+            row["phase"] != "10" and row["disposition"] == disposition
+        ))
+        for disposition in ("permitted", "enforced", "partially-enforced", "unresolved")
+    }
+    for original, field, invalid_values in (
+        (rows["permitted"], "class", (None, "", [], "unclassified", "unknown")),
+        (rows["permitted"], "disposition", (None, "", [], "unresolved", "unknown", "enforced")),
+        (rows["permitted"], "permit_scope", (None, "", "product-invariant")),
+        (rows["permitted"], "rule_name", ("test_conflict",)),
+        (rows["permitted"], "unexpected_field", (True,)),
+        (rows["unresolved"], "unresolved_reason", (None, "", "неразобрано", "иной итог")),
+        (rows["unresolved"], "permit_scope", ("product-invariant",)),
+        (rows["unresolved"], "disposition", ("permitted",)),
+        (rows["enforced"], "coverage_note", ("Ложный остаток.",)),
+        (rows["enforced"], "rule_name", (None, "", "test_no_such_rule")),
+        (rows["enforced"], "rule_site", (None, "", "tests/missing.py:1")),
+        (rows["partially-enforced"], "coverage_note", (None, "", " ")),
+        (rows["partially-enforced"], "permit_scope_uncovered", ("product-invariant",)),
+        (rows["partially-enforced"], "superseded_by", ("23-01",)),
+    ):
+        for value in invalid_values:
+            damaged = copy.deepcopy(candidate)
+            row = next(row for row in damaged["rows"] if _row_name(row) == _row_name(original))
+            if value is None:
+                row.pop(field)
+            else:
+                row[field] = value
+            diagnostic = "permit-class" if field == "disposition" and value == "enforced" else field
+            errors = problems(damaged)
+            assert any(line.startswith(_row_name(row) + ":") and diagnostic in line for line in errors), errors
+
+    decisions = candidate["class_decisions"]
+    historical = [entry for entry in decisions if "scope_id" not in entry]
+    scoped = [entry for entry in decisions if "scope_id" in entry]
+    permitted = next(entry for entry in scoped if "permit_scope" in entry)
+    for entries, diagnostic in (
+        ([], "без области решения"),
+        (historical, "без области решения"),
+        (scoped, "решение отсутствует"),
+        (decisions + [permitted], "повторный класс"),
+        ([entry for entry in decisions if entry is not permitted], "решение отсутствует"),
+        (historical + [{**entry, "scope_phases": ["99"]} for entry in scoped], "без области решения"),
+    ):
+        assert diagnostic in "\n".join(problems({**candidate, "class_decisions": entries}))
+    for field, value, diagnostic in (
+        ("permit_applies_to_phase", True, "permit_applies_to_phase"),
+        ("permit_applies_to_milestone", 0, "permit_applies_to_milestone"),
+        ("permit_covers_prohibitions", True, "permit_covers_prohibitions"),
+        ("permit_branch", "require-enforcement", "permit_branch"),
+        ("scope_digest", "0" * 64, "scope_digest"),
+        ("decision_scope", "gate-integrity", "поля"),
+    ):
+        entries = [{**entry, field: value} if entry is permitted else entry for entry in decisions]
+        assert diagnostic in "\n".join(problems({**candidate, "class_decisions": entries}))
