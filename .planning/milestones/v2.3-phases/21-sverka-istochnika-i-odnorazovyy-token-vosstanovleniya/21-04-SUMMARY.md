@@ -47,7 +47,7 @@ key-decisions:
 patterns-established:
   - "Recovery-step test: user created through the ORM (_make_user) because the mail fixture sets smtp_host and /api/auth/register then wants e-mail confirmation; reset token only from a real verify (_recovered_token)"
 
-requirements-completed: []  # ORIG-01 deliberately stays Pending until the phase verification passes (orchestrator rule); requirements mark-complete was not run
+requirements-completed: [ORIG-01]  # Подтверждено повторной верификацией фазы 21.
 
 coverage:
   - id: D1

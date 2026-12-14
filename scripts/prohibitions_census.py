@@ -111,9 +111,11 @@ PLAN_GLOB = ".planning/phases/*/[0-9]*-PLAN.md"
 # живой каталог плюс архивы ВСЕХ вех из `ARCHIVED_PHASES_DIRS`; следующее закрытие дописывает
 # свой каталог сюда. `ARCHIVED_PHASES_DIR` остаётся адресом архива, где живёт сам реестр.
 ARCHIVED_PHASES_DIR = ".planning/milestones/v2.1-phases"
+V23_ARCHIVED_PHASES_DIR = ".planning/milestones/v2.3-phases"
 ARCHIVED_PHASES_DIRS = (
     ARCHIVED_PHASES_DIR,
     ".planning/milestones/v2.2-phases",
+    V23_ARCHIVED_PHASES_DIR,
 )
 LIVE_PHASES_DIR = ".planning/phases"
 REGISTRY_RELATIVE_PATH = (
@@ -1628,6 +1630,16 @@ GROUP_COVERAGE_FIELDS = (
 )
 
 
+def _review_phase_dir(root: Path) -> Path:
+    live = root / REVIEW_PHASE_DIR
+    archived = root / V23_ARCHIVED_PHASES_DIR / live.name
+    if archived.is_dir():
+        if live.is_dir():
+            raise CensusError(f"`{live.name}`: материалы разбора найдены в двух каталогах")
+        return archived
+    return live
+
+
 def _batch_id(record: ProhibitionRecord) -> str | None:
     path = record.identity.plan_path
     phase = _phase_number_of(path)
@@ -1667,7 +1679,7 @@ def _verify_owner_proposal(root: Path, response: Mapping) -> None:
         raise CensusError(f"{OWNER_FILENAME}: неверный `proposal_commit`")
     digest = _review_text(response, "proposal_sha256")
     try:
-        proposal, heading, _ = (root / relative).read_bytes().partition(b"\nresponse:")
+        proposal, heading, _ = (_review_phase_dir(root) / OWNER_FILENAME).read_bytes().partition(b"\nresponse:")
         committed = subprocess.run(
             ["git", "show", f"{commit}^{{commit}}:{relative.as_posix()}"],
             cwd=root, capture_output=True, check=False,
@@ -1688,6 +1700,14 @@ def _review_context(root: Path, logical_path: str, context: str) -> None:
     if path not in physical_paths:
         raise CensusError(f"`context`: нужен физический путь исходного плана, получено {path!r}")
     physical_plan = root / path
+    if path == logical_path and not physical_plan.is_file():
+        # Карточка сохраняет путь, по которому план наблюдали до архивации.
+        archived = [
+            root / directory / suffix for directory in ARCHIVED_PHASES_DIRS
+            if (root / directory / suffix).is_file()
+        ]
+        if len(archived) == 1:
+            physical_plan = archived[0]
     if not physical_plan.is_file() or not section.strip():
         raise CensusError(f"`context`: не найден файл или раздел `{context}`")
     lines = physical_plan.read_text(encoding="utf-8").splitlines()
@@ -1815,7 +1835,7 @@ def _review_batch(
     """Прочитать одну карточку на каждое тождество партии и сверить её с источниками."""
     if batch_id not in REVIEW_BATCH_IDS:
         raise CensusError(f"неизвестная партия `{batch_id}`, допустимы 01…11")
-    path = root / REVIEW_PHASE_DIR / f"23-BATCH-{batch_id}.yaml"
+    path = _review_phase_dir(root) / f"23-BATCH-{batch_id}.yaml"
     document = _read_review_yaml(path)
     if document.keys() != {"rows"} or not isinstance(document["rows"], list):
         raise CensusError(f"{path.name}: ожидается только поле `rows` со списком карточек")
@@ -2264,7 +2284,7 @@ def _review_approved(
     owner: Mapping,
 ) -> tuple[dict[ProhibitionIdentity, dict], dict[ProhibitionIdentity, str], dict[str, dict]]:
     cards = _review_union(root, _review_snapshot(records, owner), registry)
-    disputes = _read_review_yaml(root / REVIEW_PHASE_DIR / DISPUTES_FILENAME)
+    disputes = _read_review_yaml(_review_phase_dir(root) / DISPUTES_FILENAME)
     classes = _review_cases(root, cards, disputes, resolved=True)
     decisions = _review_owner(root, cards, classes, owner, approved=True, registry=registry)
     return cards, classes, decisions
@@ -2279,7 +2299,7 @@ def _review_additions(
     decisions: Mapping[str, dict],
 ) -> tuple[dict[ProhibitionIdentity, dict], dict[ProhibitionIdentity, str]]:
     """Сверить точную разность и применимость первого ответа к новым ключам."""
-    path = root / REVIEW_PHASE_DIR / ADDITIONS_FILENAME
+    path = _review_phase_dir(root) / ADDITIONS_FILENAME
     document = _read_review_yaml(path)
     if document.keys() != {"owner_version", "reviewed_on", "rows", "groups"}:
         raise CensusError(f"{path.name}: нужны поля owner_version, reviewed_on, rows и groups")
@@ -2460,7 +2480,7 @@ def _review_preview_with_cards(
     registry = _registry_rows(document)
     if problems := _agreement_problems(records, document, registry):
         raise CensusError("расхождение переписи с реестром:\n" + "\n".join(problems))
-    owner = _read_review_yaml(root / REVIEW_PHASE_DIR / OWNER_FILENAME)
+    owner = _read_review_yaml(_review_phase_dir(root) / OWNER_FILENAME)
     original, original_classes, decisions = _review_approved(root, records, registry, owner)
     additions, new_classes = _review_additions(root, records, registry, owner, original, decisions)
     cards = original | additions
@@ -2860,7 +2880,7 @@ def _seed_review_candidate(
 
 
 def _review_inputs(root: Path) -> dict[Path, bytes]:
-    phase = root / REVIEW_PHASE_DIR
+    phase = _review_phase_dir(root)
     paths = [
         root / REGISTRY_RELATIVE_PATH,
         *(phase / f"23-BATCH-{batch}.yaml" for batch in REVIEW_BATCH_IDS),
@@ -2995,7 +3015,7 @@ def _review_gaps(
     registry: Mapping[ProhibitionIdentity, dict], cards: Mapping[ProhibitionIdentity, dict],
 ) -> dict[str, int]:
     """Сверить множество находок и доказательства с применённым разбором."""
-    phase_dir = root / REVIEW_PHASE_DIR
+    phase_dir = _review_phase_dir(root)
     report_path = phase_dir / GAPS_FILENAME
     expected = {
         str(identity): (identity, row) for identity, row in registry.items()
@@ -3082,7 +3102,7 @@ def _review_handoff(path: Path) -> bytes:
 
 
 def _review_final(root: Path, counts: Mapping[str, int]) -> None:
-    phase_dir = root / REVIEW_PHASE_DIR
+    phase_dir = _review_phase_dir(root)
     verification = phase_dir / VERIFICATION_FILENAME
     try:
         body = _markdown_body(_review_file(verification))
@@ -3151,7 +3171,7 @@ def _review(root: Path, batch_id: str, *, require_evidence: bool = False) -> int
     registry = _registry_rows(document)
     if problems := _agreement_problems(records, document, registry):
         raise CensusError("расхождение переписи с реестром:\n" + "\n".join(problems))
-    owner_path = root / REVIEW_PHASE_DIR / OWNER_FILENAME
+    owner_path = _review_phase_dir(root) / OWNER_FILENAME
     owner = _read_review_yaml(owner_path) if owner_path.is_file() else None
     if batch_id == "additions":
         if owner is None:
@@ -3171,7 +3191,7 @@ def _review(root: Path, batch_id: str, *, require_evidence: bool = False) -> int
         if batch_id == "all":
             classes = {identity: card["class"] for identity, card in cards.items() if "class" in card}
         else:
-            disputes = _read_review_yaml(root / REVIEW_PHASE_DIR / DISPUTES_FILENAME)
+            disputes = _read_review_yaml(_review_phase_dir(root) / DISPUTES_FILENAME)
             classes = _review_cases(root, cards, disputes, resolved=batch_id != "cases")
         if batch_id in {"offer", "approved"}:
             if owner is None:

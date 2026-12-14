@@ -48,7 +48,7 @@ key-decisions:
 patterns-established:
   - "Origin check placement for schedules: statement right after the `if not user:` block, before any read (canon ORIGIN_CHECK_BOUNDARY, now machine-enforced)"
 
-requirements-completed: []  # ORIG-02 deliberately stays Pending until the phase verification passes (orchestrator rule)
+requirements-completed: [ORIG-02]  # Подтверждено повторной верификацией фазы 21.
 
 coverage:
   - id: D1

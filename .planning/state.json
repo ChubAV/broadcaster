@@ -22,7 +22,7 @@
   "next": {
     "command": "$gsd-new-milestone",
     "label": "Start a new milestone",
-    "reason": "All phases complete — start a new milestone"
+    "reason": "Веха v2.3 заархивирована. Следующая веха начинается с определения требований."
   },
-  "updated_at": "2026-12-13T23:05:22.834Z"
+  "updated_at": "2026-12-14T04:24:00.253Z"
 }

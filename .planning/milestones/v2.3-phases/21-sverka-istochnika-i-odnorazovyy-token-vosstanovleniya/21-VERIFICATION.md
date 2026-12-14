@@ -1,48 +1,49 @@
 ---
 phase: 21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya
-verified: 2026-11-24T23:30:00Z
+verified: 2026-12-14T04:15:09Z
 status: passed
 score: 5/5 must-haves verified
-covered_files:
-  - ".planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-01-PLAN.md"
-  - ".planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-01-SUMMARY.md"
-  - ".planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-02-PLAN.md"
-  - ".planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-02-SUMMARY.md"
-  - ".planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-03-PLAN.md"
-  - ".planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-03-SUMMARY.md"
-  - ".planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-04-PLAN.md"
-  - ".planning/phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-04-SUMMARY.md"
-  - "app/pages/auth.py"
-  - "app/pages/common.py"
-  - "app/pages/schedules.py"
-  - "app/services/auth_service.py"
-  - "tests/test_pages/test_auth_transport.py"
-  - "tests/test_pages/test_htmx_gates.py"
-  - "tests/test_pages/test_htmx_post_pairs.py"
-  - "tests/test_pages/test_origin_guard_auth_behaviour.py"
-  - "tests/test_pages/test_origin_guard_on_destructive_routes.py"
-  - "tests/test_pages/test_origin_guard_on_form_routes.py"
-  - "tests/test_pages/test_origin_guard_schedule_behaviour.py"
-  - "tests/test_pages/test_reset_token_single_use.py"
-  - "tests/test_services/test_auth_service.py"
-covered_digest: "v4:sha256:c1c91f908e88b179de2ee75a8ef762b1a1d474de7f9577569cc60167ad8d67d1"
+covered_files: [
+  ".planning/milestones/v2.3-phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-01-PLAN.md",
+  ".planning/milestones/v2.3-phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-01-SUMMARY.md",
+  ".planning/milestones/v2.3-phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-02-PLAN.md",
+  ".planning/milestones/v2.3-phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-02-SUMMARY.md",
+  ".planning/milestones/v2.3-phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-03-PLAN.md",
+  ".planning/milestones/v2.3-phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-03-SUMMARY.md",
+  ".planning/milestones/v2.3-phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-04-PLAN.md",
+  ".planning/milestones/v2.3-phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-04-SUMMARY.md",
+  ".planning/milestones/v2.3-phases/21-sverka-istochnika-i-odnorazovyy-token-vosstanovleniya/21-UAT.md",
+  "app/pages/auth.py",
+  "app/pages/common.py",
+  "app/pages/schedules.py",
+  "app/services/auth_service.py",
+  "tests/test_pages/test_auth_transport.py",
+  "tests/test_pages/test_htmx_gates.py",
+  "tests/test_pages/test_htmx_post_pairs.py",
+  "tests/test_pages/test_origin_guard_auth_behaviour.py",
+  "tests/test_pages/test_origin_guard_on_destructive_routes.py",
+  "tests/test_pages/test_origin_guard_on_form_routes.py",
+  "tests/test_pages/test_origin_guard_schedule_behaviour.py",
+  "tests/test_pages/test_reset_token_single_use.py",
+  "tests/test_services/test_auth_service.py"
+]
+covered_digest: "v4:sha256:85f980f53906dc4f7f81694c2e73b4f6fb067bb93c9aa11bf0c4f97a0ffeffa9"
 behavior_unverified: 0
 overrides_applied: 0
-human_verification:
-  - test: "Два одновременных повтора одного подтверждённого токена на живом PostgreSQL"
-    expected: "Пароль меняет ровно один запрос; второй получает «Ссылка устарела. Начните сброс пароля заново.» и хеш после него равен хешу после первого"
-    why_human: "Блокировка строки `with_for_update()` на SQLite не рисуется, поэтому гонку в тестах не показать; присутствие блокировки закреплено правилом по дереву (`test_the_reset_reads_the_user_under_a_row_lock`), а исход — только на живой БД"
-  - test: "Вход, регистрация и восстановление пароля из настоящего браузера с JavaScript и без него за боевым прокси"
-    expected: "Со своей страницы все девять изменяющих POST проходят как прежде; форма с чужого сайта получает голый 403 и ничего не меняет; расписание создаётся, правится и переключается своей формой"
-    why_human: "Тесты подставляют заголовки `Origin` / `Sec-Fetch-Site` руками; реальный набор заголовков браузера и передача `Host $host` боевым nginx проверяются только на живом стенде (ничего не запускать против боевой среды без владельца)"
+requirements:
+  ORIG-01: verified
+  ORIG-02: verified
+  RESET-01: verified
+  RESET-02: verified
 ---
 
 # Фаза 21: Верификационный отчёт (сверка источника и одноразовый токен восстановления)
 
 **Цель фазы:** запрос с чужого сайта не может от имени пользователя ни войти, ни зарегистрироваться, ни сменить пароль, ни создать, изменить или переключить расписание, а подтверждённый токен восстановления срабатывает ровно один раз — долг безопасности v2.1 (CR-01, CR-02 Фазы 14; WR-06 Фазы 10) закрыт.
-**Проверено:** 2026-11-24
-**Статус:** human_needed (автоматические проверки пройдены; два пункта требуют живой среды)
-**Повторная верификация:** нет, первичная
+**Проверено повторно:** 2026-12-14 на коммите `fbf271c2`
+**Статус:** `passed`. Подтверждены 5 критериев дорожной карты и оба пункта приёмки.
+
+Отчёт устарел после изменения `tests/test_pages/test_htmx_post_pairs.py` в фазе 22. Дифф добавляет заглушки адреса воркера в тесты синхронизации групп. Проверки авторизации, восстановления и расписаний сохранены. При повторном запуске все 375 тестов девяти модулей прошли. GSD подтвердил 17 из 17 артефактов и 10 из 10 объявленных связей четырёх планов. Исходная проверка от 2026-11-24 приведена ниже.
 
 ## Достижение цели
 
@@ -92,10 +93,10 @@ human_verification:
 |------------|------|----------|--------|----------------|
 | ORIG-01 | 21-03, 21-04 | девять изменяющих POST авторизации + правило по дереву | ✓ SATISFIED | истины 1 и 2 |
 | ORIG-02 | 21-02 | три POST расписаний | ✓ SATISFIED | истина 3 |
-| RESET-01 | 21-01 | токен срабатывает один раз | ✓ SATISFIED (кроме живой гонки, см. человеческую проверку) | истина 4 |
+| RESET-01 | 21-01 | токен срабатывает один раз | ✓ SATISFIED (гонка подтверждена в UAT) | истина 4 |
 | RESET-02 | 21-01 | короткий пароль не продлевает окно; правило Ф14 переписано | ✓ SATISFIED | истина 5 |
 
-Сироты: нет, все четыре ID из REQUIREMENTS.md заявлены планами. Статус `Pending` в REQUIREMENTS.md ожидаем (проект переводит в `Complete` только после этой верификации) и не является пробелом.
+Все четыре требования отмечены `Complete`. ORIG-02 отражено в 21-02-SUMMARY, ORIG-01 в 21-04-SUMMARY, RESET-01 и RESET-02 в 21-01-SUMMARY.
 
 ### Антипаттерны
 
@@ -112,16 +113,15 @@ human_verification:
 
 Запрос без обоих заголовков `Origin` / `Sec-Fetch-Site` пропускается (контракт критерия 1 требует именно этого, граница выписана в докстринге `is_same_origin`). Это не пробел фазы.
 
-### Нужна проверка человеком
+### Приёмка
 
-1. **Гонка двух повторов токена на живом PostgreSQL.** Тест: два одновременных POST на `/forgot-password/reset` с одним подтверждённым токеном. Ожидается: пароль меняет один запрос, второй получает «Ссылка устарела…». Почему не автоматически: `FOR UPDATE` на SQLite не рисуется.
-2. **Браузер с JS и без JS за боевым прокси.** Тест: вход, регистрация (4 шага), восстановление пароля (4 шага), создание/правка/переключение расписания своей формой; затем форма с постороннего сайта. Ожидается: своё проходит, чужое — голый 403 без изменений. Почему не автоматически: заголовки подставлены руками, реальные — только в браузере и через боевой nginx.
+Оба пункта закрыты владельцем 2026-11-25. [Отчёт приёмки](21-UAT.md)
+
+1. На локальном PostgreSQL 16.16 в 20 из 20 раундов с двумя запросами пароль изменился ровно один раз. В 10 из 10 раундов с пятью запросами победил один запрос.
+2. Владелец проверил формы в Chrome и подтвердил пустой 403 для формы с чужого сайта.
 
 ### Итог по пробелам
 
-Пробелов, блокирующих цель, нет: все пять критериев ROADMAP подтверждены кодом, поведенческими тестами и собственной пробой на падение. Статус `human_needed` — из-за двух проверок, которые по природе требуют живой среды.
+Все пять критериев выполнены. Четыре требования подтверждены автоматическими проверками и результатами приёмки.
 
----
-
-_Проверено: 2026-11-24_
-_Проверяющий: Claude (gsd-verifier)_
+_Исходный отчёт: 2026-11-24, Claude (gsd-verifier)._

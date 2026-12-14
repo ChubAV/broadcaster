@@ -5705,3 +5705,11 @@ def test_cens_gap_report(cens_review_union, tmp_path, capsys):
     check("final", todo_name)
     pending.unlink()
     check("final")
+
+    archive = tmp_path / tool.V23_ARCHIVED_PHASES_DIR
+    archive.mkdir(parents=True)
+    (tmp_path / tool.LIVE_PHASES_DIR / "21-example").rename(archive / "21-example")
+    archived_review = phase_dir.rename(archive / phase_dir.name)
+    archived_report = archived_review / report.name
+    archived_report.write_text(complete.replace("../../milestones/", "../../"), encoding="utf-8")
+    check("final")
