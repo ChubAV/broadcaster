@@ -143,22 +143,16 @@ REVEALED_SITES = (
 # объявленных 2), а не получено вычитанием единицы.
 REVEALED_PLACES = 11
 
-# --- Механизм 2: поллинг, hx-trigger="every Ns", БЕЗУСЛОВНЫЙ (8 мест) --------
-#
-# Шесть шаблонов, восемь мест: два экрана подключения несут по два места каждый
-# (ветки состояния), и обход обязан увидеть оба.
+# --- Механизм 2: безусловный поллинг, hx-trigger="every Ns" -------------------
 POLL_SITES = (
-    # План 11-18: оба места экрана MAX переехали дословно со страницы
-    # accounts/connect_max.html во включаемый шаг мастера — число не двинулось.
     HxGetSite("accounts/connect_wa.html", 2),
-    HxGetSite("accounts/includes/max_connect_step.html", 2),
     HxGetSite("accounts/list.html", 1),
     HxGetSite("accounts/partial_cards.html", 1),
     HxGetSite("admin/workers.html", 1),
     HxGetSite("dashboard.html", 1),
 )
 
-POLL_PLACES = 8
+POLL_PLACES = 6
 
 # --- Механизм 3: атрибуты СОБРАНЫ Jinja-условием (2 места) -------------------
 #
@@ -170,6 +164,7 @@ POLL_PLACES = 8
 # проходил — он показал ту же страницу без атрибутов.
 CONDITIONAL_SITES = (
     HxGetSite("account_groups/partials/sync_result.html", 1),
+    HxGetSite("accounts/partials/connect_status.html", 1),
     HxGetSite("accounts/partials/sync_status_card.html", 1),
 )
 
@@ -204,7 +199,7 @@ CONDITIONAL_SITES = (
 # унаследованного набора свойств качества. Слепая зона «атрибут, собранный
 # условием Jinja» сократилась на рычаге всех 18 мест подтверждения — но в
 # ЗАПИСИ, а не в этой константе.
-CONDITIONAL_PLACES = 2
+CONDITIONAL_PLACES = 3
 
 # ЛЕТОПИСЬ ЧИСЛА: 22 → 22, Фаза 9, план 09-05 — пересчитано ОБХОДОМ после
 # переезда сентинела в единый источник. Минус два места (две копии разметки),
@@ -214,7 +209,7 @@ CONDITIONAL_PLACES = 2
 # вызывающим (ответом удаления, чинившим курсор). Число перемерено прогоном
 # `test_hx_get_tag_count_matches_attribute_count`: вхождений атрибута 21,
 # тегов 21.
-HX_GET_PLACES = 21
+HX_GET_PLACES = 20
 
 # ЛОВУШКА СЧЁТА — ЗАКРЫТА ПОСТРОЕНИЕМ, А НЕ ОТСЛЕЖИВАЕТСЯ ЧИСЛОМ.
 #
@@ -865,7 +860,7 @@ def _unclassified_poll_fragments(
 # ОТРИСОВАННЫМИ ОТВЕТАМИ — реестром `POLLING_CASES` и правилом
 # `test_polling_stops_by_a_response_without_trigger` в
 # `tests/test_routes/test_tg_user_auth.py`, а не этим гейтом.
-POLLING_FRAGMENTS = 10
+POLLING_FRAGMENTS = 9
 
 # БЕССРОЧНЫЕ ОПРОСЫ: обновление экрана, которое не завершается ПО СВОЕЙ ПРИРОДЕ.
 # Обоснование выписано на КАЖДУЮ запись, а не на множество: множество с одним
@@ -873,19 +868,8 @@ POLLING_FRAGMENTS = 10
 # становится местом, куда кладут всё, о чём не подумали (форма — с
 # tests/test_pages/test_impersonation_gate.py).
 PERMANENT_POLLS: dict[str, str] = {
-    "accounts/includes/max_connect_step.html#0": (
-        "экран подключения MAX, ветка ожидания: состояние подключения "
-        "опрашивается, пока человек держит экран открытым. Завершения у ветки "
-        "нет — человек уходит со страницы, а не дожидается признака"
-    ),
-    "accounts/includes/max_connect_step.html#1": (
-        "экран подключения MAX, ВТОРАЯ ветка состояния. Тег совпадает с "
-        "предыдущим посимвольно и остаётся отдельной записью: потеря одной из "
-        "двух веток оставила бы экран зелёным, опрашивая состояние только в "
-        "одной из них"
-    ),
     "accounts/connect_wa.html#0": (
-        "экран подключения WhatsApp, ветка ожидания: тот же довод, что и у MAX"
+        "экран подключения WhatsApp, ветка ожидания: опрос продолжается, пока открыт экран"
     ),
     "accounts/connect_wa.html#1": (
         "экран подключения WhatsApp, ВТОРАЯ ветка состояния — отдельная запись "
@@ -914,6 +898,9 @@ PERMANENT_POLLS: dict[str, str] = {
 # и прекращение это ДОКАЗАНО положением признака внутри условия того же тега —
 # см. `test_every_terminating_poll_declares_its_stop`.
 TERMINATING_POLLS: dict[str, str] = {
+    "accounts/partials/connect_status.html#0": (
+        "форма 2FA MAX заменяет узел опроса элементом без триггера"
+    ),
     "account_groups/partials/sync_result.html#0": (
         "синхронизация групп учётной записи: признак опроса стоит внутри "
         "условия состояния «идёт синхронизация». Ответ со статусом «готово» "

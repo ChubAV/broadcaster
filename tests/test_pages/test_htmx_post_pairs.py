@@ -70,6 +70,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.main import create_app
 from app.models.ad import Ad
 from app.models.email_verification import EmailVerificationCode
+from app.models.messenger_account import MessengerAccount
 from app.models.payment import Payment
 from app.models.schedule import Schedule
 from app.models.subscription import Subscription
@@ -961,6 +962,7 @@ async def _arrange_sync_groups_missing(client, db, settings, identity) -> _Arran
 # =============================================================================
 
 ACCOUNTS_CONNECT_MAX_START = "app/pages/accounts.py::accounts_connect_max_start"
+ACCOUNTS_CONNECT_MAX_PASSWORD = "app/pages/accounts.py::accounts_connect_max_password"
 
 
 def _max_start_bridge():
@@ -992,6 +994,19 @@ async def _arrange_max_start_without_session(
     return _Arranged(
         url="/accounts/connect/max/start",
         data={"phone": "+79990001122"},
+        context=_max_start_bridge,
+    )
+
+
+async def _arrange_max_password(client, db, settings, identity) -> _Arranged:
+    user = await _current_user(db, identity, settings)
+    db.add(MessengerAccount(
+        user_id=user.id, type="max", credentials="+79990001122", status="connecting",
+    ))
+    await db.commit()
+    return _Arranged(
+        url="/accounts/connect/max/password",
+        data={"challenge": "pair-challenge", "password": "synthetic-password"},
         context=_max_start_bridge,
     )
 
@@ -2016,6 +2031,15 @@ POST_PAIR_CASES: tuple[_PairCase, ...] = (
         landing="/login",
         transport=LOCATION,
     ),
+    _PairCase(
+        key=ACCOUNTS_CONNECT_MAX_PASSWORD,
+        name="пароль 2FA MAX — возобновление опроса",
+        identity="user",
+        arrange=_arrange_max_password,
+        landing="/accounts",
+        transport=FRAGMENT,
+        fragment_mark='id="max-status"',
+    ),
     # Фаза 12, план 12-01. Загрузка вложения объявления: экран редактора
     # ОСТАЁТСЯ, подменяется содержимое полосы, и ответ фрагментом приезжает на
     # ВСЕ исходы работы (D-04). Метка — узел содержимого полосы: без него
@@ -2570,7 +2594,7 @@ POST_PAIR_CASES: tuple[_PairCase, ...] = (
 #   давал 422 и в реестр не входил; шаги отправки кода больше не различают
 #   адреса. Посев заводит пользователя на СВОЙ адрес каждой половины.
 #   ПОСТАВЛЕНО ПРОГОНОМ: `случаев пар в реестре 81, объявлено 80`.
-POST_PAIR_CASES_DECLARED = 81
+POST_PAIR_CASES_DECLARED = 82
 
 
 def _case_id(case: _PairCase) -> str:

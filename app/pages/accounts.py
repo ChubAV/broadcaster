@@ -63,10 +63,12 @@ from app.services.phone import PhoneError, normalize_manual
 _CONNECT_STATUS = "accounts/partials/connect_status.html"
 
 
-def _connect_status(macro: str, *args) -> HTMLResponse:
+def _connect_status(
+    macro: str, *args, status_code: int = 200, headers: dict[str, str] | None = None,
+) -> HTMLResponse:
     """Рендерит макрос ответа опроса подключения через окружение Jinja2."""
     module = templates.env.get_template(_CONNECT_STATUS).module
-    return HTMLResponse(str(getattr(module, macro)(*args)))
+    return HTMLResponse(str(getattr(module, macro)(*args)), status_code=status_code, headers=headers)
 
 router = APIRouter(tags=["pages"])
 logger = structlog.get_logger(__name__)
@@ -958,14 +960,7 @@ async def accounts_connect_max_start(
         return await respond_field_error(request, page=_page, fragment=_fragment)
 
     # Reuse existing "connecting" MAX account or create a new one
-    result = await db.execute(
-        select(MessengerAccount).where(
-            MessengerAccount.user_id == user.id,
-            MessengerAccount.type == "max",
-            MessengerAccount.status == "connecting",
-        )
-    )
-    account = result.scalars().first()
+    account = await _connecting_max_account(db, user.id)
     if account:
         account.credentials = phone
         await db.commit()
@@ -1007,6 +1002,16 @@ async def accounts_connect_max_start(
     return await respond(request, redirect="/accounts", fragment=_step)
 
 
+async def _connecting_max_account(db: AsyncSession, user_id: int) -> MessengerAccount | None:
+    return await db.scalar(
+        select(MessengerAccount).where(
+            MessengerAccount.user_id == user_id,
+            MessengerAccount.type == "max",
+            MessengerAccount.status == "connecting",
+        ).order_by(MessengerAccount.id).limit(1)
+    )
+
+
 @router.get("/accounts/connect/max/status", response_class=HTMLResponse)
 async def accounts_connect_max_status(
     request: Request,
@@ -1018,15 +1023,7 @@ async def accounts_connect_max_status(
     if not user:
         return _connect_status("notice", "Не авторизован")
 
-    # Find the pending/connecting MAX account for this user
-    result = await db.execute(
-        select(MessengerAccount).where(
-            MessengerAccount.user_id == user.id,
-            MessengerAccount.type == "max",
-            MessengerAccount.status == "connecting",
-        )
-    )
-    account = result.scalar_one_or_none()
+    account = await _connecting_max_account(db, user.id)
     if not account:
         return _connect_status("notice", "Нет активной сессии подключения")
 
@@ -1057,13 +1054,26 @@ async def accounts_connect_max_status(
 
             return _connect_status("connected", "MAX")
 
-        # Not connected — get fresh QR
         qr_data = await messenger.get_qr()
+        status = qr_data.get("status")
+        challenge = qr_data.get("challenge")
+        if status in {"password_required", "password_rejected"} and isinstance(challenge, str):
+            error = "MAX не принял пароль. Попробуйте ещё раз." if status == "password_rejected" else None
+            # Stop the poll and replace its node so it can't overwrite password input.
+            return _connect_status(
+                "max_password", challenge, error, status_code=286,
+                headers={"HX-Reswap": "outerHTML", "Cache-Control": "no-store"},
+            )
+        if status == "password_verifying":
+            return _connect_status("notice", "Проверяем пароль MAX…", "warning")
+        if status in {"failed", "not_found"}:
+            return _connect_status("max_retry", status_code=286)
+
         qr_link = qr_data.get("qr")
 
         if qr_link:
             qr_img = _generate_qr_base64(qr_link)
-            return _connect_status("qr", qr_img, "MAX")
+            return _connect_status("qr", qr_img, "MAX", "Отсканируйте QR-код в приложении MAX")
 
         return _connect_status("notice", "Ожидание...", "warning")
 
@@ -1071,6 +1081,49 @@ async def accounts_connect_max_status(
         import structlog
         structlog.get_logger().error("max_connect_status_error", error=str(e), exc_info=True)
         return _connect_status("notice", "Ошибка соединения с MAX")
+
+
+@router.post("/accounts/connect/max/password", response_class=HTMLResponse)
+async def accounts_connect_max_password(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    user = await get_user_from_cookie(request, db, settings)
+    if not user:
+        return await respond(request, redirect="/login")
+    if not is_same_origin(request):
+        return Response(status_code=403)
+
+    account = await _connecting_max_account(db, user.id)
+    if account is None:
+        return await respond(request, redirect="/accounts")
+
+    form = await request.form()
+    challenge = form.get("challenge")
+    password = form.get("password")
+    if not isinstance(challenge, str) or not isinstance(password, str) or not 1 <= len(password) <= 1024:
+        async def invalid_password() -> HTMLResponse:
+            return _connect_status(
+                "max_password", challenge if isinstance(challenge, str) else "",
+                "Введите пароль двухфакторной защиты MAX.", headers={"Cache-Control": "no-store"},
+            )
+
+        return await respond(request, redirect="/accounts", fragment=invalid_password)
+
+    try:
+        endpoint = await worker_control.ensure_worker(worker_control.CHANNEL_MAX, account.id)
+        messenger = MaxMessenger(session_id=str(account.id), bridge_url=endpoint)
+        accepted = await messenger.submit_password(challenge, password)
+    except Exception as exc:
+        logger.warning("max_connect_password_error", error_type=type(exc).__name__)
+        accepted = False
+
+    async def poll() -> HTMLResponse:
+        message = "Проверяем пароль MAX…" if accepted else "Обновляем статус подключения MAX…"
+        return _connect_status("max_poll", message, headers={"Cache-Control": "no-store"})
+
+    return await respond(request, redirect="/accounts", fragment=poll)
 
 
 @router.get("/accounts/{account_id}/sync-status", response_class=HTMLResponse)

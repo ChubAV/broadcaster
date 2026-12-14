@@ -84,6 +84,51 @@ async def _max_accounts(db: AsyncSession) -> list[MessengerAccount]:
 
 
 @pytest.mark.asyncio
+async def test_max_password_step_replaces_qr_and_resumes_status_polling(authed_client):
+    status_url = "/accounts/connect/max/status"
+    password_url = "/accounts/connect/max/password"
+    with max_bridge():
+        await authed_client.post(START_URL, data={"phone": "+79990001122"}, headers=HTMX_HEADERS)
+
+    with worker_up("http://max-worker.test:3000"), patch("app.pages.accounts.MaxMessenger") as messenger:
+        bridge = messenger.return_value
+        bridge.check_connection = AsyncMock(return_value=False)
+        bridge.get_qr = AsyncMock(return_value={"status": "password_required", "challenge": "first"})
+        bridge.submit_password = AsyncMock(return_value=True)
+
+        step = await authed_client.get(status_url, headers=HTMX_HEADERS)
+        assert step.status_code == 286
+        assert step.headers["HX-Reswap"] == "outerHTML"
+        assert step.headers["cache-control"] == "no-store"
+        assert 'id="max-status"' in step.text and 'hx-get=' not in step.text
+        assert 'type="password"' in step.text and 'value="first"' in step.text
+        assert f'hx-post="{password_url}"' in step.text
+
+        form = {"challenge": "first", "password": "synthetic-test-password"}
+        rejected = await authed_client.post(
+            password_url, data=form, headers={**HTMX_HEADERS, "Sec-Fetch-Site": "cross-site"},
+        )
+        assert rejected.status_code == 403
+        bridge.submit_password.assert_not_awaited()
+
+        checking = await authed_client.post(password_url, data=form, headers=HTMX_HEADERS)
+        assert checking.status_code == 200
+        assert f'hx-get="{status_url}"' in checking.text
+        assert form["password"] not in checking.text
+        bridge.submit_password.assert_awaited_once_with("first", form["password"])
+
+        bridge.get_qr.return_value = {"status": "password_rejected", "challenge": "second"}
+        retry = await authed_client.get(status_url, headers=HTMX_HEADERS)
+        assert retry.status_code == 286
+        assert "MAX не принял пароль" in retry.text and 'value="second"' in retry.text
+
+        bridge.get_qr.return_value = {"status": "failed", "qr": None}
+        expired = await authed_client.get(status_url, headers=HTMX_HEADERS)
+        assert expired.status_code == 286
+        assert "Начать заново" in expired.text
+
+
+@pytest.mark.asyncio
 async def test_max_start_over_htmx_returns_the_step_container(
     authed_client: AsyncClient,
 ):

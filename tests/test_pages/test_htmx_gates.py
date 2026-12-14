@@ -228,7 +228,7 @@ HX_HEADER_PREFIX = "HX-"
 # записано: успех с JS — фрагмент, без JS — переход, ключ внесён в
 # `FRAGMENT_RESPONSE_HANDLERS` ниже. ⚠️ ЧИСЛО ПОСТАВЛЕНО ПРОГОНОМ ПОКРАСНЕВШЕГО
 # ПРАВИЛА, дословно: `замер границ обошёл 38 POST-обработчиков, а объявлено 37`.
-POST_HANDLERS = 38
+POST_HANDLERS = 39
 
 # Денежное объявление, ради которого обход не смотрит на имя роутера.
 MONEY_HANDLER_KEY = "app/pages/billing.py::subscribe_to_plan"
@@ -298,7 +298,7 @@ HX_HEADER_READS = 1
 #   `app/pages/htmx.py:441 (redirect_internal, HX-Redirect)` / `assert 6 == 5`.
 #   Тем же прогоном `test_every_header_write_has_a_safe_right_operand` назвал
 #   место `app/pages/htmx.py:441 (redirect_internal, HX-Redirect)`.
-HX_HEADER_WRITES = 6
+HX_HEADER_WRITES = 7
 
 
 # =============================================================================
@@ -2065,6 +2065,7 @@ FRAGMENT_RESPONSE_HANDLERS: frozenset[str] = frozenset(
         # такой выход вехи после профиля). Признак снова берётся разбором
         # вызова.
         "app/pages/accounts.py::accounts_connect_max_start",
+        "app/pages/accounts.py::accounts_connect_max_password",
         # Фаза 13, план 13-01. Старт QR-входа мастера Telegram: экран мастера
         # ОСТАЁТСЯ, подменяется СОДЕРЖИМОЕ постоянного якоря шага
         # (`#tg-connect-step`) — шагом ожидания с QR и формой-опросчиком либо
@@ -2353,7 +2354,7 @@ FRAGMENT_RESPONSE_HANDLERS: frozenset[str] = frozenset(
 #   ⚠️ ЧИСЛО ПОСТАВЛЕНО ПРОГОНОМ ПОКРАСНЕВШЕГО ПРАВИЛА. Вывод
 #   `test_the_number_of_fragment_response_handlers_is_the_declared_one`, дословно:
 #   `обработчиков, отдающих фрагмент, найдено 26, объявлено 25`.
-FRAGMENT_RESPONSE_HANDLERS_DECLARED = 26
+FRAGMENT_RESPONSE_HANDLERS_DECLARED = 27
 
 
 def _hands_a_fragment(function: ast.AST) -> bool:
@@ -5209,6 +5210,17 @@ _OWN_RESPONSE_F21_AUTH_SCREEN = (
 
 OWN_RESPONSE_EXITS: tuple[_OwnResponseExit, ...] = (
     _OwnResponseExit(
+        entry="app/pages/accounts.py::accounts_connect_max_password",
+        kind="Response(status_code=403)",
+        reason=(
+            _OWN_RESPONSE_PRICE + ". " + _OWN_RESPONSE_ORIGIN_GUARD
+            + ". Форма пароля MAX доступна после входа. Межсайтовый запрос отклоняется "
+            "до чтения пароля и поиска сессии подключения."
+        ),
+        lifting_condition=LIFTING_CONDITION_OWN_RESPONSE,
+        decision_state="Формат отказа следует прецеденту D-08 Фазы 11",
+    ),
+    _OwnResponseExit(
         entry="app/pages/account_groups.py::account_groups_delete",
         kind="Response(status_code=403)",
         reason=(
@@ -5936,7 +5948,7 @@ OWN_RESPONSE_EXITS: tuple[_OwnResponseExit, ...] = (
 #   `test_the_number_of_own_response_exits_is_declared` сказал дословно:
 #   `собственных выходов переведённых обработчиков объявлено 27, а число говорит
 #   24`.
-OWN_RESPONSE_EXITS_DECLARED = 27
+OWN_RESPONSE_EXITS_DECLARED = 28
 
 
 def _own_response_completeness_complaints(
@@ -6352,6 +6364,10 @@ JINJA_COMMENT = re.compile(r"\{#.*?#\}", re.DOTALL)
 # маршрута (`ads_images_upload`). Записать сюда имя маршрута значило бы оставить
 # правило полноты красным при верном по существу решении.
 RETARGET_RESWAP_USES: dict[str, str] = {
+    "app/pages/accounts.py::accounts_connect_max_status": (
+        "После сканирования QR ответ с формой 2FA заменяет узел опроса MAX целиком. "
+        "Форма остаётся на экране до отправки пароля."
+    ),
     "app/pages/ads.py::_parts_refusal_fragment": (
         "Ответ ветви отказа РАЗБОРА составного запроса на загрузке вложений "
         "(Фаза 12, план 12-09, находка ревью WR-06). Разбор не состоялся: ни "
@@ -6391,7 +6407,7 @@ RETARGET_RESWAP_USES: dict[str, str] = {
 # правило полноты остаётся вакуумно зелёным навсегда, и «применений нет»
 # неотличимо от «обход применений не находит». Основание не отпало с первой
 # записью: теперь число ловит ВТОРОЕ применение, заведённое молча.
-RETARGET_RESWAP_USES_DECLARED = 1
+RETARGET_RESWAP_USES_DECLARED = 2
 
 
 def _retarget_reswap_uses(sources: dict[str, str]) -> dict[str, str]:
@@ -7073,7 +7089,7 @@ TRANSITION_BRANCH_CALLS = frozenset({RESPONSE_CALL, "redirect_internal", "redire
 #   31 → 32, Фаза 18, план 18-02: +1 — `account_phone_save` (дуальный: фрагмент на
 #   успехе, переход на «нет сессии», «нет аккаунта» и `LookupError`). ПОСТАВЛЕНО
 #   ПРОГОНОМ покрасневшего правила.
-TRANSITION_BRANCH_HANDLERS_DECLARED = 32
+TRANSITION_BRANCH_HANDLERS_DECLARED = 33
 
 # ДУАЛЬНЫЕ обработчики: стоят в `FRAGMENT_RESPONSE_HANDLERS` и имеют переходную
 # ветку. Перечень снят замером и сверяется с обходом (`_dual_branch_handlers`).
@@ -7083,6 +7099,7 @@ DUAL_BRANCH_HANDLERS: frozenset[str] = frozenset(
         "app/pages/account_groups.py::account_groups_toggle",
         "app/pages/account_groups.py::account_phone_save",
         "app/pages/accounts.py::accounts_connect_max_start",
+        "app/pages/accounts.py::accounts_connect_max_password",
         "app/pages/accounts.py::accounts_connect_tg_user_qr_status",
         "app/pages/accounts.py::accounts_connect_tg_user_refresh_qr",
         "app/pages/accounts.py::accounts_connect_tg_user_start_qr",
@@ -7104,7 +7121,7 @@ DUAL_BRANCH_HANDLERS: frozenset[str] = frozenset(
 
 # ЛЕТОПИСЬ: 19, Фаза 15, план 15-11 — снято замером по признаку вызова.
 # 19 → 20, Фаза 18, план 18-02: +1 — `account_phone_save` (фрагмент и переход).
-DUAL_BRANCH_HANDLERS_DECLARED = 20
+DUAL_BRANCH_HANDLERS_DECLARED = 21
 
 # Четыре обработчика, чью дуальность обоснования перечня фрагментных называют
 # прямо. Они обязаны быть среди дуальных: без этого признак переходной ветки
@@ -7124,7 +7141,7 @@ DUAL_BRANCH_NAMED_BY_THE_FRAGMENT_RATIONALES: frozenset[str] = frozenset(
 # расписания) дуальны.
 # 20 → 21, Фаза 18, план 18-02: +1 место письма — форма ручной правки номера,
 # чей обработчик дуален.
-DUAL_BRANCH_PLACES_DECLARED = 21
+DUAL_BRANCH_PLACES_DECLARED = 22
 
 # Решение владельца по спорным формам (задача 3 плана 15-11). Пока владелец не
 # ответил, КАЖДАЯ дуальная форма помечена ожидающей, а реестр ниже несёт
@@ -7194,6 +7211,10 @@ PUSH_URL_DECISIONS: dict[str, tuple[str, str]] = {
     "app/pages/accounts.py::accounts_connect_max_start": (
         PUSH_URL_CASE_THREE,
         _DUAL + "шаг мастера MAX подменяется в якоре; «нет сессии» — переход на /login",
+    ),
+    "app/pages/accounts.py::accounts_connect_max_password": (
+        PUSH_URL_CASE_THREE,
+        _DUAL + "форма пароля MAX заменяется опросчиком, без сессии входа переход на /login",
     ),
     "app/pages/accounts.py::accounts_connect_tg_user_qr_status": (
         PUSH_URL_CASE_THREE,
@@ -7329,7 +7350,7 @@ PUSH_URL_DECISIONS: dict[str, tuple[str, str]] = {
 
 # ЛЕТОПИСЬ: 37, Фаза 15, план 15-11 — по строке на каждый POST-обработчик.
 # 37 → 38, Фаза 18, план 18-02: +1 строка — `account_phone_save`.
-PUSH_URL_DECISIONS_DECLARED = 38
+PUSH_URL_DECISIONS_DECLARED = 39
 
 # Имя заголовка третьего случая и атрибут первого.
 HX_PUSH_URL_HEADER = "HX-Push-Url"

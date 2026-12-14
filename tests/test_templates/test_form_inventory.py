@@ -173,15 +173,16 @@ from tests.test_templates.test_htmx_markup_gates import (
 # ПРОГОНОМ покрасневших правил, а не вычтены в уме; прежние строки летописи выше не
 # стёрты — они описывают дерево своих фаз.
 
-WRITE_FORM_PLACES = 50
-WRITE_FORM_FILES = 28
+# Форма пароля 2FA MAX добавляет один вызов form_wrapper в шаблоне статуса.
+WRITE_FORM_PLACES = 51
+WRITE_FORM_FILES = 29
 
-FORM_WRAPPER_CALLS = 30
+FORM_WRAPPER_CALLS = 31
 RAW_POST_WITHOUT_HX_POST = 18
 RAW_POST_WITH_HX_POST = 2
 
-ALL_FORM_PLACES = 52
-ALL_FORM_FILES = 30
+ALL_FORM_PLACES = 53
+ALL_FORM_FILES = 31
 
 # Провайдер: тело макроса, чьи вызовы и есть места. Ровно один.
 FORM_WRAPPER_PROVIDERS = 1

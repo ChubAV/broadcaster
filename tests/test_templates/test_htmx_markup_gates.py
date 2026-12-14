@@ -1486,6 +1486,7 @@ MACRO_DEFINITION_SITES_CALLERS: dict[str, HiddenCallers] = {
             # (D-12(в)).
             "accounts/list.html",
             "accounts/partial_cards.html",
+            "accounts/partials/connect_status.html",
             "accounts/partials/sync_status_card.html",
             # Фаза 11, план 11-12: форма тумблера блокировки в карточке
             # пользователя (цель подмены — постоянная обёртка `#user-actions`
@@ -1837,7 +1838,7 @@ MACRO_DEFINITION_SITES_CALLERS: dict[str, HiddenCallers] = {
 # (форма ручной правки номера аккаунта). ПОСТАВЛЕНО ПРОГОНОМ: после записи
 # кортежа число стало видно в отказе `за перечнем мест определения макросов
 # спрятано вызывающих 33, объявлено 32`.
-MACRO_DEFINITION_SITES_CALLERS_DECLARED = 33
+MACRO_DEFINITION_SITES_CALLERS_DECLARED = 34
 
 # ⚠️ ТО ЖЕ ДЛЯ ПЕРЕЧНЯ ПАРАМЕТРИЧЕСКИХ ЦЕЛЕЙ ПОДМЕНЫ. Записей там одна, и её
 # число объявлено; число ВЫЗЫВАЮЩИХ, за этой записью скрытых, до плана 09-07 не
@@ -2045,7 +2046,7 @@ MACRO_DEFINITION_SITES_CALLERS_DECLARED = 33
 # 16 → 17, Фаза 18, план 18-02: +1 — форма ручной правки номера передаёт `target=`
 # (контейнер `#acct-phone`) и входит в перечень параметрических целей одним файлом
 # `account_groups/includes/phone_form.html`.
-PARAMETRIC_SWAP_TARGETS_CALLERS_DECLARED = 17
+PARAMETRIC_SWAP_TARGETS_CALLERS_DECLARED = 18
 
 
 def _balanced_call_arguments(source: str, macro: str) -> list[str]:
@@ -2986,6 +2987,7 @@ PARAMETRIC_SWAP_TARGETS: dict[str, ParametricTarget] = {
             "account_groups/includes/phone_form.html",
             "accounts/includes/max_connect_step.html",
             "accounts/includes/tg_connect_step.html",
+            "accounts/partials/connect_status.html",
             "admin/includes/user_actions.html",
             "ads/form.html",
             "ads/includes/media_upload_form.html",
@@ -5232,7 +5234,7 @@ def _offenders_unreachable_blocking_target(
 # решение о нём принято: цель — постоянный контейнер, который остаётся на
 # странице. ПОСТАВЛЕНО ПРОГОНОМ: `блоков вызова макроса-обёртки разобрано 30,
 # объявлено 29`.
-UNREACHABLE_TARGET_CALL_BLOCKS_MEASURED = 30
+UNREACHABLE_TARGET_CALL_BLOCKS_MEASURED = 31
 
 # Опора подстановки, доказывающей зубы правила В ЕГО СОБСТВЕННОМ ТЕЛЕ. Выбрана
 # ЗА УНИКАЛЬНОСТЬ в строке группы аккаунта: `_tree_with` требует ровно одного
@@ -9023,10 +9025,12 @@ def test_blind_zone_every_site_falls_into_exactly_one_class() -> None:
     assert _blind_zone_class_offences(found) == {}, (
         f"места не ровно в одном классе: {_blind_zone_class_offences(found)}"
     )
-    assert set(_macro_conditional_hx_sites(sources)) == {f"{FORM_WRAPPER_DEFINITION}#0"}, (
-        f"внутри тел макросов условную сборку несёт не только `form_wrapper`: "
-        f"{sorted(_macro_conditional_hx_sites(sources))} — класса для этого места нет"
+    macro_sites = _macro_conditional_hx_sites(sources)
+    max_poll = "accounts/partials/connect_status.html#0"
+    assert set(macro_sites) == {f"{FORM_WRAPPER_DEFINITION}#0", max_poll}, (
+        f"места условной сборки в макросах разошлись с перечнем: {sorted(macro_sites)}"
     )
+    assert _blind_zone_classes(macro_sites[max_poll].tag) == {BLIND_ZONE_POLLING}
 
     key = "synthetic/unclassified.html"
     synthetic = {key: '<div id="u" {% if q %}hx-target="#u"{% endif %}></div>'}

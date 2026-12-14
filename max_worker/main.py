@@ -19,16 +19,17 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
+from uuid import uuid4
 
 import httpx
 import pymax
 import redis.asyncio as aioredis
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from pymax import ExtraConfig, Photo, WebClient
+from pymax import ExtraConfig, Photo, QrAuthFlow, WebClient
 from pymax.types.domain.enums import ChatType
 
 from max_worker.pymax_compat import apply_websocket_frame_size_compatibility
@@ -62,6 +63,7 @@ HEARTBEAT_TTL_SEC = HEARTBEAT_INTERVAL_SEC * 3
 CLIENT_CLOSE_TIMEOUT_SEC = 5
 SESSION_NAME = "session.db"
 MAX_WEBSOCKET_URL = "wss://api.oneme.ru/websocket"
+PASSWORD_TIMEOUT_SEC = 120
 
 # Retry delays for failed task sends (seconds)
 RETRY_DELAYS = [15, 60, 180]
@@ -93,6 +95,9 @@ _handler.setFormatter(_JsonFormatter())
 logging.root.handlers = [_handler]
 logging.root.setLevel(getattr(logging, LOG_LEVEL, logging.INFO))
 log = logging.getLogger("max_worker")
+# These loggers include raw WebSocket frames at DEBUG, including 2FA credentials.
+for _frame_logger in ("pymax.transport.websocket", "websockets.client"):
+    logging.getLogger(_frame_logger).setLevel(logging.INFO)
 
 if WEBSOCKET_FRAME_SIZE_COMPATIBILITY_APPLIED:
     log.info("pymax_websocket_frame_size_compatibility_applied")
@@ -189,6 +194,9 @@ class SessionState:
     def __init__(self):
         self.client: WebClient | None = None
         self.qr_code: str | None = None
+        self.password_challenge: str | None = None
+        self.password_future: asyncio.Future[str] | None = None
+        self.password_rejected = False
         self.is_connected: bool = False
         self.initializing: bool = False
         self.last_activity: float = time.time()
@@ -389,15 +397,31 @@ async def start_group_sync():
 
 # ---- 8. Create pymax client ----
 
-class WorkerQrProvider:
-    """Capture a QR link for the authenticated worker API without logging it."""
+class WorkerAuthProvider:
+    """Pass the QR link and password challenge between PyMax and Broadcaster."""
 
     def __init__(self, state: SessionState):
         self.state = state
 
     async def show_qr(self, qr_url: str) -> None:
+        self.state.password_challenge = None
         self.state.qr_code = qr_url
         log.info("qr_captured account_id=%s", ACCOUNT_ID)
+
+    async def get_password(self, hint: str | None = None) -> str:
+        state = self.state
+        state.qr_code = None
+        state.password_rejected = state.password_challenge is not None
+        state.password_challenge = uuid4().hex
+        pending = asyncio.get_running_loop().create_future()
+        state.password_future = pending
+        try:
+            async with asyncio.timeout(PASSWORD_TIMEOUT_SEC):
+                return await pending
+        except TimeoutError:
+            raise RuntimeError("MAX 2FA password entry expired") from None
+        finally:
+            state.password_future = None
 
 
 def _group_records(chats) -> dict[str, dict]:
@@ -454,11 +478,12 @@ async def create_client(phone: str = "") -> SessionState:
     config_kwargs = {"reconnect": True, "log_level": LOG_LEVEL, "url": MAX_WEBSOCKET_URL}
     if legacy_credentials:
         config_kwargs.update(token=legacy_credentials[0], device_id=legacy_credentials[1])
+    provider = WorkerAuthProvider(state)
     client = WebClient(
         session_name=SESSION_NAME,
         work_dir=work_dir,
         extra_config=ExtraConfig(**config_kwargs),
-        qr_provider=WorkerQrProvider(state),
+        auth_flow=QrAuthFlow(qr_provider=provider, password_provider=provider),
     )
     state.client = client
 
@@ -486,6 +511,7 @@ async def create_client(phone: str = "") -> SessionState:
         state.is_connected = True
         state.initializing = False
         state.qr_code = None
+        state.password_challenge = None
         state.last_activity = time.time()
         state.connected_at = time.time()
         state.error = None
@@ -510,10 +536,11 @@ async def _run_client(client: WebClient, state: SessionState):
     try:
         await client.start()
     except Exception as e:
-        log.error("client_start_error account_id=%s error=%s", ACCOUNT_ID, str(e))
+        error = type(e).__name__ if state.password_challenge is not None else str(e)
+        log.error("client_start_error account_id=%s error=%s", ACCOUNT_ID, error)
         state.is_connected = False
         state.initializing = False
-        state.error = str(e)
+        state.error = error
         state.ready_event.set()  # unblock waiters with error
 
 
@@ -531,6 +558,8 @@ async def destroy_session():
     global session
     if session and session.client:
         session.intentional_close = True
+        if session.password_future is not None:
+            session.password_future.cancel()
         try:
             await session.client.close()
         except Exception as e:
@@ -1045,9 +1074,45 @@ async def get_qr_code(session_id: str):
         return {"status": "not_found", "qr": None}
     if session.is_connected:
         return {"status": "connected", "qr": None}
+    if session.error is not None:
+        return {"status": "failed", "qr": None}
+    if session.password_challenge is not None:
+        pending = session.password_future
+        if pending is None or pending.done():
+            return {"status": "password_verifying", "qr": None}
+        return {
+            "status": "password_rejected" if session.password_rejected else "password_required",
+            "challenge": session.password_challenge,
+            "qr": None,
+        }
     if not session.qr_code:
         return {"status": "waiting", "qr": None}
     return {"status": "pending", "qr": session.qr_code}
+
+
+@app.post("/api/sessions/{session_id}/password", status_code=204)
+async def submit_password(session_id: str, request: Request):
+    if session_id != str(ACCOUNT_ID):
+        return Response(status_code=403)
+
+    try:
+        body = await request.json()
+    except ValueError:
+        return Response(status_code=400)
+    if not isinstance(body, dict):
+        return Response(status_code=400)
+    password = body.get("password")
+    challenge = body.get("challenge")
+    if not isinstance(password, str) or not 1 <= len(password) <= 1024:
+        return Response(status_code=400)
+
+    if session is None or challenge != session.password_challenge:
+        return Response(status_code=409)
+    pending = session.password_future
+    if pending is None or pending.done():
+        return Response(status_code=409)
+    pending.set_result(password)
+    return Response(status_code=204)
 
 
 @app.get("/api/sessions/{session_id}/groups")

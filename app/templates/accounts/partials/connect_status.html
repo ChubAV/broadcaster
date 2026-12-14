@@ -19,7 +19,10 @@
    Импорт: templates.env.get_template("accounts/partials/connect_status.html") #}
 
 {% from "components/alert.html" import alert %}
+{% from "components/button.html" import button, link_button %}
 {% from "components/empty_state.html" import empty_state %}
+{% from "components/field.html" import field %}
+{% from "components/form_wrapper.html" import form_wrapper %}
 
 {# Короткое сообщение о состоянии опроса: «Не авторизован», «Ожидание...» и
    прочие однострочные ответы. #}
@@ -36,9 +39,36 @@
 
 {# Ожидание сканирования QR-кода. src приходит от внешнего моста и выводится
    только через экранирование Jinja2. #}
-{% macro qr(src, label) -%}
+{% macro qr(src, label, instructions=None) -%}
+{% if instructions %}<p class="connect-step__text">{{ instructions }}</p>{% endif %}
 <div data-qr>
   <img src="{{ src }}" alt="{{ label }} QR-код">
   {{ alert('Ожидание сканирования...', 'warning') }}
 </div>
+{%- endmacro %}
+
+{% macro max_poll(message=None, polling=true) -%}
+<div id="max-status"{% if polling %} hx-get="/accounts/connect/max/status" hx-trigger="every 3s" hx-swap="innerHTML"{% endif %}>
+  {% if caller is defined %}{{ caller() }}{% endif %}
+  {% if message %}<p class="connect-step__text" role="status">{{ message }}</p>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro max_password(challenge, error) -%}
+{% call max_poll(polling=false) %}
+  <p class="connect-step__text">QR-код подтверждён. MAX запрашивает пароль двухфакторной защиты.</p>
+  {% call form_wrapper(action='/accounts/connect/max/password', target='#max-status', swap='outerHTML') %}
+    <input type="hidden" name="challenge" value="{{ challenge }}">
+    <div class="connect-step__form">
+      {{ field(name='password', label='Пароль 2FA MAX', type='password', required=true,
+               autocomplete='off', maxlength=1024, error=error) }}
+      {{ button('Подтвердить') }}
+    </div>
+  {% endcall %}
+{% endcall %}
+{%- endmacro %}
+
+{% macro max_retry() -%}
+{{ alert('Сессия подключения MAX завершилась. Запросите новый QR-код.') }}
+{{ link_button('Начать заново', '/accounts/connect/max') }}
 {%- endmacro %}

@@ -217,3 +217,15 @@ class MaxMessenger(BaseMessenger):
         except Exception as e:
             self.log.error("get_qr_error", error=str(e), exc_info=True)
             return {"status": "error", "qr": None}
+
+    async def submit_password(self, challenge: str, password: str) -> bool:
+        try:
+            response = await get_http_client().post(
+                self._url("password"),
+                json={"challenge": challenge, "password": password},
+                timeout=10,
+            )
+            return response.status_code == 204
+        except httpx.HTTPError as exc:
+            self.log.warning("submit_password_failed", error_type=type(exc).__name__)
+            return False

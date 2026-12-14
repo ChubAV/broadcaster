@@ -22,6 +22,7 @@
 {% from "components/alert.html" import alert %}
 {% from "components/field.html" import field %}
 {% from "components/form_wrapper.html" import form_wrapper %}
+{% from "accounts/partials/connect_status.html" import max_poll, qr %}
 
   {% if error %}{{ alert(error) }}{% endif %}
 
@@ -74,27 +75,15 @@
     {% endcall %}
   </div>
 
-  {% elif step == "qr" and qr_code %}
-  <div class="connect-step connect-step--center">
-    <p class="connect-step__text">Отсканируйте QR-код в приложении MAX</p>
-    {#- ЯКОРЬ ЗАМЕНЫ. Идентификатор max-status и запрос статуса подключения стоят
-        на ОДНОМ элементе: ответ заменяет его СОДЕРЖИМОЕ. Перенос идентификатора
-        на соседний или дочерний элемент рвёт обновление молча. Опрос объявлен в
-        этом файле дважды: здесь и в ветке ожидания QR-кода ниже. -#}
-    <div id="max-status" hx-get="/accounts/connect/max/status" hx-trigger="every 3s" hx-swap="innerHTML">
-      {#- QR-код показывается ровно здесь и ровно столько, сколько открыт экран
-          (T-06-02). -#}
-      <div class="connect-qr"><img src="{{ qr_code }}" alt="MAX QR-код"></div>
-      <p class="connect-step__text">Ожидание сканирования...</p>
-    </div>
-  </div>
-
   {% elif step == "qr" %}
   <div class="connect-step connect-step--center">
-    <p class="connect-step__text">Загрузка QR-кода...</p>
-    <div id="max-status" hx-get="/accounts/connect/max/status" hx-trigger="every 3s" hx-swap="innerHTML">
-      <p class="connect-step__text">Ожидание QR-кода...</p>
-    </div>
+    {% if qr_code %}
+      {% call max_poll() %}
+        {{ qr(qr_code, 'MAX', 'Отсканируйте QR-код в приложении MAX') }}
+      {% endcall %}
+    {% else %}
+      {{ max_poll('Загрузка QR-кода…') }}
+    {% endif %}
   </div>
 
   {% else %}

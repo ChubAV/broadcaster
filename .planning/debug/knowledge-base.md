@@ -36,3 +36,11 @@ Resolved debug sessions. Used by `gsd-debugger` to surface known-pattern hypothe
 - **Reusable pattern:** When a sudden 100% failure of one MAX feature appears with no deploy on our side, suspect a MAX protocol change: compare send_logs step-change date against image build date, check upstream PyMax PRs/issues, and patch via the same fail-closed version-pinned shim in pymax_compat.py while keeping the old payload shape supported (rollouts are staged).
 
 ---
+
+## max-qr-2fa — QR confirmation returned to the QR screen
+
+- **Date:** 2026-12-14
+- **Symptoms:** The wizard kept polling after the scan. Worker logs showed `starting 2fa password authentication`, then `GetPassWarning`, connection closure and fresh QR generation.
+- **Cause:** PyMax 2.5.0 defaults to a console password provider when `WebClient` creates its own `QrAuthFlow`.
+- **Fix:** The worker supplies its own QR auth flow. The browser prompts for the 2FA password and submits it to the waiting challenge. The worker keeps the password in memory for that attempt.
+- **Verification:** The worker regression test runs the real `QrAuthFlow` with simulated MAX replies. The browser check covered retry and redirect. The user confirmed successful connection after deployment. See [the resolved session](resolved/max-qr-2fa.md).

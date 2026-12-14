@@ -283,10 +283,57 @@ async def test_qr_provider_captures_link(worker, monkeypatch):
     clients = install_fake_client(monkeypatch, worker)
 
     state = await worker.create_client("+79990000000")
-    provider = clients[0].kwargs["qr_provider"]
+    provider = clients[0].kwargs["auth_flow"].qr_provider
     await provider.show_qr("max://qr/secret-link")
 
     assert state.qr_code == "max://qr/secret-link"
+
+
+@pytest.mark.asyncio
+async def test_qr_login_waits_for_browser_password_and_retries(worker, monkeypatch):
+    clients = install_fake_client(monkeypatch, worker)
+    await worker.create_client("+79990000000")
+    flow = clients[0].kwargs["auth_flow"]
+    check_password = AsyncMock(side_effect=[
+        SimpleNamespace(error="wrong password", login_token=None),
+        SimpleNamespace(error=None, login_token="test-session-token"),
+    ])
+    auth = SimpleNamespace(
+        request_qr=AsyncMock(return_value=SimpleNamespace(
+            track_id="qr-track", qr_link="max://qr/login",
+            polling_interval=1000, expires_at=10**14,
+        )),
+        check_qr=AsyncMock(return_value=SimpleNamespace(status=SimpleNamespace(login_available=True))),
+        confirm_qr=AsyncMock(return_value=SimpleNamespace(
+            login_token=None, password_challenge=SimpleNamespace(track_id="password-track", hint=None),
+        )),
+        check_password=check_password,
+    )
+    app = SimpleNamespace(api=SimpleNamespace(auth=auth), config=SimpleNamespace(password_max_attempts=3))
+    transport = httpx.ASGITransport(app=worker.app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://worker") as client:
+        login = asyncio.create_task(flow.authenticate(app))
+        try:
+            await asyncio.sleep(0)
+            qr = await client.get("/api/sessions/42/qr")
+            assert qr.json()["status"] == "password_required"
+            assert qr.json()["qr"] is None
+            first = {"challenge": qr.json()["challenge"], "password": "wrong"}
+            assert (await client.post("/api/sessions/42/password", json=first)).status_code == 204
+            assert (await client.post("/api/sessions/42/password", json=first)).status_code == 409
+            await asyncio.sleep(0)
+            retry = (await client.get("/api/sessions/42/qr")).json()
+            assert retry["status"] == "password_rejected"
+            assert retry["challenge"] != first["challenge"]
+            second = {"challenge": retry["challenge"], "password": "correct"}
+            assert (await client.post("/api/sessions/43/password", json=second)).status_code == 403
+            assert (await client.post("/api/sessions/42/password", json=second)).status_code == 204
+            assert (await asyncio.wait_for(login, timeout=1)).token == "test-session-token"
+            check_password.assert_awaited_with("password-track", "correct")
+        finally:
+            if not login.done():
+                login.cancel()
+                await asyncio.gather(login, return_exceptions=True)
 
 
 @pytest.mark.asyncio
@@ -509,7 +556,7 @@ async def test_empty_or_invalid_session_falls_back_to_qr(worker, monkeypatch, co
     config = clients[0].kwargs["extra_config"].kwargs
     assert config.get("token") is None
     assert config.get("device_id") is None
-    await clients[0].kwargs["qr_provider"].show_qr("max://qr/fallback")
+    await clients[0].kwargs["auth_flow"].qr_provider.show_qr("max://qr/fallback")
     assert worker.session.qr_code == "max://qr/fallback"
 
 
