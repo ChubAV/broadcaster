@@ -1,5 +1,12 @@
 {
   "model_profile": "adaptive",
+  "model_profile_overrides": {
+    "codex": {
+      "opus": "gpt-6.3-astra",
+      "sonnet": "gpt-6.2-sol",
+      "haiku": "gpt-6-luna"
+    }
+  },
   "commit_docs": true,
   "parallelization": true,
   "search_gitignored": false,

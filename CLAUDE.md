@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+Отвечай мне на русском
+
 ## Project Overview
 
 Broadcaster is a SaaS platform for scheduling and sending product ads to messenger groups (Telegram, WhatsApp). Built with Python 3.12, managed with [uv](https://docs.astral.sh/uv/).
